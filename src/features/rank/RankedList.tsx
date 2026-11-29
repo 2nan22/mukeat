@@ -1,4 +1,5 @@
 "use client";
+import { withObject } from "@/domain/josa";
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
@@ -53,7 +54,7 @@ export function RankedList({
     onMove(list, item, to);
     // 같은 문구도 다시 읽히게 비웠다가 채운다
     setAnnounce("");
-    setTimeout(() => setAnnounce(`${item.name}을 ${to + 1}위로 옮겼어요`), 50);
+    setTimeout(() => setAnnounce(`${withObject(item.name)} ${to + 1}위로 옮겼어요`), 50);
   }
 
   function update(clientY: number) {
