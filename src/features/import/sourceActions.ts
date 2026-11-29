@@ -6,7 +6,7 @@ import { z } from "zod";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const BUCKET = "rating-media";
+import { MEDIA_BUCKET as BUCKET, withThumbPaths } from "@/features/media/sign";
 const Target = z.object({ source: z.enum(["naver", "kakao", "google"]), sourceListId: z.string().min(1).max(200) });
 
 async function signedIn() {
@@ -39,7 +39,8 @@ export async function disconnectSource(source: string, sourceListId: string, del
   });
   if (error) return { error: "끊지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   // 평가는 지워졌으니 파일은 다시 볼 수 없다 — 지우다 실패해도 결과는 그대로 알린다
-  const paths = (data as string[] | null) ?? [];
+  // 작은 사진도 함께 (104)
+  const paths = withThumbPaths((data as string[] | null) ?? []);
   for (let i = 0; i < paths.length; i += 100) {
     const res = await supabase.storage.from(BUCKET).remove(paths.slice(i, i + 100));
     if (res.error) console.warn("[import] 끊은 원본 사진 삭제 실패: count=%d", paths.length);

@@ -10,6 +10,15 @@ export function cleanMeetupTitle(raw: string | null | undefined): string | null 
   return t || null;
 }
 
+// 이름을 안 붙인 약속의 자동 이름 — 홈 · 상세 · 목록이 같은 말을 쓰게 한 곳에서 (97)
+// others: 나를 뺀 참여자 별명. 화면마다 읽는 순서가 달라도 같은 이름이 나오게 가나다순 첫 사람
+export function autoMeetupTitle(purposeLabel: string, others: readonly string[]): string {
+  const names = [...others].sort((a, b) => a.localeCompare(b, "ko"));
+  if (names.length === 0) return `${purposeLabel} 약속`;
+  if (names.length === 1) return `${names[0]}님과 ${purposeLabel}`;
+  return `${names[0]}님 외 ${names.length - 1}명과 ${purposeLabel}`;
+}
+
 export const PURPOSES = ["meal", "team", "date", "drinks", "cafe"] as const;
 export type Purpose = (typeof PURPOSES)[number];
 

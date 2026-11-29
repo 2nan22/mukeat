@@ -9,6 +9,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { notifyVisitTag } from "@/features/visit/notify";
 import { MAX_COMPANIONS, syncMyVisit } from "@/features/visit/visit";
+import { MEDIA_BUCKET, withThumbPaths } from "@/features/media/sign";
 import {
   RATED_DB_TIERS,
   RATING_VISIBILITIES,
@@ -146,7 +147,7 @@ export async function clearRating(placeId: string): Promise<{ error?: string }> 
     const del = await supabase.from("rating_media").delete().in("id", rows.map((m) => m.id));
     if (del.error) console.warn("[rating] 사진 행 삭제 실패: code=%s", del.error.code);
     else {
-      const files = await supabase.storage.from("rating-media").remove(rows.map((m) => m.path));
+      const files = await supabase.storage.from(MEDIA_BUCKET).remove(withThumbPaths(rows.map((m) => m.path)));
       if (files.error) console.warn("[rating] 사진 파일 삭제 실패");
     }
   }

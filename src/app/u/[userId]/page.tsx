@@ -1,6 +1,5 @@
 import { UnblockButton } from "@/features/safety/UnblockButton";
 import { SafetyMenu } from "@/features/safety/SafetyMenu";
-import { getBlockedIds } from "@/features/safety/safety";
 import { getMyLists, VISIBILITY_LABEL } from "@/features/lists/lists";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
@@ -45,27 +44,32 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub ?? null;
   // 사람 · 평가 · 숫자를 한 번에 — 프로필 id 만 있으면 된다 (닉네임은 아래에서 채움)
-  const [person, counts, following, ratingsRaw, stats, lists, bio, taste, blockedIds, iBlocked] = await Promise.all([
+  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked] = await Promise.all([
     getPerson(supabase, userId),
     getFollowCounts(supabase, userId),
     me ? isFollowing(supabase, me, userId) : Promise.resolve(false),
     getProfileRatings(supabase, { id: userId, nickname: "" }),
     getProfileStats(supabase, userId),
     // 본인 프로필은 비공개 리스트까지 (남에게는 공개 리스트만)
-    me === userId
-      ? getMyLists(supabase, me).then((ls) => ls.map((l) => ({ id: l.id, name: l.name, count: l.count, visibility: l.visibility })))
-      : getProfileLists(supabase, userId).then((ls) => ls.map((l) => ({ ...l, visibility: null }))),
+    // 리스트 조회가 실패해도 프로필은 보여 준다 — 그 칸만 '불러오지 못했어요' (97 R50)
+    (me === userId
+      ? getMyLists(supabase, me).then((ls) => ls.map((l) => ({ id: l.id, name: l.name, count: l.count, visibility: l.visibility as typeof l.visibility | null })))
+      : getProfileLists(supabase, userId).then((ls) => ls.map((l) => ({ ...l, visibility: null })))
+    ).catch((e: unknown) => {
+      console.warn("[profile] 리스트 조회 실패: %s", e instanceof Error ? e.message : "unknown");
+      return null;
+    }),
     getBio(supabase, userId),
     me && me !== userId ? getTasteWith(supabase, userId) : Promise.resolve(null),
-    me && me !== userId ? getBlockedIds(supabase) : Promise.resolve(new Set<string>()),
     me && me !== userId
       ? supabase.from("blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", userId).maybeSingle().then((r) => Boolean(r.data))
       : Promise.resolve(false),
   ]);
+  // 상대가 나를 차단했으면 프로필이 조회되지 않아 없는 계정과 같은 화면 — 차단 사실이 드러나지 않게 (profiles 정책, 103)
   if (!person) notFound();
-  // 서로 차단한 사이 — 내가 막았으면 해제 안내, 상대가 막았으면 볼 수 없음
-  // 상대가 나를 차단했으면 없는 프로필과 같은 화면 — 차단 사실이 드러나지 않게
-  if (blockedIds.has(userId) && !iBlocked) notFound();
+  const lists = listsOrNull ?? [];
+  const listsFailed = listsOrNull === null;
+  // 내가 막았으면 해제 안내
   if (iBlocked) {
     return (
       <div className="flex flex-col items-start gap-3 px-6 pt-16">
@@ -167,13 +171,18 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
           평가 {ratedTotal}
         </Link>
         <Link role="tab" aria-selected={showLists} href={`/u/${person.id}?tab=lists`} replace className={`flex h-11 items-center justify-center text-body ${showLists ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
-          리스트 {lists.length}
+          리스트{listsFailed ? "" : ` ${lists.length}`}
         </Link>
       </div>
 
       <div className="px-5">
         {showLists ? (
-          lists.length === 0 ? (
+          listsFailed ? (
+            <p role="status" className="flex flex-col items-center gap-1 py-10 text-center text-meta text-muted">
+              <span>리스트를 불러오지 못했어요</span>
+              <span>잠시 뒤 다시 열어 주세요</span>
+            </p>
+          ) : lists.length === 0 ? (
             <p className="py-10 text-center text-meta text-muted">{me === person.id ? "만든 리스트가 아직 없어요" : "공개한 리스트가 아직 없어요"}</p>
           ) : (
             lists.map((l) => (

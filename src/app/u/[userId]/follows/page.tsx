@@ -65,7 +65,7 @@ async function Follows({
     me ? getMyFollowingIds(supabase, me) : Promise.resolve(new Set<string>()),
     me && me !== userId ? getBlockedIds(supabase) : Promise.resolve(new Set<string>()),
   ]);
-  // 차단한 사이면 없는 계정과 같은 화면 — 프로필과 같게 (74-2 검토)
+  // 차단한 사이면 없는 계정과 같은 화면 — 나를 차단한 사람은 프로필이 조회되지 않고, 내가 차단한 사람은 여기서 (74-2, 103)
   if (!person || blockedIds.has(userId)) notFound();
   const own = me === userId;
   const empty =

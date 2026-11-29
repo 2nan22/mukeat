@@ -79,15 +79,19 @@ export async function getMyMeetups(supabase: SupabaseClient, me: string): Promis
 
 type AreaRow = { name: string; lat: number; lng: number; people: AreaPerson[]; max_minutes: number; avg_minutes: number; recent: number; station_name: string | null };
 
+// 내 취향 기준(업종 선호) — 약속 화면이 한 번만 읽어 지역 계획 · 만날 곳 근처 계획에 같이 넘긴다 (97 R32)
+export type TastePref = Awaited<ReturnType<typeof getMyTasteBasis>>["pref"];
+export const getMyPref = (supabase: SupabaseClient, me: string): Promise<TastePref> => getMyTasteBasis(supabase, me).then((b) => b.pref);
+
 // 위치를 넣은 참여자가 2명 이상일 때 — 지역 3곳(막차 고려) · 지역마다 가게
-export async function planMeetup(supabase: SupabaseClient, me: string, status: MeetupStatus): Promise<AreaPlan[]> {
+export async function planMeetup(supabase: SupabaseClient, status: MeetupStatus, prefOf: Promise<TastePref>): Promise<AreaPlan[]> {
   const { data, error } = await supabase.rpc("meetup_area_scores", { p_meetup: status.id, p_limit: 10 });
   if (error) throw new Error(`약속 지역 계산 실패: ${error.code}`);
   const areas: AreaScore[] = ((data ?? []) as AreaRow[]).map((r) => ({
     name: r.name, lat: r.lat, lng: r.lng, people: r.people, maxMinutes: r.max_minutes, avgMinutes: r.avg_minutes, recent: r.recent, station: r.station_name,
   }));
   const ranked = rankAreas(areas, status.endsAt ? new Date(status.endsAt) : null, 3);
-  const { pref } = await getMyTasteBasis(supabase, me);
+  const pref = await prefOf;
   const companions = status.members.filter((m) => !m.isMe).map((m) => ({ id: m.id, nickname: m.nickname }));
   return Promise.all(
     ranked.map(async (a) => {
@@ -99,8 +103,7 @@ export async function planMeetup(supabase: SupabaseClient, me: string, status: M
 
 // 만날 곳 근처 (91, 사용자 '동네가 이미 잡혔을 수도') — 출발지가 모이기 전에도 만날 곳을 정하면 그 근처 가게로 코스를 담는다
 // 사람별 시간은 없음(people 빈 배열) — 화면이 시간 카드 · 지역 칩을 빼고 그린다
-export async function planAroundMeet(supabase: SupabaseClient, me: string, status: MeetupStatus, meet: MeetPoint): Promise<AreaPlan> {
-  const { pref } = await getMyTasteBasis(supabase, me);
+export async function planAroundMeet(supabase: SupabaseClient, status: MeetupStatus, meet: MeetPoint, pref: TastePref): Promise<AreaPlan> {
   const companions = status.members.filter((m) => !m.isMe).map((m) => ({ id: m.id, nickname: m.nickname }));
   const candidates = await getEatCandidates(supabase, meet.lat, meet.lng, 1000).catch(() => []);
   const at = { lat: meet.lat, lng: meet.lng };

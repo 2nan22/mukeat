@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { PURPOSE_LABEL } from "@/domain/meetup";
+import { autoMeetupTitle, PURPOSE_LABEL } from "@/domain/meetup";
+import { meetListWhen } from "@/domain/meetTime";
 import type { MeetupListItem } from "./meetup";
 import { MetaLine } from "@/components/ui/MetaLine";
 
@@ -18,31 +19,25 @@ function monthStart(key: string): Date {
   return new Date(Date.UTC(y, m - 1, 1));
 }
 
-function fmt(iso: string, o: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", ...o }).format(new Date(iso));
-}
-
 function title(m: MeetupListItem): string {
   const purpose = PURPOSE_LABEL[m.purpose];
   if (m.title) return m.invited ? `${m.hostNickname}님의 초대, ${m.title}` : m.title;
   if (m.invited) return `${m.hostNickname}님의 ${purpose} 초대`;
-  if (m.others.length === 0) return `함께할 분을 기다리는 ${purpose}`;
-  const who = m.others.length === 1 ? `${m.others[0]}님과` : `${m.others[0]}님 외 ${m.others.length - 1}명과`;
-  return `${who} ${purpose}`;
+  return autoMeetupTitle(purpose, m.others);
 }
 
 function Row({ m, timeOnly }: { m: MeetupListItem; timeOnly: boolean }) {
   const when = !m.startsAt
     ? "시간 미정"
     : timeOnly
-      ? fmt(m.startsAt, { hour: "numeric", minute: "2-digit" })
-      : fmt(m.startsAt, { month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" });
+      ? meetListWhen(m.startsAt, true)
+      : meetListWhen(m.startsAt, false);
   return (
     <li>
       <Link href={`/meet/${m.id}`} className="flex min-h-16 items-center gap-3 border-b border-line py-2.5">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="row-title truncate text-body font-semibold">{title(m)}</span>
-          <MetaLine items={[when, m.status === "done" && "끝남", m.invited && "수락 기다리는 중"]} />
+          <MetaLine items={[when, m.status === "done" && "끝남", m.invited && "수락 기다리는 중", m.status === "open" && !m.invited && m.others.length === 0 && "아직 혼자예요"]} />
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="shrink-0 text-subtle" aria-hidden="true">
           <path d="M9 5l7 7-7 7" />

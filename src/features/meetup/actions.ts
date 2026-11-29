@@ -9,7 +9,12 @@ import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import { cleanMeetupTitle, MEETUP_TITLE_MAX, PURPOSES } from "@/domain/meetup";
 import { NICKNAME_SETUP, SIGNED_OUT_HOME } from "@/features/auth/paths";
-import { searchKakaoKeyword } from "@/features/search/kakaoLocal";
+import { isFoodHit, searchKakaoKeywordOrFail, searchKakaoKeyword } from "@/features/search/kakaoLocal";
+import { openKakaoPlace } from "@/features/search/actions";
+import { cleanQuery } from "@/features/search/search";
+import { allowCall } from "@/lib/rateLimit";
+import type { Cuisine } from "@/domain/cuisine";
+import type { CourseStop } from "./course";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getBlockedIds } from "@/features/safety/safety";
 import { notifyCourseChanged, notifyMeetup, notifyMeetupCancelled } from "./notify";
@@ -256,6 +261,37 @@ export async function setMeetupCourse(input: z.input<typeof CourseInput>): Promi
   revalidatePath(`/meet/${meetupId}`);
   revalidatePath(`/meet/${meetupId}/course`);
   return {};
+}
+
+export type CourseSearchHit = { kakaoId: string; name: string; lat: number; lng: number; cuisine: Cuisine; category: string; address: string };
+
+const CourseSearchInput = z.object({ query: z.string(), near: z.object({ lat: z.number().min(33).max(39), lng: z.number().min(124).max(132) }).nullable() });
+
+// 코스에 담을 가게 찾기 (106) — 내 장소가 아니어도. 카카오 로컬 검색에서 음식점 · 카페만, 만날 곳이 있으면 그 근처부터
+export async function searchCoursePlaces(input: z.input<typeof CourseSearchInput>): Promise<{ hits: CourseSearchHit[]; error?: string }> {
+  const parsed = CourseSearchInput.safeParse(input);
+  const q = parsed.success ? cleanQuery(parsed.data.query) : "";
+  if (!parsed.success || q.length < 1) return { hits: [] };
+  const { me } = await requireUser();
+  if (!allowCall(`search:${me}`, 30, 60_000)) return { hits: [], error: "잠깐만요. 조금 뒤에 다시 찾아 주세요." };
+  const near = parsed.data.near;
+  let found = await searchKakaoKeywordOrFail(q, near ? { ...near, radius: 20000 } : undefined);
+  // 근처에 없으면 전국으로 다시
+  if (near && Array.isArray(found) && found.filter(isFoodHit).length === 0) found = await searchKakaoKeywordOrFail(q);
+  if (!Array.isArray(found)) return { hits: [], error: "지금은 가게를 찾을 수 없어요. 잠시 뒤 다시 시도해 주세요." };
+  return {
+    hits: found.filter(isFoodHit).map((h) => ({ kakaoId: h.id, name: h.name, lat: h.lat, lng: h.lng, cuisine: h.cuisine, category: h.categoryName, address: h.address })),
+  };
+}
+
+// 찾은 가게를 코스에 담을 수 있는 장소로 — 서버가 카카오에 다시 확인해 만들고(openKakaoPlace), 내 장소에는 저장하지 않는다
+export async function openCoursePlace(input: { kakaoId: string; name: string; lat: number; lng: number }): Promise<{ stop?: CourseStop; error?: string }> {
+  const opened = await openKakaoPlace(input);
+  if (!opened.placeId) return { error: opened.error ?? "가게를 담지 못했어요" };
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("places").select("id, name, cuisine, address, lat, lng").eq("id", opened.placeId).maybeSingle();
+  if (!data) return { error: "가게를 담지 못했어요" };
+  return { stop: { placeId: data.id as string, name: data.name as string, cuisine: data.cuisine as Cuisine, address: data.address as string, lat: data.lat as number, lng: data.lng as number } };
 }
 
 const MeetPointInput = z.object({

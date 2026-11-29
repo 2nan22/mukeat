@@ -1,28 +1,32 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-const BUCKET = "rating-media";
+import { MEDIA_BUCKET as BUCKET, signMedia, thumbPathOf, withThumbPaths } from "@/features/media/sign";
+
 const MAX_ITEMS = 10;
 const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
 const MAX_IMAGE_EDGE = 1600;
+// 목록 · 카드용 작은 사진 — 피드 카드(가로 390 ~ 480, 2배 화면)에서도 흐리지 않을 만큼 (104)
+const THUMB_EDGE = 800;
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
 type Media = { id: string; path: string; kind: "image" | "video"; url: string | null };
 
 // 사진은 브라우저에서 줄여 JPEG 로 다시 그린다 — 위치 등 촬영 정보(EXIF)도 이때 빠진다
-async function toJpeg(file: File): Promise<Blob> {
+async function toJpeg(file: Blob, edge = MAX_IMAGE_EDGE, quality = 0.85): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("사진 변환 실패"))), "image/jpeg", 0.85),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("사진 변환 실패"))), "image/jpeg", quality),
   );
 }
 
@@ -36,6 +40,7 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
   const [confirm, setConfirm] = useState<Media | null>(null);
   // 추가 칸 label 은 relative — 숨은 파일 입력(sr-only, absolute)이 가로 스크롤 줄 밖으로 나가 화면이 옆으로 밀리던 것 (77)
   const confirmSheet = useRef<HTMLElement>(null);
+  useBackClose(confirm !== null, () => setConfirm(null));
   useEffect(() => {
     if (confirm) confirmSheet.current?.focus({ preventScroll: true });
   }, [confirm]);
@@ -50,9 +55,9 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
         .eq("place_id", placeId)
         .order("created_at");
       const rows = (data ?? []) as Omit<Media, "url">[];
-      const signed = rows.length ? await supabase.storage.from(BUCKET).createSignedUrls(rows.map((r) => r.path), 3600) : { data: [] };
+      const signed = await signMedia(supabase, rows.map((r) => r.path));
       if (cancelled) return;
-      setItems(rows.map((r, i) => ({ ...r, url: signed.data?.[i]?.signedUrl ?? null })));
+      setItems(rows.map((r) => ({ ...r, url: signed.get(r.path)?.thumb ?? null })));
     })();
     return () => {
       cancelled = true;
@@ -82,8 +87,14 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
           await supabase.storage.from(BUCKET).remove([path]);
           throw new Error("올리지 못했어요. 다시 시도해 주세요.");
         }
-        const signed = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-        setItems((cur) => [...cur, { id: row.data.id as string, path, kind, url: signed.data?.signedUrl ?? null }]);
+        // 작은 사진을 같은 폴더에 하나 더 — 실패해도 원본은 올라갔으니 넘어간다(없으면 원본을 쓴다)
+        const thumbPath = isVideo ? null : thumbPathOf(path);
+        if (thumbPath) {
+          const small = await toJpeg(body, THUMB_EDGE, 0.8).catch(() => null);
+          if (small) await supabase.storage.from(BUCKET).upload(thumbPath, small, { contentType: "image/jpeg" });
+        }
+        const signed = await signMedia(supabase, [path]);
+        setItems((cur) => [...cur, { id: row.data.id as string, path, kind, url: signed.get(path)?.thumb ?? null }]);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "올리지 못했어요.");
@@ -111,7 +122,7 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
   async function remove(m: Media) {
     setBusy(true);
     const del = await supabase.from("rating_media").delete().eq("id", m.id);
-    if (!del.error) await supabase.storage.from(BUCKET).remove([m.path]);
+    if (!del.error) await supabase.storage.from(BUCKET).remove(withThumbPaths([m.path]));
     setItems((cur) => (del.error ? cur : cur.filter((x) => x.id !== m.id)));
     if (del.error) setError("지우지 못했어요.");
     setBusy(false);

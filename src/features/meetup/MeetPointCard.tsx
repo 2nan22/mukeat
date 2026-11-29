@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { findSpots, type Spot } from "@/features/eat/actions";
 import { setMeetPoint } from "./actions";
@@ -113,6 +114,7 @@ function MeetPointSheet({
   const [searching, startSearch] = useTransition();
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  useBackClose(true, onClose);
   useEffect(() => {
     sheet.current?.focus();
     const prev = document.body.style.overflow;

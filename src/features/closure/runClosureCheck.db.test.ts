@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, describe, expect, it } from "vitest";
-import { runId } from "@/test/localSupabase";
+import { runId, signUpTestUser } from "@/test/localSupabase";
 import { JOB_NAME, runClosureCheck } from "./runClosureCheck";
 
 // 로컬 Supabase 에 서비스 키로 실제로 써 본다 — `pnpm test:local-db`
@@ -90,6 +90,21 @@ describe.skipIf(!admin)("runClosureCheck", () => {
     expect(by.get(ids[renamed])).toMatchObject({ name: "새 이름", address: "새 주소", category_name: "국밥", category_path: ["음식점", "한식", "국밥"] });
     expect(by.get(ids[far])).toMatchObject({ name: "옛 이름", address: "옛 주소" });
   });
+
+  it("네이버 리스트는 DB 가 겹치지 않게 골라 주고, 사용자 키로는 못 부른다 (105)", async () => {
+    const { supabase, userId } = await signUpTestUser();
+    const place = await admin!.from("places").insert({ source: "naver", source_place_id: `cl-n-${runId}`, name: "네이버 가게", lat: 37.5, lng: 127, cuisine: "korean" }).select("id").single();
+    const rows = ["A", "A", "B", "C"].map((l, i) => ({ user_id: userId, source: "naver", source_list_id: `cl-${runId}-${l}`, source_place_id: `cl-${runId}-${i}`, place_id: place.data!.id }));
+    expect((await admin!.from("imported_items").insert(rows)).error).toBeNull();
+
+    // 다른 시험이 남긴 리스트가 섞여 있어 내 것이 꼭 뽑히지는 않는다 — 겹침과 개수만 본다
+    const picked = (await admin!.rpc("closure_naver_lists", { p_limit: 50 })).data as string[];
+    expect(picked.length).toBeGreaterThanOrEqual(3);
+    expect(picked.length).toBeLessThanOrEqual(50);
+    expect(new Set(picked).size).toBe(picked.length);
+    expect(((await admin!.rpc("closure_naver_lists", { p_limit: 2 })).data as string[]).length).toBe(2);
+    expect((await supabase.rpc("closure_naver_lists", { p_limit: 2 })).error).not.toBeNull();
+  }, 30_000);
 
   it("사용자 키로는 실행 기록을 읽을 수 없다", async () => {
     const anon = createClient(url!, process.env.SUPABASE_TEST_PUBLISHABLE_KEY!, { auth: { persistSession: false } });

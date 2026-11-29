@@ -1,15 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PURPOSE_LABEL, type Purpose } from "@/domain/meetup";
+import { autoMeetupTitle, PURPOSE_LABEL, type Purpose } from "@/domain/meetup";
 import { meetShort } from "@/domain/meetTime";
 
 // 홈 약속 칸 (96) — 답하지 않은 초대 · 다음 약속
 export type HomeMeetup = {
   invites: { count: number; meetupId: string | null; host: string | null };
-  next: { id: string; title: string | null; purpose: Purpose; startsAt: string | null; people: number } | null;
+  // others: 나를 뺀 참여자 별명
+  next: { id: string; title: string | null; purpose: Purpose; startsAt: string | null; others: string[] } | null;
 };
 
 type InviteRow = { meetup_id: string; meetups: { host: { nickname: string } | null } | null };
-type MemberRow = { meetup_id: string; meetups: { id: string; title: string | null; purpose: Purpose; starts_at: string | null; ends_at: string | null; meetup_members: { count: number }[] } | null };
+type MemberRow = { meetup_id: string; meetups: { id: string; title: string | null; purpose: Purpose; starts_at: string | null; ends_at: string | null; meetup_members: { user_id: string; profiles: { nickname: string } | null }[] } | null };
 
 // 끝난 지(끝 시각 없으면 시작 시각부터) 3시간 안 약속까지는 '진행 중'으로 둔다 — 만나는 중에 홈을 열어도 보이게
 const GRACE_MS = 3 * 3600_000;
@@ -28,7 +29,7 @@ export async function getHomeMeetup(supabase: SupabaseClient, me: string, now = 
       .returns<InviteRow[]>(),
     supabase
       .from("meetup_members")
-      .select("meetup_id, meetups!inner(id, title, purpose, starts_at, ends_at, status, expires_at, meetup_members(count))")
+      .select("meetup_id, meetups!inner(id, title, purpose, starts_at, ends_at, status, expires_at, meetup_members(user_id, profiles(nickname)))")
       .eq("user_id", me)
       .eq("meetups.status", "open")
       .gt("meetups.expires_at", nowIso)
@@ -41,10 +42,10 @@ export async function getHomeMeetup(supabase: SupabaseClient, me: string, now = 
   const upcoming = open
     .filter((m) => !m.starts_at || new Date(m.ends_at ?? m.starts_at).getTime() > now - GRACE_MS)
     .sort((a, b) => (a.starts_at ? new Date(a.starts_at).getTime() : Infinity) - (b.starts_at ? new Date(b.starts_at).getTime() : Infinity))[0];
-  const people = upcoming?.meetup_members?.[0]?.count ?? 0;
+  const others = (upcoming?.meetup_members ?? []).flatMap((m) => (m.user_id !== me && m.profiles ? [m.profiles.nickname] : []));
   return {
     invites: { count: invites.count ?? 0, meetupId: first?.meetup_id ?? null, host: first?.meetups?.host?.nickname ?? null },
-    next: upcoming ? { id: upcoming.id, title: upcoming.title, purpose: upcoming.purpose, startsAt: upcoming.starts_at, people } : null,
+    next: upcoming ? { id: upcoming.id, title: upcoming.title, purpose: upcoming.purpose, startsAt: upcoming.starts_at, others } : null,
   };
 }
 
@@ -72,12 +73,12 @@ export function homeTiles({ meetup, wantToGo, empty, now = Date.now() }: { meetu
   } else if (meetup.next) {
     const n = meetup.next;
     const when = meetShort(n.startsAt, now);
-    const others = Math.max(0, n.people - 1);
     meet = {
       href: `/meet/${n.id}`,
       icon: "calendar",
-      title: n.title ?? (when ? `${when.day} ${when.part} 약속` : `${PURPOSE_LABEL[n.purpose]} 약속`),
-      sub: `${when ? (n.title ? `${when.day} ${when.part} ${when.clock}` : when.clock) : "시간 미정"}, ${others > 0 ? `${others}명과 함께` : "아직 혼자예요"}`,
+      // 이름이 없으면 상세 · 목록과 같은 자동 이름
+      title: n.title ?? autoMeetupTitle(PURPOSE_LABEL[n.purpose], n.others),
+      sub: `${when ? `${when.day} ${when.part} ${when.clock}` : "시간 미정"}, ${n.others.length > 0 ? `${n.others.length}명과 함께` : "아직 혼자예요"}`,
       primary: false,
     };
   } else {

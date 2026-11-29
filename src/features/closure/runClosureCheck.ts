@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAll } from "@/lib/supabase/fetchAll";
 import { checkKakaoPlaces, checkNaverLists } from "./checkers";
 import { diffPlaceInfo, type InfoPatch, type PlaceInfo } from "./placeInfo";
 
@@ -49,10 +48,10 @@ async function check(admin: SupabaseClient, checkers: Checkers): Promise<Closure
   const kakaoByPid = new Map((kakaoRows.data as { place_id: string; source_place_id: string }[]).map((r) => [r.source_place_id, r.place_id]));
   const kakao = await checkers.kakao([...kakaoByPid.keys()]);
 
-  // 네이버 — 가져온 공유 리스트 중 몇 개를 무작위로
-  const listRows = await fetchAll((from, to) => admin.from("imported_items").select("source_list_id").eq("source", "naver").order("source_list_id").range(from, to));
+  // 네이버 — 가져온 공유 리스트 중 몇 개를 무작위로. DB 가 리스트 id 만 골라 준다(원본 기록을 통째로 읽지 않게, 97 R37)
+  const listRows = await admin.rpc("closure_naver_lists", { p_limit: NAVER_LISTS });
   if (listRows.error) throw new Error(`naver lists ${listRows.error.code}`);
-  const listIds = shuffle([...new Set((listRows.data as { source_list_id: string }[]).map((r) => r.source_list_id))]).slice(0, NAVER_LISTS);
+  const listIds = (listRows.data as string[]) ?? [];
   const naver = await checkers.naver(listIds);
   const naverByPid = await placeIdsFor(admin, "naver", [...naver.results.keys()]);
 
@@ -166,13 +165,4 @@ function chunks<T>(items: T[], size = 200): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
-}
-
-function shuffle<T>(items: T[]): T[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }

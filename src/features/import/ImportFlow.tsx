@@ -552,6 +552,7 @@ function ImportDone({ rows, status, onRestart }: { rows: Row[]; status: Record<s
   });
   const added = finished.reduce((sum, f) => sum + f.result.added, 0);
   const already = finished.reduce((sum, f) => sum + f.result.alreadySaved, 0);
+  const rated = finished.reduce((sum, f) => sum + (f.result.rated ?? 0), 0);
   const unavailable = finished.reduce((sum, f) => sum + f.result.unavailable, 0);
   // 하나도 못 가져왔으면 성공처럼 보이지 않게
   const allFailed = finished.length === 0 && failed.length > 0;
@@ -575,8 +576,8 @@ function ImportDone({ rows, status, onRestart }: { rows: Row[]; status: Record<s
             <path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         )}
-        <h2 className="mt-2 text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 가져왔어요` : "새로 가져올 곳이 없어요"}</h2>
-        {already > 0 && <p className="text-body leading-normal text-ink-2">이미 있는 {already}곳은 건너뛰었어요.</p>}
+        <h2 className="mt-2 text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 가져왔어요` : rated > 0 ? `${rated}곳에 등급을 매겼어요` : "새로 가져올 곳이 없어요"}</h2>
+        {already > 0 && <p className="text-body leading-normal text-ink-2">{rated > 0 ? `이미 있는 ${already}곳 중 ${rated}곳에 등급을 매겼어요.` : `이미 있는 ${already}곳은 건너뛰었어요.`}</p>}
       </section>
 
       {groups.size > 0 && (
