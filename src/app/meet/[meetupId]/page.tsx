@@ -160,7 +160,8 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
   // 코스 길을 아직 못 받았거나 옛것이면(만날 곳을 바꿈 · 실패 뒤) 화면을 그린 뒤 받는다
   if (status.status === "open" && course.stale) after(() => refreshCourseRoute(meetupId).catch(() => false));
   const title = autoMeetupTitle(purpose, others.map((o) => o.nickname));
-  const canInvite = status.isHost && status.status === "open" && status.members.length < status.maxMembers;
+  // 친구 초대는 약속에 들어간 사람 누구나 (사용자 결정 2026-11-29)
+  const canInvite = status.isMember && status.status === "open" && status.members.length < status.maxMembers;
 
   const editors = (
     <>
