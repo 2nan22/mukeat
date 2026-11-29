@@ -112,7 +112,7 @@ export function RatingTile({ rating, date, compact = false }: { rating: SharedRa
         {photo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 next/image 최적화를 쓰지 않는다 */}
-            <img src={photo.url} alt="" className="absolute inset-0 size-full object-cover" />
+            <img src={photo.url} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
             <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-transparent from-45% to-black/65" />
           </>
         ) : (

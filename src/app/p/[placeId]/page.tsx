@@ -53,7 +53,7 @@ function MediaStrip({ media }: { media: MediaRef[] }) {
       {media.map((m, i) =>
         m.kind === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 next/image 최적화를 쓰지 않는다
-          <img key={i} src={m.url} alt="" className="size-28 shrink-0 rounded-btn-m object-cover" />
+          <img key={i} src={m.url} alt="" loading="lazy" decoding="async" className="size-28 shrink-0 rounded-btn-m object-cover" />
         ) : (
           <video key={i} src={m.url} controls playsInline preload="metadata" className="size-28 shrink-0 rounded-btn-m bg-black object-cover" />
         ),

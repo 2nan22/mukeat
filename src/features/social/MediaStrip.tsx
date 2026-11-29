@@ -29,7 +29,7 @@ export function MediaStrip({ media, overlay }: { media: Media[]; overlay?: React
                 className="aspect-[4/5] w-full shrink-0 snap-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 next/image 최적화를 쓰지 않는다 */}
-                <img src={m.url} alt="" className="size-full bg-surface object-cover" />
+                <img src={m.url} alt="" loading="lazy" decoding="async" className="size-full bg-surface object-cover" />
               </button>
             ) : (
               <div key={i} className="aspect-[4/5] w-full shrink-0 snap-center">
