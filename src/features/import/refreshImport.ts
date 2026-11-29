@@ -27,8 +27,8 @@ export function hashList(list: ImportedList): string {
 }
 
 // 가져올 때 · 새로 고칠 때 기록 남기기
-export async function recordImportSource(client: SupabaseClient, userId: string, list: ImportedList, mode: ImportMode, visibility?: RatingVisibility, noteVisibility?: NoteVisibility): Promise<void> {
-  await client.from("import_sources").upsert(
+export async function recordImportSource(client: SupabaseClient, userId: string, list: ImportedList, mode: ImportMode, visibility?: RatingVisibility, noteVisibility?: NoteVisibility): Promise<{ error: { code?: string } | null }> {
+  const { error } = await client.from("import_sources").upsert(
     {
       user_id: userId,
       source: list.source,
@@ -46,6 +46,7 @@ export async function recordImportSource(client: SupabaseClient, userId: string,
     },
     { onConflict: "user_id,source,source_list_id" },
   );
+  return { error };
 }
 
 // 원본을 다시 읽어 반영
@@ -109,6 +110,13 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
     return { status: "unchanged" };
   }
 
+  // 쓰기가 하나라도 실패하면 해시를 저장하지 않는다 — 'updated' 로 끝나 다음 새벽에 '바뀐 것 없음'으로 넘어가던 것 (97 R34)
+  let writeFailed = false;
+  const wrote = <R extends { error: unknown }>(r: R): R => {
+    if (r.error) writeFailed = true;
+    return r;
+  };
+
   // 원본 메모가 바뀌었고 내 메모가 예전 원본 그대로면 새 메모로 · 원본 기록의 메모도 갱신
   let memos = 0;
   const changedPlaces: string[] = [];
@@ -118,29 +126,31 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
     // 별명만 바뀌면 원본 기록만 (별명은 원본 기록에서 읽는다, 68-7)
     if (now.memo === old.memo) {
       if ((now.alias ?? "") !== (old.alias ?? "")) {
-        await client.from("imported_items").update({ alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id });
+        wrote(await client.from("imported_items").update({ alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id }));
         // 새 별명도 이 리스트에 고른 메모 공개 범위로
         if (now.alias) changedPlaces.push(old.place_id);
       }
       continue;
     }
-    const res = await client
-      .from("user_places")
-      .update({ note: now.memo.slice(0, NOTE_MAX) })
-      .eq("user_id", userId)
-      .eq("place_id", old.place_id)
-      .eq("note", old.memo.slice(0, NOTE_MAX))
-      .select("place_id");
+    const res = wrote(
+      await client
+        .from("user_places")
+        .update({ note: now.memo.slice(0, NOTE_MAX) })
+        .eq("user_id", userId)
+        .eq("place_id", old.place_id)
+        .eq("note", old.memo.slice(0, NOTE_MAX))
+        .select("place_id"),
+    );
     memos += res.data?.length ?? 0;
     if (res.data?.length) changedPlaces.push(old.place_id);
-    await client.from("imported_items").update({ memo: now.memo, alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id });
+    wrote(await client.from("imported_items").update({ memo: now.memo, alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id }));
   }
 
   // 바뀐 메모도 이 리스트에 고른 메모 공개 범위로 — 좁히기만 (DB 함수가 거름, 68-5)
   if (changedPlaces.length > 0 && key.mode.kind === "tier") {
     const src = await client.from("import_sources").select("note_visibility").match(where).maybeSingle();
     const vis = (src.data?.note_visibility as RatingVisibility | null) ?? null;
-    if (vis) await client.rpc("set_imported_note_visibility", { p_user: userId, p_vis: vis, p_places: changedPlaces });
+    if (vis) wrote(await client.rpc("set_imported_note_visibility", { p_user: userId, p_vis: vis, p_places: changedPlaces }));
   }
 
   // 새 곳만 가져오기 규칙으로
@@ -154,26 +164,34 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
 
   // 빠진 곳 — 원본 기록 · 먹킷 리스트에서만
   if (gone.length > 0) {
-    for (const part of chunks(gone.map((g) => g.source_place_id))) await client.from("imported_items").delete().match(where).in("source_place_id", part);
+    for (const part of chunks(gone.map((g) => g.source_place_id))) wrote(await client.from("imported_items").delete().match(where).in("source_place_id", part));
     if (listId) {
       const still = await fetchAll((from, to) => client.from("imported_items").select("place_id").match(where).order("source_place_id").range(from, to));
-      if (still.error) return { status: "error" };
+      if (still.error) {
+        await markFailed(client, userId, key, "error");
+        return { status: "error" };
+      }
       const keep = new Set(still.data.map((r) => r.place_id as string));
       const drop = [...new Set(gone.map((g) => g.place_id))].filter((id) => !keep.has(id));
-      for (const part of chunks(drop)) await client.from("list_items").delete().eq("list_id", listId).in("place_id", part);
+      for (const part of chunks(drop)) wrote(await client.from("list_items").delete().eq("list_id", listId).in("place_id", part));
     }
   }
 
   // 리스트 이름 — 먹킷에서 고치지 않았으면 원본 이름으로
   if (listId && prev.data && list.name.trim()) {
-    await client
-      .from("lists")
-      .update({ name: list.name.trim().slice(0, LIST_NAME_MAX) })
-      .eq("id", listId)
-      .eq("name", (prev.data.list_name as string).trim().slice(0, LIST_NAME_MAX));
+    wrote(
+      await client
+        .from("lists")
+        .update({ name: list.name.trim().slice(0, LIST_NAME_MAX) })
+        .eq("id", listId)
+        .eq("name", (prev.data.list_name as string).trim().slice(0, LIST_NAME_MAX)),
+    );
   }
 
-  await recordImportSource(client, userId, list, key.mode);
+  if (writeFailed || (await recordImportSource(client, userId, list, key.mode)).error) {
+    await markFailed(client, userId, key, "error");
+    return { status: "error" };
+  }
   return { status: "updated", added: saved?.added ?? 0, removed: gone.length, memos };
 }
 

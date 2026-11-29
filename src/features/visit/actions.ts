@@ -49,7 +49,8 @@ export async function recordMeetupVisits(meetupId: string, input: MeetupVisitEnt
   const status = await getMeetupStatus(supabase, meetupId);
   if (!status?.isMember) return { error: "참여한 약속만 기록할 수 있어요." };
   const memberIds = new Set(status.members.filter((m) => !m.isMe).map((m) => m.id));
-  const visitedOn = kstDate(status.startsAt);
+  // 약속 시각과 오늘 중 이른 날 — 시각 전에 끝내면 앞날로 기록되던 것 (97 R18), 둘 다 YYYY-MM-DD 라 글자 비교
+  const visitedOn = [kstDate(status.startsAt), kstDate(null)].sort()[0];
 
   const { count: already } = await supabase.from("visits").select("id", { count: "exact", head: true }).eq("meetup_id", meetupId).eq("created_by", me);
   const invitedAll: string[] = [];

@@ -1,4 +1,5 @@
 "use client";
+import { withObject } from "@/domain/josa";
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -92,7 +93,7 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
     next.splice(to, 0, id);
     draft.change(next);
     if (byKey) focusId.current = id;
-    say(`${byId.get(id)?.name ?? ""}을 ${to + 1}차로 옮겼어요`);
+    say(`${withObject(byId.get(id)?.name ?? "")} ${to + 1}차로 옮겼어요`);
   }
 
   async function share() {
@@ -160,7 +161,7 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
               onRemove={() => {
                 if (draft.saving) return;
                 draft.change(stops.filter((x) => x.placeId !== s.placeId).map((x) => x.placeId));
-                say(`${s.name}을 코스에서 뺐어요`);
+                say(`${withObject(s.name)} 코스에서 뺐어요`);
               }}
             />
           ))}
@@ -191,7 +192,7 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
               <span className="text-center text-meta text-muted">바꾼 순서는 사라져요</span>
               <div className="flex gap-2 pt-1">
                 <button type="button" onClick={() => setAsking(false)} className="h-btn-m flex-1 rounded-btn-m bg-surface text-body font-semibold text-ink">
-                  계속 고치기
+                  계속 수정
                 </button>
                 <button
                   type="button"

@@ -13,13 +13,18 @@ export function PointEditor({ meetupId, kind, current }: { meetupId: string; kin
   const [editing, setEditing] = useState(false);
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<PlaceOption[]>([]);
+  // 마지막으로 찾은 말 — 결과가 0개일 때 안내를 띄우려고 (97 R16)
+  const [searched, setSearched] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   useEffect(() => {
     const q = query.trim();
     if (!editing || q.length < 1) return;
-    const t = setTimeout(() => start(async () => setOptions(await searchMeetupPlace(q))), 300);
+    const t = setTimeout(() => start(async () => {
+      setOptions(await searchMeetupPlace(q));
+      setSearched(q);
+    }), 300);
     return () => clearTimeout(t);
   }, [query, editing]);
 
@@ -85,6 +90,7 @@ export function PointEditor({ meetupId, kind, current }: { meetupId: string; kin
             </svg>
             현재 위치 사용
           </button>
+          {!pending && options.length === 0 && searched !== "" && searched === query.trim() && <span className="text-meta text-muted">찾는 곳이 없어요. 다른 이름으로 찾아 주세요.</span>}
           {options.length > 0 && (
             <ul className="flex flex-col overflow-hidden rounded-[12px] bg-white">
               {options.map((o) => (

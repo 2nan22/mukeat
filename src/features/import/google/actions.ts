@@ -56,7 +56,8 @@ export async function importGoogleList(input: z.input<typeof ListSchema>): Promi
   if (searched.some((r) => r === null)) return { ok: false, error: "지금은 가게를 찾을 수 없어요. 잠시 후 다시 시도해 주세요." };
   // 이름이 같은 곳이 여럿이면 이미 내 장소인 곳으로 — 후보 카카오 ID 를 한 번에 확인
   const candidateIds = [...new Set(searched.flatMap((r) => (Array.isArray(r) ? r.map((h) => h.id) : [])))];
-  const known = await knownKakaoPlaces(supabase, me, candidateIds);
+  const known = await knownKakaoPlaces(supabase, me, candidateIds).catch(() => null);
+  if (!known) return { ok: false, error: "지금은 가게를 찾을 수 없어요. 잠시 후 다시 시도해 주세요." };
   const mine = new Set([...known].filter(([, v]) => v.tier !== null).map(([id]) => id));
 
   const places: ImportedPlace[] = [];

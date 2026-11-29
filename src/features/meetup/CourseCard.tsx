@@ -89,7 +89,7 @@ export function CourseCard({
         <div className="flex gap-2 pt-1">
           {editable && (
             <Link href={`/meet/${meetupId}/course`} className="flex h-11 flex-1 items-center justify-center rounded-[12px] bg-surface text-[14px] font-semibold text-ink">
-              코스 고치기
+              코스 수정
             </Link>
           )}
           <RouteButton

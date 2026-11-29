@@ -41,7 +41,7 @@ export function QuickInvite({ meetupId, invited, memberIds }: { meetupId: string
       n.delete(p.id);
       return n;
     });
-    if (res.error) return setError(`${p.nickname}님 — ${res.error}`);
+    if (res.error) return setError(`${p.nickname}님: ${res.error}`);
     setError(null);
     setSent((s) => new Set(s).add(p.id));
   }

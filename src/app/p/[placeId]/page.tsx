@@ -25,6 +25,7 @@ import { MenuSection } from "@/features/place/MenuSection";
 import { getSavedPlace } from "@/features/rating/rating";
 import { effectiveNote } from "@/features/rating/noteAudience";
 import type { MediaRef } from "@/features/social/social";
+import { dateLabel } from "@/features/social/RatingCard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MapAppLink } from "@/components/ui/MapAppLink";
@@ -43,7 +44,7 @@ export default function PlacePage({ params }: PageProps<"/p/[placeId]">) {
 }
 
 function dot(d: string | null): string {
-  return d ? `${d.replaceAll("-", ".")} 방문` : "";
+  return d ? `${dateLabel(d)} 방문` : "";
 }
 
 function MediaStrip({ media }: { media: MediaRef[] }) {
@@ -53,7 +54,7 @@ function MediaStrip({ media }: { media: MediaRef[] }) {
       {media.map((m, i) =>
         m.kind === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 next/image 최적화를 쓰지 않는다
-          <img key={i} src={m.url} alt="" className="size-28 shrink-0 rounded-btn-m object-cover" />
+          <img key={i} src={m.url} alt="" loading="lazy" decoding="async" className="size-28 shrink-0 rounded-btn-m object-cover" />
         ) : (
           <video key={i} src={m.url} controls playsInline preload="metadata" className="size-28 shrink-0 rounded-btn-m bg-black object-cover" />
         ),
@@ -70,7 +71,7 @@ function OtherRow({ r, placeId, reaction }: { r: OtherRating; placeId: string; r
           <Avatar name={r.nickname} size={40} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-body font-bold">{r.nickname}</span>
-            <MetaLine items={[`평가 ${r.ratedCount}곳`, `3숟가락 비율 ${r.threeRatio}%`]} />
+            <MetaLine items={[`평가 ${r.ratedCount}곳`, `3숟가락 ${r.threeRatio}%`]} />
           </span>
         </Link>
         {r.sponsored && <span className="rounded border border-line-strong px-1.5 text-caption text-muted">협찬</span>}

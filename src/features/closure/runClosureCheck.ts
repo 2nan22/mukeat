@@ -42,7 +42,8 @@ async function check(admin: SupabaseClient, checkers: Checkers): Promise<Closure
     .from("place_sources")
     .select("place_id, source_place_id, places!inner(source_checked_at)")
     .eq("source", "kakao")
-    .order("source_checked_at", { referencedTable: "places", ascending: true })
+    // 바깥 줄을 장소 확인 시각으로 — referencedTable 은 안쪽 줄 순서만 정해 늘 같은 곳을 골랐다 (97 R06)
+    .order("places(source_checked_at)", { ascending: true, nullsFirst: true })
     .limit(KAKAO_BATCH);
   if (kakaoRows.error) throw new Error(`kakao select ${kakaoRows.error.code}`);
   const kakaoByPid = new Map((kakaoRows.data as { place_id: string; source_place_id: string }[]).map((r) => [r.source_place_id, r.place_id]));

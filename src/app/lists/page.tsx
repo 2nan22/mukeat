@@ -173,7 +173,7 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
                 <MetaLine items={[l.ownerNickname, `${l.count}곳`, updatedLabel(l.updatedAt)]} />
                 {l.newCount > 0 && (
                   <span className="flex items-center gap-1 text-meta font-bold text-ink">
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
                     새로 추가된 곳 {l.newCount}
                   </span>
                 )}

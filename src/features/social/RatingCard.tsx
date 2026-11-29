@@ -55,6 +55,7 @@ export function RatingCard({
           </Link>
         )}
         <span className="shrink-0 text-meta text-muted">{rating.visitedOn ? `${dateLabel(rating.visitedOn)} 방문` : dateLabel(rating.ratedAt)}</span>
+        {rating.sponsored && <span className="shrink-0 rounded border border-line-strong px-1.5 text-caption text-muted">협찬</span>}
         <span className="ml-auto">{menu}</span>
       </div>
       {onPhoto ? (

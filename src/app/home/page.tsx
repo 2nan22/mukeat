@@ -16,7 +16,7 @@ import { RecentLists, SimilarPeople } from "@/features/home/HomeSections";
 import { MyMap, RankTop, RecentSaved } from "@/features/home/MyHomeSections";
 import { getMyHome } from "@/features/home/myHome";
 import { getPlaceCovers } from "@/features/place/covers";
-import { getThreeRanking } from "@/features/rank/rank";
+import { getThreeTop } from "@/features/rank/rank";
 import { getHomeMeetup, homeTiles } from "@/features/home/homeMeetup";
 import { countMyTiers } from "@/features/lists/lists";
 import { dateLabel } from "@/features/social/RatingCard";
@@ -94,7 +94,7 @@ async function HomeContent() {
     }),
     // 아래 둘러볼 거리 (96-2, 사용자 '많이 심심해졌다') — 내 지도 · 최근 저장 · 순위 · 비슷한 사람 · 많이 저장된 리스트
     getMyHome(supabase, me),
-    getThreeRanking(supabase, me),
+    getThreeTop(supabase, me),
     getPopularPublicLists(supabase, 4),
   ]);
   // 리스트 카드 · 최근 저장한 곳 사진 — 한 번에
@@ -154,7 +154,7 @@ async function HomeContent() {
       )}
       {!empty && <MyMap home={home} tiers={tiers} />}
       <RecentSaved home={home} covers={covers} />
-      <RankTop ranked={ranking.ranked} unranked={ranking.unranked.length} />
+      <RankTop ranked={ranking.top} unranked={ranking.unranked} />
       {counts.following > 0 && <SimilarPeople matches={matches} />}
       <RecentLists lists={lists} covers={covers} />
     </>

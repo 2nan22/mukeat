@@ -196,7 +196,7 @@ function Summary({ recap }: { recap: Recap }) {
     has && (
       <label onClick={stop} className="flex min-h-11 items-center justify-between gap-3 text-body">
         {label}
-        <input type="checkbox" checked={opts[key]} onChange={(e) => setOpts((o) => ({ ...o, [key]: e.target.checked }))} className="size-5 accent-brand" />
+        <input type="checkbox" checked={opts[key]} onChange={(e) => setOpts((o) => ({ ...o, [key]: e.target.checked }))} className="size-5 accent-ink" />
       </label>
     );
 

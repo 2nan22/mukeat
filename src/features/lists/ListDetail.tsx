@@ -3,11 +3,11 @@
 import { useLeave } from "@/lib/nav/useLeave";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { PlaceRow } from "@/components/ui/PlaceRow";
 import { Toast } from "@/components/ui/Toast";
 import { CUISINE_LABEL } from "@/domain/cuisine";
-import { addPlacesToList, removeList, removePlacesFromList, restorePlacesToList, saveListInfo, setListColor, setListVisibility } from "./actions";
+import { addPlacesToList, loadPickablePlaces, removeList, removePlacesFromList, restorePlacesToList, saveListInfo, setListColor, setListVisibility } from "./actions";
 import { LIST_COLOR_KEYS, LIST_COLORS } from "@/domain/listColor";
 import type { RemovedItem } from "./lists";
 import { LIST_NAME_MAX, VISIBILITIES, VISIBILITY_LABEL, type ListSummary } from "./lists";
@@ -16,10 +16,17 @@ import type { ImportStatus } from "@/features/import/importStatus";
 import { PlacePicker } from "./PlacePicker";
 import { useListSort } from "./ListSortBar";
 import type { PickablePlace } from "./pickablePlaces";
+import type { MapPlace } from "@/features/map/myPlaces";
+import { loadPlaceCovers } from "@/features/place/coverActions";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 
-type Props = { list: ListSummary & { placeIds: string[] }; places: PickablePlace[]; origin: string; covers?: Record<string, string>; saves?: number; imported?: ImportStatus | null };
+type Props = { list: ListSummary & { placeIds: string[] }; places: MapPlace[]; origin: string; covers?: Record<string, string>; saves?: number; imported?: ImportStatus | null };
 
-export function ListDetail({ list, places, origin, covers = {}, saves = 0, imported = null }: Props) {
+// 서버는 앞 300곳의 대표 사진만 준다 — 나머지는 화면이 뜬 뒤 30곳씩 받는다
+const SERVER_COVERS = 300;
+const COVER_BATCH = 30;
+
+export function ListDetail({ list, places, origin, covers: firstCovers = {}, saves = 0, imported = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +39,36 @@ export function ListDetail({ list, places, origin, covers = {}, saves = 0, impor
   const [colorOpen, setColorOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [undo, setUndo] = useState<{ name: string; items: RemovedItem[] } | null>(null);
+  // 담기 시트를 열 때만 내 장소 전부를 받는다
+  const [pool, setPool] = useState<PickablePlace[] | null>(null);
+  const [moreCovers, setMoreCovers] = useState<Record<string, string>>({});
+  const covers = { ...firstCovers, ...moreCovers };
+
+  const restKey = list.placeIds.slice(SERVER_COVERS).join(",");
+  useEffect(() => {
+    const rest = restKey ? restKey.split(",") : [];
+    let stop = false;
+    (async () => {
+      for (let i = 0; i < rest.length && !stop; i += COVER_BATCH) {
+        const got = await loadPlaceCovers(rest.slice(i, i + COVER_BATCH)).catch(() => ({}));
+        if (!stop && Object.keys(got).length) setMoreCovers((c) => ({ ...c, ...got }));
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [restKey]);
+
+  function openAdding() {
+    setAdding(true);
+    if (pool) return;
+    start(async () => {
+      const got = await loadPickablePlaces();
+      if (got) return setPool(got);
+      setAdding(false);
+      setError("내 장소를 불러오지 못했어요. 다시 시도해 주세요.");
+    });
+  }
 
   const inList = new Set(list.placeIds);
   // 담은 순서대로 — 장소를 id 로 한 번에 찾는다 (1000곳 넘는 리스트에서 매번 전체를 훑지 않게)
@@ -53,7 +90,7 @@ export function ListDetail({ list, places, origin, covers = {}, saves = 0, impor
   if (adding) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <PlacePicker places={places} selected={picked} onChange={setPicked} exclude={inList} />
+        {pool ? <PlacePicker places={pool} selected={picked} onChange={setPicked} exclude={inList} /> : <div className="min-h-0 flex-1 overflow-hidden"><ListSkeleton /></div>}
         <div className="grid grid-cols-2 gap-2 border-t border-line px-5 pt-3 pb-5">
           <button type="button" onClick={() => setAdding(false)} className="h-btn-l rounded-btn-l border border-line-strong text-body text-ink">
             취소
@@ -64,7 +101,7 @@ export function ListDetail({ list, places, origin, covers = {}, saves = 0, impor
             onClick={() => act(() => addPlacesToList(list.id, [...picked]), () => { setPicked(new Set()); setAdding(false); })}
             className="h-btn-l rounded-btn-l bg-brand text-body font-bold text-white disabled:opacity-40 raised-brand"
           >
-            {picked.size}곳 추가
+            {picked.size}곳 담기
           </button>
         </div>
       </div>
@@ -174,7 +211,7 @@ export function ListDetail({ list, places, origin, covers = {}, saves = 0, impor
                   <span className="text-meta text-muted">{VISIBILITY_HINT[v]}</span>
                 </span>
                 {list.visibility === v && (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-brand" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-ink" aria-hidden="true">
                     <path d="M5 12l5 5 9-10" />
                   </svg>
                 )}
@@ -196,8 +233,8 @@ export function ListDetail({ list, places, origin, covers = {}, saves = 0, impor
           </svg>
           지도로 보기
         </Link>
-        <button type="button" onClick={() => setAdding(true)} className="h-btn-m rounded-btn-m bg-brand-soft text-body font-bold text-brand">
-          장소 추가
+        <button type="button" onClick={openAdding} className="h-btn-m rounded-btn-m bg-brand-soft text-body font-bold text-brand">
+          장소 담기
         </button>
       </div>
 

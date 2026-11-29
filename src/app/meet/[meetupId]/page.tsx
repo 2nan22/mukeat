@@ -28,9 +28,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const metadata = { title: "약속" };
 
 // 사람마다 상태 (67) — 출발지 넣음 · 출발지 전 · 수락 기다리는 중 (위치 값은 보이지 않음)
-function Members({ members, invitees }: { members: MeetupMember[]; invitees: { id: string; nickname: string }[] }) {
+// done: 끝난 약속은 출발지 상태 없이 이름만 (97 R17)
+function Members({ members, invitees, done = false }: { members: MeetupMember[]; invitees: { id: string; nickname: string }[]; done?: boolean }) {
   const ready = members.filter((m) => m.ready).length;
-  const allReady = invitees.length === 0 && ready === members.length;
+  const allReady = done || (invitees.length === 0 && ready === members.length);
   return (
     <section className="flex flex-col gap-1">
       {!allReady && (
@@ -50,7 +51,7 @@ function Members({ members, invitees }: { members: MeetupMember[]; invitees: { i
                 </span>
               ))}
             </span>
-            <span className="flex-1 text-meta text-ink-2">{members.length}명 모두 출발지를 넣었어요</span>
+            <span className="flex-1 text-meta text-ink-2">{done ? `${members.length}명이 함께했어요` : `${members.length}명 모두 출발지를 넣었어요`}</span>
             <span className="text-meta text-muted group-open:hidden">보기</span>
           </summary>
         <ul className="flex flex-col">
@@ -58,7 +59,7 @@ function Members({ members, invitees }: { members: MeetupMember[]; invitees: { i
             <li key={m.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-b-0">
               <Avatar name={m.nickname} size={32} />
               <span className="flex-1 truncate text-body">{m.isMe ? `${m.nickname} (나)` : m.nickname}</span>
-              <span className={`shrink-0 text-meta ${m.ready ? "font-semibold text-[#1f7a4d]" : "text-muted"}`}>{m.ready ? "출발지 넣음" : "출발지 아직"}</span>
+              {!done && <span className={`shrink-0 text-meta ${m.ready ? "font-semibold text-[#1f7a4d]" : "text-muted"}`}>{m.ready ? "출발지 넣음" : "출발지 아직"}</span>}
             </li>
           ))}
           {invitees.map((i) => (
@@ -76,7 +77,7 @@ function Members({ members, invitees }: { members: MeetupMember[]; invitees: { i
             <li key={m.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-b-0">
               <Avatar name={m.nickname} size={32} />
               <span className="flex-1 truncate text-body">{m.isMe ? `${m.nickname} (나)` : m.nickname}</span>
-              <span className={`shrink-0 text-meta ${m.ready ? "font-semibold text-[#1f7a4d]" : "text-muted"}`}>{m.ready ? "출발지 넣음" : "출발지 아직"}</span>
+              {!done && <span className={`shrink-0 text-meta ${m.ready ? "font-semibold text-[#1f7a4d]" : "text-muted"}`}>{m.ready ? "출발지 넣음" : "출발지 아직"}</span>}
             </li>
           ))}
           {invitees.map((i) => (
@@ -210,7 +211,7 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
         </Link>
       )}
 
-      {(status.members.length > 1 || status.invitees.length > 0) && <Members members={status.members} invitees={status.invitees} />}
+      {(status.members.length > 1 || status.invitees.length > 0) && <Members members={status.members} invitees={status.invitees} done={status.status !== "open"} />}
 
       {/* 함께 정한 코스 — 추천이 나오기 전 · 끝난 약속은 여기, 추천이 있으면 결과 안 지도 위 (84 · 89) */}
       {status.isMember && !(plans.length > 0) && <CourseCard meetupId={status.id} course={course} editable={status.status === "open"} meet={meet} />}

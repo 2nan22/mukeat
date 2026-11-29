@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { WithdrawSection } from "@/features/auth/WithdrawSection";
-import { getImportSources } from "@/features/import/importSources";
+import { countImportSources } from "@/features/import/importSources";
 import { CONTACT_EMAIL } from "@/features/legal/legal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -61,8 +61,8 @@ async function SourcesRow() {
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub;
   if (!me) redirect(SIGNED_OUT_HOME);
-  const rows = await getImportSources(supabase, me);
-  return <Row href="/import/sources" label="가져온 원본 관리" value={rows.length > 0 ? `${rows.length}개` : undefined} />;
+  const count = await countImportSources(supabase, me);
+  return <Row href="/import/sources" label="가져온 원본 관리" value={count > 0 ? `${count}개` : undefined} />;
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {

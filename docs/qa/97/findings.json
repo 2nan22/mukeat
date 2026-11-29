@@ -1,0 +1,1099 @@
+{
+ "lead": "네 팀(보안과 데이터, 기능 흐름, 디자인과 문구, 성능과 코드)이 전체 화면과 기능을 보고 낸 53건을 50건으로 걸렀어요. P0 은 없고 P1 이 7건, P2 가 43건이에요(5건은 추정). 비협상 목표(가게 레버 없음, 가게 평균 점수 없음)를 어긴 곳은 없어요.",
+ "items": [
+  {
+   "id": "R01",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "로그인과 이동"
+   ],
+   "title": "로그인 뒤 이동(next)으로 다시 외부 사이트에 보낼 수 있음",
+   "problem": "safeNextPath 가 주소를 풀어 origin 만 비교한 뒤 pathname 을 돌려주는데, '/..//evil.example' 이나 '/.//evil.example' 은 풀면 pathname 이 '//evil.example' 이 돼요. 이 값을 new URL(next, request.url) 이나 redirect() 에 넣으면 다른 사이트로 나가요. 기대는 같은 사이트 경로만, 실제는 외부로 307.",
+   "repro": "로그인한 상태에서 /?next=%2F..%2F%2Fevil.example 을 연다(링크를 받은 사용자가 누르는 상황). 닉네임, 약관, 캐릭터 화면의 next 와 저장 뒤 redirect 도 같은 함수를 써요.",
+   "evidence": "src/features/auth/paths.ts:20-32, src/proxy.ts:31. 로컬 실행: 새 시험 계정 세션 쿠키로 GET http://localhost:3000/?next=/..//evil.example 은 307 Location http://evil.example/, /.//evil.example 과 /%2e%2e//evil.example 도 같음, /x/..//evil.example/path 는 http://evil.example/path. //evil.example 은 /home 으로 막힘. /auth/login/kakao?next=/..//evil.example 은 콜백 next 에 //evil.example 이 실리지만 콜백에서 한 번 더 걸러 /home.",
+   "suggestion": "푼 뒤의 pathname 이 '//' 로 시작하면 거절하거나, 돌려줄 값을 같은 base 로 한 번 더 풀어 origin 을 확인. 시험에 '/..//', '/.//', '/%2e%2e//' 추가.",
+   "verified": "확인",
+   "q56": "Q04",
+   "next": "98_security.md",
+   "lead_note": "팀장이 코드와 URL 계산으로 다시 확인했어요."
+  },
+  {
+   "id": "R02",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "공유 리스트와 공개 범위"
+   ],
+   "title": "공유 리스트 함수가 비공개 평가의 등급을 누구에게나 돌려줌",
+   "problem": "public_list 가 리스트 주인의 user_places 등급을 공개 범위 확인 없이 돌려줘요. 주인이 '나만'이나 '팔로워 공개'로 매긴 등급, 신고 3명으로 숨겨진 평가의 등급도 링크나 공개 리스트에 담긴 곳이면 비로그인에게 보여요. recent_public_lists 와 popular_public_lists 는 can_view_rating 을 거치는데 public_list 만 빠졌어요.",
+   "repro": "평가 공개 범위가 나만인 곳을 링크 공개 리스트에 담고, 비로그인으로 rpc public_list(p_list_id) 호출 또는 /l/[listId] 열기.",
+   "evidence": "DB 함수 public_list(supabase/migrations/20261124100000_report_block.sql 의 마지막 정의). 로컬 실행: 시험 계정 V 의 Llink(P0 전체 공개 3숟가락, P2 나만 1숟가락, P1 팔로워 공개 2숟가락) 를 anon 과 모르는 계정 Y 가 호출하면 200, 3행, tier 가 three, one, two 로 모두 나옴. 같은 평가에 can_view_rating(V,P2) 는 false.",
+   "suggestion": "tier 칸을 case when 등급 in (...) and public.can_view_rating(up.user_id, up.place_id) then up.tier end 로. 협찬 평가 등급도 여기서 빼거나 표시 칸을 함께.",
+   "verified": "확인",
+   "q56": "Q01",
+   "next": "98_security.md",
+   "lead_note": "기능 흐름 팀이 비로그인 공유 화면에서 같은 문제를 눌러서 재현했어요(캡처 flow-s3-l-anon.png). P1 가운데 가장 먼저 고칠 것이에요."
+  },
+  {
+   "id": "R03",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "리스트 RLS"
+   ],
+   "title": "공개 리스트를 직접 읽으면 원본 네이버, 카카오 공유 id 가 보임",
+   "problem": "lists 표는 공개 리스트를 누구나 직접 읽을 수 있고 칸 제한이 없어 source, source_list_id(네이버 공유 id 32자, 카카오 폴더 id) 까지 나와요. 이 id 로 원본 지도 앱의 공유 리스트를 열면 먹킷에서는 나만 보는 메모로 둔 원본 메모와 리스트 전체가 보여요. 기대는 공개 칸(이름, 설명, 개수)만.",
+   "repro": "가져온 리스트(먹킷 리스트로 만든 것)를 전체 공개로 바꾼 뒤, 비로그인으로 REST GET /rest/v1/lists?select=source,source_list_id&id=eq.<id>.",
+   "evidence": "정책 '리스트 읽기'(visibility = public 이면 통과) 와 lists 표 SELECT 권한이 anon 전체 칸. 로컬 실행: 시험 계정이 source=naver, source_list_id=32자, visibility=public 리스트를 만들고 anon 이 읽으면 200, 1행에 source 와 source_list_id 가 그대로. 원본 열람 자체는 외부 호출 금지라 하지 않았어요.",
+   "suggestion": "lists 의 anon, authenticated SELECT 를 칸 단위로(id, owner_id, name, description, visibility, color, created_at, updated_at) 주고 source 칸은 주인만 읽는 함수로. profiles 공개 칸(Q32) 과 같은 방식.",
+   "verified": "확인",
+   "q56": "Q32",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R04",
+   "priority": "P1",
+   "size": "M",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "협찬 표시"
+   ],
+   "title": "협찬 평가가 피드, 프로필, 댓글 화면, 공유 리스트에서 보통 평가처럼 보임",
+   "problem": "협찬 표시는 장소 상세의 다른 사람 평가 줄(place_ratings) 에만 있어요. feed, profile_ratings, rating_detail, public_list 는 sponsored 칸을 돌려주지 않아 피드 카드, 프로필 평가 목록, 댓글 화면, 공유 리스트 등급에 협찬 배지가 없어요. 약관은 협찬 여부 표시를 요구하고 평가 화면 미리보기는 '이렇게 보여요'라고 안내하는데 가장 많이 보는 피드에서는 표시가 사라져요.",
+   "repro": "협찬을 켠 전체 공개 3숟가락 평가를 만든 뒤 팔로워 계정으로 /feed, /u/[id], /p/[placeId]/r/[userId] 를 본다.",
+   "evidence": "DB 함수 feed, profile_ratings, rating_detail, public_list 의 반환 칸에 sponsored 없음(로컬 pg_get_functiondef 확인). src 전체에서 협찬 배지는 src/app/p/[placeId]/page.tsx:76 한 곳. 로컬 실행: 팔로워 X 의 rpc feed 결과에 V 의 협찬 평가(R-spon)가 다른 평가와 같은 모양으로 포함, following_map_places 와 통계에서는 빠짐.",
+   "suggestion": "네 함수에 sponsored 칸을 더하고 피드 카드, 프로필 카드, 댓글 화면 머리에 같은 협찬 배지. 공유 리스트 등급은 협찬이면 숨기거나 배지.",
+   "verified": "확인",
+   "q56": "",
+   "next": "99_p1_fix.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R05",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "시작과 로그인"
+   ],
+   "title": "닉네임 오류 뒤 동의 체크가 화면과 어긋남",
+   "problem": "닉네임 정하기에서 서버 오류(중복, 2자 미만 등)가 한 번 나면 체크 네 개가 모두 풀려 보이는데 안쪽 상태는 체크된 그대로예요. 그래서 전체 동의를 한 번 누르면 전체 동의만 체크되고 필수 세 개는 빈 채로 남고, 한 번 더 눌러야 모두 풀리고, 세 번째에야 모두 체크돼요. 그 사이 시작하기를 눌러도 필수 체크가 비어 넘어가지 않고 오류 문구도 앞의 것이 그대로 남아요. 닉네임 중복은 가입 때 흔한 일이라 첫 화면에서 막히는 사람이 생겨요.",
+   "repro": "새 계정으로 닉네임 화면 > 전체 동의 > 닉네임 a 입력 > 시작하기 > 체크가 모두 풀림 > 전체 동의를 누름 > 전체 동의만 체크됨",
+   "evidence": "src/features/legal/AgreeCheck.tsx:18-46 (checked 를 state 로 쥔 체크박스가 폼 액션 뒤 초기화될 때 DOM 만 풀림), 실행 결과 checks=[true,false,false,false], 캡처 flow-s1-nick-dup-tapall.png",
+   "suggestion": "액션이 오류를 돌려줄 때 체크 상태를 함께 비우거나(key 로 다시 그리기), 폼 초기화를 막아 체크를 유지하세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "99_p1_fix.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R06",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "새벽 크론(폐업 확인)"
+   ],
+   "title": "폐업 확인이 '확인한 지 오래된 순'으로 고르지 못하고 늘 비슷한 150곳만 봄",
+   "problem": "runClosureCheck 가 place_sources 를 읽으며 order(source_checked_at, referencedTable: places) 를 쓴다. PostgREST 에서 이 형태는 안에 끼운 places 줄의 순서만 정하고 바깥 place_sources 줄 순서는 정하지 않는다. 그래서 limit 150 은 임의(사실상 표에 쌓인 순서)의 150곳이 된다. 기대: 매일 가장 오래 확인 안 한 150곳을 돌아가며 확인. 실제: 카카오 장소가 150곳을 넘으면 같은 묶음만 반복 확인하고 나머지는 폐업과 가게 정보 갱신이 영영 안 될 수 있다. 원래 실패한다던 closure 시험(영업 중인 곳은 바뀐 가게 정보를 반영)도 같은 원인이다. 시험이 2000년 날짜로 넣은 두 곳이 150곳 안에 안 들어와 이름이 '옛 이름' 그대로 남는다(로컬 카카오 출처 306곳, 4번 돌려 1번 실패).",
+   "repro": "로컬 REST 에 같은 조회를 보낸다: place_sources?select=source_place_id,places!inner(source_checked_at)&source=eq.kakao&places.order=source_checked_at.asc&limit=6 은 방금 확인한 곳(2026-11-28 07:37)이 나오고, order=places(source_checked_at).asc 로 바꾸면 가장 오래된 곳(2026-11-21)이 나온다.",
+   "evidence": "src/features/closure/runClosureCheck.ts:41-46, src/features/closure/runClosureCheck.db.test.ts:57-91, 로컬 REST 실행 결과(위 두 조회 비교), pnpm test:local-db 4회 중 1회 FAIL runClosureCheck.db.test.ts:90",
+   "suggestion": "바깥 줄 정렬로 바꾼다: .order('places(source_checked_at)', { ascending: true }) 또는 places 쪽에서 source='kakao' 를 오래된 순으로 읽는 DB 함수. 시험은 '오래된 곳이 먼저 뽑힌다'를 직접 확인하게.",
+   "verified": "확인",
+   "q56": "",
+   "next": "99_p1_fix.md",
+   "lead_note": "팀장이 코드로 다시 확인했어요. 원래 실패한다던 closure 시험의 원인이에요."
+  },
+  {
+   "id": "R07",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "알림함, 연말 결산"
+   ],
+   "title": "결산 알림을 철이 지난 뒤 누르면 없는 페이지",
+   "problem": "결산 알림은 12월과 1월에 만들어지고 90일 동안 알림함에 남는데, 누르면 가는 주소가 해 없이 /my/recap 이에요. 2월부터는 결산 철이 아니라 이 주소가 notFound 로 떨어져요. 기대: 알림 제목에 적힌 해의 결산이 열림. 실제: '페이지를 찾을 수 없어요'. 지금 로컬(11월 28일)에서도 알림함에 '2026 먹킷 결산이 나왔어요' 줄이 있고 /my/recap 은 404 예요.",
+   "repro": "qa-a 로 /notifications 를 열어 '2026 먹킷 결산이 나왔어요' 줄을 누름(결산 철이 아닌 날짜)",
+   "evidence": "src/features/notifications/notifications.ts:66-67 (해 없는 주소), src/app/my/recap/page.tsx:28-30 (철이 아니고 year 가 없으면 notFound), 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-notifications.png, /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-my-recap.png",
+   "suggestion": "notificationHref 의 recap 을 /my/recap?year=(알림 만든 날 기준 recapYear) 로. 알림 제목도 같은 값을 쓰고 있어요(src/app/notifications/page.tsx:67).",
+   "verified": "확인",
+   "q56": "",
+   "next": "99_p1_fix.md",
+   "lead_note": "결산은 12월 1일부터 열려요. 알림 주소에 해를 넣으면 돼요."
+  },
+  {
+   "id": "R08",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "차단"
+   ],
+   "title": "차단당한 쪽이 누가 자기를 차단했는지 알 수 있음",
+   "problem": "my_block_ids 는 내가 차단한 사람과 나를 차단한 사람을 함께 돌려주고 authenticated 가 직접 부를 수 있어요. is_blocked(나, 상대) 도 true 를 줘요. 결정 기록은 차단 사실을 상대에게 알리지 않는다고 했어요.",
+   "repro": "V 가 Z 를 차단한 뒤 Z 계정으로 rpc my_block_ids 호출.",
+   "evidence": "로컬 실행: Z 의 rpc my_block_ids 는 200, 1행, V 의 id 포함. rpc is_blocked(Z,V) 는 200 true. 화면 코드는 이 값을 거르기에만 쓰지만 REST 로는 그대로 받음.",
+   "suggestion": "my_block_ids 의 실행 권한을 authenticated 에서 빼고 다른 security definer 함수 안에서만 쓰기. 화면에 필요한 내가 차단한 목록은 blocks 표 RLS(내가 한 것만) 로 충분. is_blocked 는 내가 차단한 경우만 직접 호출에 답하게.",
+   "verified": "확인",
+   "q56": "Q05",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R09",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "프로필"
+   ],
+   "title": "닉네임 규칙과 약관 동의 칸을 REST 로 직접 써서 건너뛸 수 있음",
+   "problem": "profiles 는 본인 줄의 모든 칸을 고칠 수 있고 DB 는 닉네임 길이(2~12)와 중복만 막아요. 글자 규칙(한글, 영문, 숫자, 밑줄)은 앱에만 있어 '먹킷 운영자' 같은 사칭 이름이나 폭 없는 공백만으로 된 안 보이는 닉네임을 만들 수 있고, 푸시와 알림함에 그 이름이 그대로 나가요. nickname_set_at, terms_version 도 직접 채워 약관 동의 화면 없이 통과돼요.",
+   "repro": "로그인한 세션 토큰으로 REST PATCH /rest/v1/profiles?id=eq.<내 id> 에 nickname 또는 terms_version 을 보낸다.",
+   "evidence": "profiles_nickname_length 제약만 있음, src/features/profile/nickname.ts 주석도 글자 종류는 앱에서만 막는다고 적음. 로컬 실행: 시험 계정이 nickname '먹킷 운영자' 로 200, U+200B 두 글자로 200, terms_version 과 nickname_set_at 직접 쓰기 200.",
+   "suggestion": "닉네임 글자 규칙을 DB check 제약으로 옮기고, profiles UPDATE 권한을 칸 단위(bio, growth_character, push_off 등)로 줄여 nickname, nickname_set_at, terms_* 는 함수로만 쓰게.",
+   "verified": "확인",
+   "q56": "Q06",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R10",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "큰 데이터"
+   ],
+   "title": "id 를 200개 넘게 싣는 조회 두 곳이 414 로 실패하고 빈 결과로 넘어감",
+   "problem": "1) 약속 초대 시트 findInvitees 는 팔로잉 id 를 최대 500개까지 한 번에 .in() 에 실어요. 220명쯤부터 주소가 길어져 실패하고 data 가 비어 '팔로우하는 사람'이 한 명도 안 나와요. 2) 구글 가져오기의 knownKakaoPlaces 는 후보 카카오 id(가게마다 최대 15개)를 한 번에 실어 가게 50~100곳짜리 리스트부터 실패해요. 오류를 확인하지 않아 '이미 내 장소인 곳 우선' 판단이 조용히 빠져요.",
+   "repro": "팔로잉이 300명인 계정으로 약속 초대 시트를 열거나, 100곳짜리 구글 저장 리스트를 가져온다.",
+   "evidence": "src/features/meetup/actions.ts:179-184, src/features/search/search.ts:37-40(호출 src/features/import/google/actions.ts). 로컬 실행: anon 으로 profiles .in(id, uuid 200개) 는 200, 300개와 500개는 414 URI too long. place_sources .in(카카오 id 500개) 는 200, 1500개부터 414.",
+   "suggestion": "두 곳 모두 selectInChunks 로 나누고 오류를 버리지 않기. 초대 시트는 follows 와 profiles 를 한 번에 잇는 조회(임베드)로 바꾸면 id 목록이 필요 없음.",
+   "verified": "확인",
+   "q56": "Q09",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R11",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "신고"
+   ],
+   "title": "볼 수 없는 평가도 신고할 수 있고 계정 셋이면 아무 평가나 숨길 수 있음",
+   "problem": "reports 는 신고자가 본인인지만 확인해요. 대상 평가를 볼 수 있는지, 대상이 실제 평가인지 확인하지 않아 나만 보기 평가나 없는 조합에도 신고가 들어가요. 서로 다른 3명이면 자동 숨김이라 계정 3개로 특정 사람의 평가를 골라 숨길 수 있고, 숨겨진 사람에게는 알림도 되돌릴 길도 없어요.",
+   "repro": "계정 3개로 같은 (target_user, target_place) 에 REST 로 reports insert.",
+   "evidence": "정책 '신고는 내가 함'(reporter_id 만 확인). 로컬 실행: 모르는 계정 Y 가 V 의 나만 보기 평가(P2)를 신고하면 201. 3명 신고 뒤 rating_detail 은 0행, 피드에서도 빠지고 V 본인은 그대로 봄. 같은 신고자 중복은 409 로 막힘.",
+   "suggestion": "insert 정책에 is_viewable_rating(target_user, target_place) 확인을 더하고, 가입 뒤 일정 기간이 안 된 계정이나 평가가 없는 계정의 신고는 숨김 수에 세지 않기. 운영자가 숨김을 풀 방법(관리 쿼리)도 문서로.",
+   "verified": "확인",
+   "q56": "",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R12",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "가져오기 크론"
+   ],
+   "title": "import_sources 를 직접 고쳐 새벽 새로 고침 몫을 차지할 수 있음",
+   "problem": "import_sources 는 본인 줄을 모든 칸 넣고 고칠 수 있어요. 가짜 원본을 여러 줄 넣고 fail_count 와 last_synced_at 을 되돌리면 import_sources_due(last_synced_at 빈 것 먼저) 맨 앞에 계속 서서 하루 60개 몫을 쓰고, 그만큼 비공식 API 를 서버 주소로 부르게 돼요. 직접 새로 고침 1시간 간격도 같은 칸이라 풀려요.",
+   "repro": "REST 로 import_sources 에 source_list_id 가 다른 줄을 60개 넣고 매일 fail_count=0, last_synced_at=null 로 되돌린다.",
+   "evidence": "정책 '가져온 리스트 기록은 내가 씀/고침' 과 표 단위 INSERT, UPDATE 권한. 로컬 실행: 시험 계정이 임의 5행 insert 201, fail_count 와 last_synced_at 되돌리기 200(5행), 서비스 키로 import_sources_due(60) 을 부르면 그 5행이 포함. 실제 굶김 효과는 크론을 돌리지 않아 추정.",
+   "suggestion": "import_sources 쓰기는 서버 함수로만(상태 칸은 서비스 키만), 사용자당 원본 수 상한, due 를 사용자별로 고르게 뽑기.",
+   "verified": "추정",
+   "q56": "Q07",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R13",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "사진"
+   ],
+   "title": "rating_media 에 남의 폴더 경로를 넣을 수 있음",
+   "problem": "rating_media 는 user_id 만 확인하고 path 가 내 폴더(<나>/<장소>/)인지 보지 않아요. 지금은 서명과 삭제가 모두 보는 사람 권한이라 남의 비공개 사진은 열리지 않지만, 남의 공개 사진을 내 평가 사진처럼 붙일 수 있고 나중에 서비스 키로 서명하거나 지우는 코드가 생기면 바로 새는 자리예요.",
+   "repro": "REST 로 rating_media 에 {user_id: 나, place_id, path: '<남 id>/<장소>/파일', kind: 'image'} insert.",
+   "evidence": "정책 '본인 미디어 추가'(user_id 만). 로컬 실행: Y 가 V 폴더 경로로 insert 201(2건). V 의 나만 보기 사진은 anon, Y, 차단된 Z 모두 서명과 내려받기 실패, 팔로워 공개 사진은 팔로워 X 만 성공.",
+   "suggestion": "insert 정책이나 check 제약에 path like user_id || '/' || place_id || '/%' 를 더하기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R14",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "비용과 한도"
+   ],
+   "title": "비로그인이 부를 수 있는 근처 추천 함수에 반경 제한이 없고 카카오 검색 호출에 속도 제한이 없음",
+   "problem": "eat_candidates 는 anon 실행 가능하고 p_radius_m 에 상한이 없어 전국 범위로 부르면 모든 장소와 평가를 훑어요. 검색(searchAll)과 장소 열기(openKakaoPlace) 서버 액션은 가져오기와 달리 allowCall 제한이 없어 로그인한 스크립트가 카카오 로컬 검색 하루 몫을 쓸 수 있어요.",
+   "repro": "anon 키로 rpc eat_candidates(p_lat, p_lng, p_radius_m=100000000) 반복 호출. 로그인 세션으로 searchAll 서버 액션 반복 호출.",
+   "evidence": "DB 함수 eat_candidates(anon 실행 권한, 반경 무제한), src/features/search/actions.ts:37,80(allowCall 없음). 로컬 실행: anon 반경 1km 8ms, 반경 100000km 136ms(가게 1150곳 기준, 200). 운영 규모의 부하는 추정.",
+   "suggestion": "함수 안에서 반경을 least(p_radius_m, 5000) 로 자르고 anon 실행 권한이 필요 없으면 빼기. 검색 액션에 사용자당 분당 제한.",
+   "verified": "추정",
+   "q56": "Q29",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R15",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "약속"
+   ],
+   "title": "참여자가 약속 표를 직접 읽으면 초대 링크 토큰이 보임",
+   "problem": "meetup_status 는 invite_token 을 만든 사람에게만 주지만 meetups 표 SELECT 정책은 참여자와 초대받은 사람에게 모든 칸을 줘요. 참여자가 REST 로 토큰을 읽어 만든 사람 모르게 링크를 퍼뜨릴 수 있어요(초대는 만든 사람만이라는 화면 규칙과 다름).",
+   "repro": "참여자 계정으로 REST GET /rest/v1/meetups?select=invite_token&id=eq.<약속 id>.",
+   "evidence": "정책 '약속은 참여자, 초대받은 사람만 봄' 과 meetups 표 단위 SELECT. 로컬 실행: 참여자 X 가 invite_token 읽기 성공(값 있음), 같은 계정의 meetup_status 는 invite_token null. 참여자 위치(meetup_points)는 본인 것 1행만 보이고 좌표는 0.01도로 깎임.",
+   "suggestion": "meetups SELECT 를 칸 단위로 주고 invite_token 은 함수로만, 또는 링크 공유를 참여자에게도 허용한다고 결정을 적기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "98_security.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R16",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "약속"
+   ],
+   "title": "출발지 찾기에서 결과가 없을 때 아무 말이 없음",
+   "problem": "약속 화면의 출발지, 귀가지 찾기에 없는 이름을 넣으면 목록도 안내도 안 나와 찾는 중인지 없는 것인지 알 수 없어요. 만날 곳 찾기는 '찾은 곳이 없어요' 문구가 있어요.",
+   "repro": "약속 화면 > 출발지 넣기 > 없는 낱말 입력 > 3초 기다림 > 변화 없음",
+   "evidence": "src/features/meetup/PointEditor.tsx:87 (options 가 있을 때만 그림), 실행 결과 point-none",
+   "suggestion": "찾기가 끝났고 결과가 0개면 만날 곳 찾기와 같은 문구를 보여 주세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R17",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "약속"
+   ],
+   "title": "끝난 약속 화면에 '출발지 넣은 사람 0명, 출발지 아직'이 남음",
+   "problem": "약속을 끝내면 위치 기록을 지우는데, 끝난 약속 화면의 함께하는 사람 칸은 그대로 '출발지 넣은 사람 0명'과 사람마다 '출발지 아직'을 보여 줘요. 끝난 약속에서는 뜻이 없고 넣으라는 말처럼 읽혀요. 함께한 사람이 탈퇴해 혼자 남은 끝난 약속에는 '함께할 분을 기다리는 중이에요'가 나와요.",
+   "repro": "세 명이 출발지를 넣은 약속을 끝내기 > 약속 목록의 지난 약속에서 다시 열기",
+   "evidence": "캡처 flow-s6-done-meetup.png, 실행 결과 done-meetup",
+   "suggestion": "끝난 약속에서는 출발지 상태 줄을 빼고 이름만 보여 주세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R18",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "약속"
+   ],
+   "title": "약속 시각 전에 끝내면 방문일이 앞날로 기록됨",
+   "problem": "내일 저녁 약속을 오늘 끝내고 방문 기록을 남기면 방문일이 약속 날짜(내일)로 들어가요. 함께 간 사람의 요청 화면에도 '11월 30일 방문'으로 보였어요(시험한 날은 11월 29일).",
+   "repro": "내일 날짜로 약속 만들기 > 코스 담기 > 약속 끝내기 > 기록하기 > 상대 계정의 함께 방문 요청 화면",
+   "evidence": "캡처 flow-s6-y-visits.png, 실행 결과 y-visits",
+   "suggestion": "방문일은 약속 시각과 오늘 가운데 이른 날로 넣으세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R19",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "약속"
+   ],
+   "title": "약속 취소 뒤 뒤로가기에 약속 목록이 두 번",
+   "problem": "약속 목록에서 약속을 열어 취소하면 약속 목록으로 바뀌는데, 기록에 앞의 약속 목록이 그대로 있어 뒤로를 누르면 같은 약속 목록이 한 번 더 나와요. docs/navigation.md 의 '같은 화면 두 번 아님' 규칙과 달라요.",
+   "repro": "홈 > 약속 > 약속 열기 > 약속 취소 > 약속 취소하기 > 폰 뒤로가기",
+   "evidence": "실행 결과 cancelled url=/meet, n back after cancel -> /meet",
+   "suggestion": "앱 안에서 왔으면 replace 대신 history back 으로 돌아가게 하세요(useLeave 방식).",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R20",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "공통"
+   ],
+   "title": "시트가 열린 채 폰 뒤로가기를 누르면 화면을 떠남",
+   "problem": "댓글 시트를 연 채 폰 뒤로가기를 누르면 시트만 닫히지 않고 앞 화면으로 나가요. 사진 크게 보기와 코스 화면만 뒤로가기를 받아요. 안드로이드에서는 시트를 뒤로가기로 닫는 사람이 많아요.",
+   "repro": "프로필 > 평가 카드의 댓글 쓰기 > 시트가 열림 > 폰 뒤로가기 > 프로필을 떠남",
+   "evidence": "실행 결과 back from sheet 에서 시트와 함께 앞 화면으로 이동, popstate 를 받는 곳은 src/features/social/MediaStrip.tsx 와 src/lib/nav/leaveGuard.ts 뿐",
+   "suggestion": "공용 시트가 열릴 때 기록을 하나 쌓고 popstate 에서 닫게 하세요(사진 크게 보기와 같은 방식).",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R21",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "약속"
+   ],
+   "title": "읽어 주는 문구의 조사가 늘 '을'",
+   "problem": "코스와 순위에서 순서를 옮겼을 때 화면 낭독기에 읽히는 문구가 이름 받침과 상관없이 '을'을 붙여 '한결 콩국수 을지로을 2차로 옮겼어요'가 돼요.",
+   "repro": "코스 고치기 > 화살표 키로 순서 바꾸기 > 안내 문구",
+   "evidence": "src/features/meetup/CourseEditor.tsx:95, 163, src/features/rank/RankedList.tsx:56",
+   "suggestion": "가져오기에서 쓰는 withObject 로 조사를 고르세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R22",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "가져오기"
+   ],
+   "title": "빈 칸에서 링크 확인을 눌러도 아무 반응이 없음",
+   "problem": "가져오기 화면에서 아무것도 넣지 않고 링크 확인을 누르면 버튼이 눌리기만 하고 문구도 표시도 없어요. 글만 넣었을 때는 '공유 링크를 넣어 주세요' 문구가 나와요.",
+   "repro": "가져오기 > 빈 칸 그대로 링크 확인",
+   "evidence": "src/features/import/ImportFlow.tsx:219 (links 가 비면 그냥 return), 실행 결과 empty-submit",
+   "suggestion": "빈 칸이면 버튼을 흐리게 하거나 같은 안내 문구를 보여 주세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R23",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "내 정보"
+   ],
+   "title": "평가 공개 범위 '모두 바꾸기'가 확인 없이 바로 적용됨",
+   "problem": "설정의 평가 공개 범위에서 범위를 고르고 모두 바꾸기를 누르면 묻지 않고 지금까지 평가한 곳 전부와 기본 공개 범위가 바뀌어요. 곳마다 따로 정한 범위가 사라져 되돌릴 수 없고, 전체 공개를 골랐다면 비공개로 둔 평가까지 한 번에 드러나요. 탈퇴, 연결 끊기, 약속 취소는 한 번 더 묻는데 여기만 없어요.",
+   "repro": "설정 > 평가 공개 범위 > 지금까지 평가한 곳에서 팔로워 공개 고르기 > 모두 바꾸기 > 바로 '3곳을 팔로워 공개로 바꿨어요'",
+   "evidence": "캡처 flow-s8-vis-confirm.png, 실행 결과 vis-confirm (비공개 1곳이 0곳으로)",
+   "suggestion": "더 넓은 범위로 바꿀 때는 몇 곳이 새로 보이게 되는지 알려 주는 확인을 한 번 넣으세요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R24",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "사진(피드, 리스트, 장소)"
+   ],
+   "title": "사진 주소가 요청마다 새로 서명돼 브라우저 캐시가 안 되고, 작은 썸네일도 1600px 원본을 받음",
+   "problem": "평가 사진과 대표 사진은 화면을 그릴 때마다 createSignedUrls 로 새 주소(토큰이 매번 다름)를 받는다. 주소가 달라 같은 사진도 화면을 다시 열 때마다 새로 내려받는다. 또 올릴 때 긴 변 1600px JPEG 로만 줄이고 작은 판은 없어서 작은 리스트 썸네일, 2x2 리스트 카드, 지도 카드에도 원본 크기를 쓴다. 기대: 한 번 본 사진은 캐시, 썸네일은 작은 파일. 실제: 피드와 리스트를 오갈 때마다 사진 전부 다시 받음(모바일 데이터와 속도).",
+   "repro": "피드를 열고 다른 탭에 갔다 다시 피드를 열면 사진 주소의 token 값이 달라 네트워크 탭에서 모두 다시 받는다(코드로 확인, 브라우저 측정은 안 함).",
+   "evidence": "src/features/social/social.ts:102-105, src/features/place/covers.ts:17, src/features/rating/MediaUploader.tsx:10-25(1600px 한 가지), src/components/ui/PlaceThumb.tsx, src/components/ui/ListThumb.tsx",
+   "suggestion": "서명 주소를 사용자와 경로별로 50분쯤 서버에서 재사용(같은 주소가 나가게)하거나, 서버 경유 이미지 경로에 Cache-Control 을 준다. 올릴 때 400px 썸네일을 함께 만들어 목록과 카드에 쓴다.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R25",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "피드, 홈"
+   ],
+   "title": "피드 사진에 지연 불러오기가 없어 20장 카드의 모든 사진(넘겨야 보이는 사진 포함)을 한꺼번에 받음",
+   "problem": "MediaStrip 의 img 에 loading 속성이 없다. 피드 첫 쪽 20개 평가의 사진을 평가마다 최대 10장까지, 화면 밖 카드와 옆으로 넘겨야 보이는 사진까지 바로 받는다. 더 보기를 누를수록 늘어난다. 홈 큰 칸(HomeE2), 장소 상세 사진 줄도 같다. 기대: 화면 가까이 온 사진만. 실제: 전부 즉시.",
+   "repro": "사진이 여러 장 붙은 평가가 많은 계정으로 /feed 를 연다(코드 확인).",
+   "evidence": "src/features/social/MediaStrip.tsx:33, src/features/home/HomeE2.tsx:113, src/app/p/[placeId]/page.tsx(사진 줄 img), 비교: src/components/ui/PlaceThumb.tsx 는 loading=lazy 있음",
+   "suggestion": "img 에 loading='lazy' decoding='async' 를 넣고(첫 카드 첫 장만 예외), 넘기는 줄의 둘째 장부터는 가까이 왔을 때 src 를 채운다.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R26",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "지도"
+   ],
+   "title": "접힌 목록에도 화면 안 모든 곳의 줄을 그려, 넓게 보면 지도를 움직일 때마다 1000줄 넘게 다시 그림",
+   "problem": "MapView 는 지도가 뜬 뒤 listed = inView 로 두고 목록 시트가 접혀 있어도(ul 은 inert) 화면 안 모든 곳의 li 를 그린다. 69에서 '지도가 뜨기 전'만 뺐다. 전국이나 서울 전체가 보이게 축소하면 qa-a 기준 1123줄이 지도 idle(옮기기, 확대) 때마다 다시 그려진다. 기대: 접힌 상태에선 접힌 카드만. 실제: 안 보이는 줄 전체를 매번 그림(저사양 폰에서 버벅임 원인).",
+   "repro": "qa-a 로 /map 을 열고 축소해 핀 전체가 보이게 한 뒤 지도를 끌어 본다. React 개발 도구로 ul 아래 li 수 확인(코드 확인, 기기 측정은 안 함).",
+   "evidence": "src/features/map/MapView.tsx:378(listed), :690-696(ul inert 와 listed.map), :362-375(inView 계산)",
+   "suggestion": "listOpen 일 때만 줄을 그리거나(접힌 상태는 PeekCards 가 이미 10곳 안팎만 씀) 줄 수를 100개쯤으로 끊고 스크롤로 더 그린다.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R27",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "리스트 상세"
+   ],
+   "title": "리스트 하나를 열 때 내 장소 전부와 원본 기록 전부를 읽어 화면으로 넘김, 대표 사진은 300곳까지만",
+   "problem": "/lists/[listId] 는 담기 시트(PlacePicker)용으로 getPickablePlaces 를 불러 내 저장 장소 전부(출처 링크, 메모 포함)와 imported_items 전부를 클라이언트 컴포넌트 props 로 넘긴다. qa-a 는 1123곳 약 286KB(압축 전 JSON) + 원본 433줄이다. 5곳짜리 리스트를 열어도 같다. 또 getPlaceCovers 는 300곳에서 자르므로 300곳 넘는 리스트는 뒤쪽 줄에 대표 사진이 영영 안 나온다(지도는 loadPlaceCovers 로 나눠 받지만 리스트 상세는 없음).",
+   "repro": "qa-a 로 작은 리스트를 열고 응답 크기를 본다. 300곳 넘는 리스트에서 301번째 뒤 사진 있는 곳의 썸네일 확인.",
+   "evidence": "src/app/lists/[listId]/page.tsx:37-40, src/features/lists/pickablePlaces.ts:10-16, src/features/place/covers.ts:11, psql 측정: 내 장소 JSON 합계 285,837 바이트",
+   "suggestion": "담기 시트를 열 때 서버 액션으로 고를 곳을 받거나(처음엔 리스트에 담긴 곳만), 필요한 칸만 넘긴다. 대표 사진은 보이는 줄만 나눠 받기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R28",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "홈, 나만의 맛집 순위"
+   ],
+   "title": "홈이 3위까지 보이려고 3숟가락 전부를 읽고, 3숟가락이 1000곳을 넘으면 순위 화면이 잘림",
+   "problem": "getThreeRanking 은 limit 도 fetchAll 도 없이 3숟가락 전부(장소 이름, 주소 끼움)를 읽는다. 홈은 여기서 1 ~ 3위와 '안 정한 곳 수'만 쓴다. 등급 리스트로 큰 원본을 3숟가락으로 가져온 계정은 홈을 열 때마다 수백 줄을 읽는다. 1000곳을 넘으면 max_rows 에 잘려 /rank 목록과 안 정한 곳 수가 틀린다(55 규칙에서 빠진 곳). 같은 홈에서 내 지도용으로 내 장소 전부(qa-a 1123곳, 약 121KB)도 매번 읽는다(65 결정이라 참고).",
+   "repro": "3숟가락 1001곳 계정으로 /rank 를 열어 개수 확인(코드로 확인, 그 규모 계정은 없어 실행은 안 함).",
+   "evidence": "src/features/rank/rank.ts:10-17, src/app/home/page.tsx:97,157, src/features/home/myHome.ts:19-29, psql 측정: 홈 핀 JSON 121,314 바이트",
+   "suggestion": "홈은 tier_rank 있는 것 3줄 + 안 정한 곳 count head 두 조회로. 순위 화면은 fetchAll(정렬 고정)로.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R29",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "약속 초대"
+   ],
+   "title": "팔로잉이 217명쯤을 넘으면 초대할 사람 목록이 빈 채로 나옴",
+   "problem": "findInvitees 는 팔로잉 id 를 500개까지 받아 profiles.in('id', 전부) 로 한 번에 묻는다. id 가 주소에 실려 250개면 414(주소 너무 김)로 거절되고, 오류를 보지 않아(data ?? []) 빈 목록이 된다. 57 ~ 60 의 200개 묶음 규칙에서 빠졌다. 정렬도 닉네임순 30명이라 팔로잉이 30명을 넘으면 뒤쪽 사람은 검색해야만 보인다.",
+   "repro": "로컬 REST 에 profiles?id=in.(uuid 250개) 를 보내면 414, 200개는 200.",
+   "evidence": "src/features/meetup/actions.ts:179-185, 로컬 측정: 100개 200 OK(3.8KB), 200개 200 OK(7.5KB), 250개 414(9.3KB), 500개 414",
+   "suggestion": "follows 에서 profiles 를 끼워 한 번에 읽거나(follows.select('profiles!follows_followee_id_fkey(id,nickname)').limit(30)) selectInChunks 를 쓴다. 오류는 삼키지 말고 알린다.",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R30",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "장소 상세(메뉴)"
+   ],
+   "title": "메뉴 조회 실패(시간 초과, 429)도 '메뉴 없음'으로 하루 캐시됨",
+   "problem": "getMenu 는 use cache + cacheLife('days') 인데 안에서 timedFetch 실패와 res.ok 아님을 모두 null 로 돌려준다. null 도 정상 결과로 캐시돼, 카카오가 한 번 늦거나 막히면 그 가게는 캐시가 살아 있는 동안(같은 서버 인스턴스에서 최대 하루) 메뉴가 안 나온다. 기대: 실패는 캐시하지 않고 다음에 다시. 실제: 실패를 '없음'과 구분하지 않음.",
+   "repro": "카카오 장소 상세 응답을 한 번 실패시키고(네트워크 차단) 장소 상세를 연 뒤, 복구하고 다시 열어도 메뉴가 안 나옴(코드로 확인).",
+   "evidence": "src/features/place/menu.ts:42-48, :54-55, :98-99, :109-110, src/app/p/[placeId]/page.tsx:238",
+   "suggestion": "전송 실패와 2xx 아님은 throw 해서 캐시에 안 들어가게 하고(부르는 쪽은 이미 catch), '메뉴가 정말 없음'만 null 로 캐시.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R31",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "DB(장소 상세, 팔로잉 지도, 사람 추천)"
+   ],
+   "title": "줄마다 도는 can_view_rating 과 profile_stats 가 평가가 많아지면 초 단위로 느려질 구조",
+   "problem": "place_ratings 와 taste_matches 는 평가자마다 profile_stats 를 부르고, profile_stats 는 그 사람의 평가 전부에 can_view_rating 을 한 줄씩 부른다. following_map_places 도 팔로잉의 평가 전부에 한 줄씩 부른다. 지금 데이터(qa-a 평가 238곳)에선 3 ~ 22ms 로 빠르다. 다만 로컬 측정으로 can_view_rating 이 줄당 약 55마이크로초라, 평가자 50명이 각 500곳을 평가한 인기 가게의 장소 상세는 약 1.4초, 평가 300곳인 사람 50명을 팔로우한 팔로잉 지도는 약 0.8초(fetchAll 이 쪽마다 함수를 통째로 다시 돌려 1000곳 넘으면 배수)로 늘어난다.",
+   "repro": "qa-c 로 profile_stats(qa-a) explain analyze 13.0ms(238줄), following_map_places 18.8ms(210곳). 줄 수에 비례.",
+   "evidence": "로컬 explain analyze: feed 8.4ms, profile_ratings 11.5ms, eat_candidates 18.2ms, profile_stats 13.0ms, following_map_places 18.8ms, taste_matches 4.0ms, my_notifications 3.8ms, unread 0.6ms. 함수 정의: place_ratings(cross join lateral profile_stats), taste_matches(같음), following_map_places(can_view_rating 줄마다)",
+   "suggestion": "can_view_rating 의 사람 단위 조건(차단, 팔로우)을 평가자마다 한 번만 계산해 조인으로 바꾸고, profile_stats 는 평가자별 집계를 한 번에 묶는다. 지금은 급하지 않고 사용자 수가 늘기 전에.",
+   "verified": "추정",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R32",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "약속 화면"
+   ],
+   "title": "약속 화면 조회가 5 ~ 6단 차례 대기, 취향 기준을 두 번 읽음",
+   "problem": "/meet/[id] 는 getMeetupStatus 뒤 getMyPoints 를 따로 기다리고, 그다음 planMeetup 안에서 지역 점수, getMyTasteBasis(내 장소 전부 fetchAll), 지역 3곳 후보를 차례로 기다린다. 만날 곳이 추천 지역과 멀면 planAroundMeet 가 getMyTasteBasis 를 한 번 더 읽고 후보를 또 기다린다. 큰 계정일수록(내 장소 1000곳 넘으면 쪽 2번) 약속 화면이 가장 느린 화면이 된다. 화면이 6, 15, 30초에 다시 불러오므로 같은 비용이 되풀이된다.",
+   "repro": "출발지 2명이 모인 약속을 qa-a 로 연다(코드 확인).",
+   "evidence": "src/app/meet/[meetupId]/page.tsx:113, :136, :143-148, src/features/meetup/meetup.ts:84-97, :103-105, src/features/eat/eat.ts:36",
+   "suggestion": "getMyPoints, getCourse, getMeetPoint 를 status 와 함께 한 번에. getMyTasteBasis 는 한 번 읽어 planMeetup 과 planAroundMeet 에 넘기고 지역 점수와 나란히.",
+   "verified": "확인",
+   "q56": "",
+   "next": "100_meetup.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R33",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "리스트 탭"
+   ],
+   "title": "리스트 카드 썸네일을 리스트 수만큼 따로 조회",
+   "problem": "getMyListThumbs 가 리스트마다 list_items 조회를 하나씩 보낸다(Promise.all). 56의 Q30(1000행에 잘림)은 고쳐졌지만 리스트 30개면 요청 30개, 100개면 100개가 한꺼번에 나간다. 리스트 탭을 열 때마다다.",
+   "repro": "리스트 30개 계정으로 /lists 를 열고 서버 로그의 list_items 요청 수 확인(코드 확인).",
+   "evidence": "src/features/lists/lists.ts:160-165",
+   "suggestion": "리스트마다 최근 N곳을 고르는 DB 함수(lateral limit) 하나로.",
+   "verified": "확인",
+   "q56": "Q30",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R34",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "가져오기, 새로 고침"
+   ],
+   "title": "이미 저장한 곳의 메모 반영이 한 곳씩 차례 update, 새로 고침의 쓰기 오류를 확인하지 않음",
+   "problem": "fillImportedMemos 와 refreshImport 의 메모 단계가 바뀐 곳마다 update 를 하나씩 기다린다. 메모가 달린 큰 리스트(수백 곳)를 다시 가져오면 요청이 수백 번 차례로 나가 서버 액션이 길어진다. 또 refreshImport 는 imported_items update/delete, list_items delete, lists update, recordImportSource upsert 의 error 를 보지 않아, 중간에 하나가 실패해도 'updated' 로 끝나고 해시가 새 값으로 저장돼 다음 새벽에 '바뀐 것 없음'으로 넘어갈 수 있다.",
+   "repro": "메모 300개가 달린 리스트를 가져온 뒤 원본 메모를 모두 바꾸고 새로 고친다(코드 확인).",
+   "evidence": "src/features/import/saveImportedList.ts:298-306, src/features/import/refreshImport.ts:115-137, :157, :163, :169-176, :31-48",
+   "suggestion": "메모 반영은 DB 함수 하나(값 묶음을 받아 한 번에)로. 새로 고침은 쓰기 오류가 나면 해시를 저장하지 않고 error 로 남긴다.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R35",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "탈퇴"
+   ],
+   "title": "탈퇴할 때 사진 폴더를 장소마다 차례로 조회",
+   "problem": "listMyFiles 가 사진이 있는 장소 폴더마다 storage.list 를 하나씩 기다린다. 사진 올린 장소가 수백 곳이면 수백 번 차례 호출이라 함수 시간 제한에 걸릴 수 있고, 그러면 계정이 안 지워진 채 오류만 보인다(다시 누르면 이어서 지워지긴 함). 56의 1000개 잘림은 고쳐져 있다.",
+   "repro": "사진을 300곳에 올린 계정으로 탈퇴(코드 확인).",
+   "evidence": "src/features/auth/withdraw.ts:36-47",
+   "suggestion": "rating_media 의 path 를 fetchAll 로 한 번에 모아 지우고, 평가에 안 붙은 파일만 폴더 조회로 보충. 폴더 조회는 몇 개씩 나란히.",
+   "verified": "확인",
+   "q56": "Q08",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R36",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "설정"
+   ],
+   "title": "설정 첫 화면이 '가져온 원본 N개' 숫자 하나를 위해 내 장소와 원본 기록 전부를 읽음",
+   "problem": "SourcesRow 가 getImportSources 를 부른다. 이 함수는 원본 관리 화면용이라 imported_items 전부와 user_places 전부(fetchAll)를 읽어 등급 집계까지 한다. 설정 화면은 개수만 쓴다.",
+   "repro": "qa-a 로 /settings 를 연다(코드 확인).",
+   "evidence": "src/app/settings/page.tsx:58-64, src/features/import/importSources.ts:26-35",
+   "suggestion": "설정에서는 import_sources 또는 imported_items 의 리스트 수만 세는 가벼운 조회로.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R37",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "새벽 크론(폐업 확인)"
+   ],
+   "title": "네이버 리스트를 고르려고 모든 사용자의 네이버 원본 기록을 매일 통째로 읽음(2만 줄에서 멈춤)",
+   "problem": "runClosureCheck 가 imported_items 에서 source=naver 인 줄을 fetchAll(최대 2만 줄)로 다 읽어 리스트 id 를 추린 뒤 10개를 무작위로 고른다. 사용자가 늘면 매일 수만 줄을 읽고, 2만 줄을 넘으면 source_list_id 순서상 뒤쪽 리스트는 한 번도 안 뽑힌다. imported_items 에 source 만으로 찾는 인덱스도 없다.",
+   "repro": "로컬 imported_items 3,824줄 기준 4쪽 조회. 운영 규모가 커질 때의 문제(추정).",
+   "evidence": "src/features/closure/runClosureCheck.ts:52-54, src/lib/supabase/fetchAll.ts:7(max 20000), 인덱스 목록(imported_items_pkey, imported_items_place_idx 뿐)",
+   "suggestion": "import_sources(source=naver) 에서 무작위 10개를 고르는 DB 함수로(리스트마다 한 줄이라 훨씬 작음).",
+   "verified": "추정",
+   "q56": "",
+   "next": "99_p1_fix.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R38",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "시험"
+   ],
+   "title": "돈과 데이터가 걸린 규칙 중 시험이 없는 곳",
+   "problem": "시험이 없는 것(우선순위 순): 1) 폐업 확인 대상 고르기(위 P1, 시험은 있으나 정렬을 확인하지 않아 가끔 실패로만 드러남) 2) import_sources_due 의 규칙(최근 30일 사용, 실패 5번이면 멈춤, 볼 수 없으면 7일, 6시간 안 읽은 것 건너뜀)과 runImportRefresh(60개, 한 건 실패해도 계속) 3) claim_api_calls 하루 상한(대중교통 900, 도보 800)과 refreshMeetupTransit, refreshCourseRoute 의 상한 넘김, pending 정리 4) 탈퇴 서버 액션(사진 파일 지우기, 쪽 넘김). DB 쪽 withdraw.test.sql 은 있음 5) popular_public_lists 의 차단과 비공개 거르기 6) cleanup_notifications 90일, cleanup_meetup_points 7) findInvitees, getMyMapLists, getPlaceCovers 300곳 한도. 공개 범위, 차단, 좋아요와 댓글, 약속 코스 잠금, 결산 집계, 알림 거르기는 시험이 있다.",
+   "repro": "grep 으로 함수 이름이 시험 파일(src 의 *.test.ts, supabase/tests/database/*.sql)에 나오는지 확인.",
+   "evidence": "시험 수: vitest 53 파일 231개 통과(3개 건너뜀: 외부 호출 스모크), 로컬 DB 19 파일 67개. 이름이 시험에 한 번도 안 나오는 것: import_sources_due, runImportRefresh, claim_api_calls, refreshMeetupTransit, refreshCourseRoute, withdraw, popular_public_lists, cleanup_notifications, findInvitees",
+   "suggestion": "위 순서대로 로컬 DB 시험을 추가. 2)와 3)은 운영에서 외부 API 한도와 차단에 바로 이어진다.",
+   "verified": "확인",
+   "q56": "",
+   "next": "101_data_perf.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R39",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "색 규칙"
+   ],
+   "title": "선택 표시와 새 소식 점이 주황인 곳이 남음",
+   "problem": "규칙은 주황은 화면당 주 버튼 하나, 선택 표시와 안 읽음 점은 검정이에요. 네 곳이 어긋나요. (1) 새 약속 달력에서 고른 날짜가 주황 원이고 오늘 표시 점도 주황이라 아래 주황 '다음' 버튼과 겹쳐요. 같은 화면의 오늘, 내일 칩과 점심, 저녁 칩은 검정이에요. (2) 리스트 공개 범위 시트의 고른 항목 체크가 주황. (3) 리스트 탭 저장한 리스트의 '새로 추가된 곳 N' 앞 점이 주황. (4) 결산 공유 옵션 체크박스가 accent-brand(다른 체크박스 8곳은 모두 accent-ink).",
+   "repro": "/meet/new 에서 식사를 고르고 '다른 날 달력'을 눌러 날짜 선택. /lists/(리스트) 에서 공개 범위 칩을 눌러 시트 열기.",
+   "evidence": "src/features/meetup/DateCalendar.tsx:75, :86 / src/features/lists/ListDetail.tsx:177 / src/app/lists/page.tsx:176 / src/features/recap/RecapStory.tsx:199. 달력과 시트는 캡처가 없어 코드로만 확인했어요.",
+   "suggestion": "달력 선택은 bg-ink, 오늘 점과 새 소식 점은 bg-ink, 체크는 text-ink, 체크박스는 accent-ink.",
+   "verified": "확인",
+   "q56": "Q20",
+   "next": "102_design_copy.md",
+   "lead_note": "팀은 P1 로 올렸지만 기능에는 영향이 없어 팀장이 P2 로 내렸어요. 56 의 Q20 과 같은 종류예요."
+  },
+  {
+   "id": "R40",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "글자"
+   ],
+   "title": "18px 이상 제목에 글자 간격이 빠짐(공용 토큰 한 곳)",
+   "problem": "규칙은 18px 이상 제목 tracking -0.02em 인데 text-section(18px) 과 text-title(22px) 토큰에 글자 간격이 없어서, 클래스를 따로 붙이지 않은 제목이 모두 0 이에요. 자동 점검 90건 가운데 74건이 이 한 묶음이에요(공용 머리 AppHeader 의 뒤로, 닫기 제목과 홈, 통계, 장소 상세의 섹션 제목). text-section 또는 text-title 을 쓰는 60줄 가운데 33줄이 tracking 없이 쓰여요. tracking-tight 를 붙인 곳(17줄)은 맞는 것으로 보고 뺐어요.",
+   "repro": "아무 들어온 화면(예: /my/stats)에서 머리 제목과 섹션 제목의 letter-spacing 계산값 확인",
+   "evidence": "src/app/globals.css:36-37 (토큰에 간격 없음), src/components/AppHeader.tsx:22, :30, src/features/home/HomeSections.tsx:12, src/app/my/stats/page.tsx:60, :107, src/app/my/growth/page.tsx:53, src/app/p/[placeId]/page.tsx:181, :217, :224, src/components/ui/StatusScreen.tsx:15, src/features/import/ImportSourceList.tsx:236, :268, :292, :334, src/features/meetup/InviteAnswer.tsx:21, 아바타 글자 src/components/ui/Avatar.tsx:15. 점검 값 des-sweep-1~4.json 의 headsBad.",
+   "suggestion": "@theme 에 --text-section--letter-spacing: -0.02em 과 --text-title--letter-spacing: -0.02em 을 넣으면 한 번에 맞아요. text-[18px], text-[22px] 로 직접 쓴 6줄만 따로.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R41",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "글자"
+   ],
+   "title": "15px 굵은 글자 간격 규칙이 대부분 안 지켜짐",
+   "problem": "규칙은 15px 굵은 글자 -0.015em 인데 text-body 또는 text-[15px] 에 굵게를 쓴 157줄 가운데 tracking 이 붙은 것은 12줄이에요. 화면에서 깨져 보이지는 않고 규칙과 구현이 어긋난 상태예요.",
+   "repro": "src 에서 text-body 와 font-bold 또는 font-semibold 가 함께 있는 줄을 세어 봄",
+   "evidence": "grep 결과 157줄 가운데 12줄만 tracking. 예: src/features/lists/ListDetail.tsx:65, src/features/meetup/CourseEditor.tsx:215, src/app/lists/page.tsx:172",
+   "suggestion": "규칙을 유지할지 먼저 정하고, 유지하면 굵은 본문용 공용 유틸리티 하나로 묶기. 규칙을 18px 이상에만 두는 쪽이 현실적일 수 있어요.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R42",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "프로필, 내 정보"
+   ],
+   "title": "팔로워와 팔로잉 숫자가 이름에 붙어 보임",
+   "problem": "프로필과 내 정보 머리 줄이 '팔로워2', '팔로잉1' 로 붙어 나와요. 같은 줄의 '평가 238곳', 팔로워 목록 탭의 '팔로워 1' 은 띄어져 있어요. 링크가 inline-flex 라 글자 끝 공백이 사라져요.",
+   "repro": "/my 또는 /u/(아이디) 머리 줄 보기",
+   "evidence": "src/app/u/[userId]/page.tsx:103-108, src/app/my/page.tsx:69-74. 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-my.png, /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-u-me.png, /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-x-u-other.png",
+   "suggestion": "두 Link 에 gap-1 을 주거나 inline-flex 대신 inline-block 과 leading 으로 높이 맞추기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R43",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "리스트"
+   ],
+   "title": "리스트에 넣는 말이 담기가 아니라 추가",
+   "problem": "용어 결정은 리스트는 담기인데 리스트 상세의 버튼이 '장소 추가', 고르는 화면의 확인 버튼이 'N곳 추가' 예요. 장소 상세는 '리스트에 담기', 약속 코스는 '가게 더 담기' 로 맞게 쓰고 있어요.",
+   "repro": "/lists/(리스트) 에서 '장소 추가' 를 누름",
+   "evidence": "src/features/lists/ListDetail.tsx:200 ('장소 추가'), :67 ('N곳 추가'). 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-list-detail.png, /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-x-list-add.png",
+   "suggestion": "'장소 담기', 'N곳 담기' 로.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R44",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "문구 일관성"
+   ],
+   "title": "방문일 표기가 화면마다 다름",
+   "problem": "피드, 프로필, 댓글 화면의 평가 카드는 '11월 23일 방문' 인데 장소 상세의 내 평가와 팔로잉 평가, 3숟가락 비교 시트는 '2026.11.23 방문' 이에요. 결정 82 는 'N월 N일 방문'(올해가 아니면 연도) 이에요.",
+   "repro": "같은 평가를 /feed 와 /p/(장소) 에서 비교",
+   "evidence": "src/app/p/[placeId]/page.tsx:45-47, src/features/rank/CompareSheet.tsx:11 과 src/features/social/RatingCard.tsx:57 (dateLabel). 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-place.png, /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-feed.png",
+   "suggestion": "두 곳도 dateLabel 을 쓰기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R45",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "문구 일관성"
+   ],
+   "title": "큰 숫자의 자릿수 쉼표가 화면마다 다름",
+   "problem": "내 정보 요약 줄은 '저장 1123곳', 새 리스트의 장소 고르기는 '저장한 곳 전체 1122곳' 인데 내 기록 통계는 '1,123', 레벨은 '2,183점' 이에요.",
+   "repro": "저장이 1000곳 넘는 qa-a 로 /my 와 /my/stats 비교",
+   "evidence": "src/app/my/page.tsx:95, :98 (그대로 출력) 과 src/app/my/stats/page.tsx:60 (toLocaleString). 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-my.png, /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-my-stats.png",
+   "suggestion": "곳 수를 찍는 공용 함수 하나로 맞추기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R46",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "가져오기 문구"
+   ],
+   "title": "공유 링크 찾는 법 한 문장에 굵은 글자가 여럿이고 줄표를 씀",
+   "problem": "규칙은 한 문장에 굵게는 누를 버튼 이름 하나예요. 네이버 2단계는 두 문장에 굵은 글자가 네 덩어리(공유 › 복사, 공유, 수정 › 공개 범위, 일부 공개)이고 줄표(—)로 두 내용을 이어요. 아래 대안 줄도 굵은 글자가 셋, 카카오 줄도 둘이에요. 약속 초대 오류 글도 '닉네임님 — 오류' 로 줄표를 써요.",
+   "repro": "/import 에서 '공유 링크 찾는 법' 을 펼침",
+   "evidence": "src/features/import/ImportFlow.tsx:324, :330, :345, src/features/meetup/QuickInvite.tsx:44. 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-x-import-howto.png",
+   "suggestion": "단계를 둘로 나눠 한 줄에 버튼 이름 하나씩. '공유가 안 보이면' 은 아래 작은 안내 줄로 내리기.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R47",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "장소 상세"
+   ],
+   "title": "375 폭에서 팔로잉 평가 줄의 비율 숫자가 잘림",
+   "problem": "장소 상세 팔로잉 평가의 사람 줄이 375 폭에서 '평가 22곳 | 3숟가락 비율 1…' 로 끊겨 정작 숫자가 안 보여요. 390 폭에서는 '19%' 까지 다 보여요.",
+   "repro": "375 폭으로 /p/(팔로잉이 평가한 장소) 열기",
+   "evidence": "src/app/p/[placeId]/page.tsx:73 (MetaLine 한 줄 말줄임, 오른쪽에 등급 배지와 메뉴 버튼). 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-place.png 와 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-390-place.png",
+   "suggestion": "'3숟가락 19%' 처럼 줄이거나 등급 배지를 이름 줄로 올려 폭 확보.",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R48",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "평가"
+   ],
+   "title": "평가 사진의 지우기와 앞으로 버튼이 24px",
+   "problem": "사진 칸 모서리의 지우기(x) 와 앞으로 옮기기 버튼이 24x24 이고 80px 남짓한 칸 안에 함께 있어 잘못 눌러 사진을 지우기 쉬워요. 다른 누르는 곳은 대부분 44px 를 지켜요(지도 핀과 본문 속 이름 링크는 성격상 제외했어요).",
+   "repro": "/rate/(사진 있는 평가) 열기",
+   "evidence": "src/features/rating/MediaUploader.tsx:145, :157 (size-6). 점검 값 des-sweep-1.json 의 rate-place small. 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-rate-place.png",
+   "suggestion": "보이는 원은 그대로 두고 버튼 영역만 size-9 이상으로 넓히기(안쪽 여백).",
+   "verified": "확인",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R49",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "문구 일관성"
+   ],
+   "title": "같은 뜻에 다른 말이 다시 섞임",
+   "problem": "56 에서 맞춘 뒤 새로 생기거나 남은 것이에요. (1) 팔로잉의 평가를 가리키는 말이 장소 상세 '팔로잉 평가', 시작 화면 그림 '팔로잉의 평가 4', /eat 설명 '믿는 사람의 평가' 로 셋이에요. (2) 고치는 말이 '평가 수정', '프로필 수정' 과 '코스 고치기', '계속 고치기' 로 갈려요. (3) 같은 입력칸 묶음에서 버튼은 '댓글 쓰기', 입력칸 안내는 '댓글 남기기' 예요.",
+   "repro": "/p/(장소), 시작 화면 3번째 장, /eat, /meet/(약속) 의 글 비교",
+   "evidence": "src/app/p/[placeId]/page.tsx:217, src/features/onboarding/IntroArt.tsx:180, src/app/eat/page.tsx:18 / src/features/meetup/CourseCard.tsx:92, src/features/meetup/CourseEditor.tsx:194 / src/features/reactions/CommentForm.tsx:38, :58",
+   "suggestion": "셋 가운데 하나씩 골라 통일. 취향 일치, 많이 저장된 리스트, 내 정보, 숟가락은 화면 전체에서 맞게 쓰이고 있어요.",
+   "verified": "확인",
+   "q56": "Q37",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  },
+  {
+   "id": "R50",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "프로필"
+   ],
+   "title": "공개 리스트 조회가 실패하면 프로필 전체가 오류 화면",
+   "problem": "자동 점검에서 남의 프로필(/u/qa 친구)이 375 폭 회차에 한 번 '잠시 문제가 생겼어요' 로 떨어졌고 390 폭 회차에는 정상이었어요. 콘솔에는 'SocialError: 팔로우 처리 실패: profile_lists' 가 남았어요. 다른 팀이 같은 시간에 DB 를 쓰던 때라 원인은 못 좁혔고 다시 재현하지 않았어요. 리스트 탭 하나의 조회 실패가 프로필 전체를 막는 구조인 것, 그리고 오류 이름이 조회인데도 '팔로우 처리 실패' 로 찍히는 것은 코드로 확인했어요.",
+   "repro": "des-sweep-3.json 의 u-other 375 회차(errs). 재현 절차는 못 만들었어요.",
+   "evidence": "src/features/social/social.ts:188-190, 캡처 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-375-u-other.png (오류 화면) 과 /Users/2nan/Documents/Project/2026_mukkit/.playwright-mcp/qa97/des-390-u-other.png (정상)",
+   "suggestion": "원인은 기능 팀 확인 필요. 리스트 탭 조회 실패는 빈 목록과 다시 시도로 받고, SocialError 글을 조회와 처리로 나누기.",
+   "verified": "추정",
+   "q56": "",
+   "next": "102_design_copy.md",
+   "lead_note": ""
+  }
+ ],
+ "prelaunch": [
+  "운영 Supabase 의 이메일 가입 허용 여부 확인(열려 있으면 신고 3명 숨김을 악용하기 쉬움)",
+  "12월 1일 결산이 열리면 화면 다시 보기",
+  "실기기에서 지도 끌기와 홈 화면 앱 확인"
+ ],
+ "dropped": [
+  "공유 리스트에 비공개 평가의 등급이 보임: 보안 팀 항목(공유 리스트 등급)과 같은 문제라 합침",
+  "많이 저장된 리스트 카드의 곳 수 배지가 그림과 겹침: 96 QA 에서 이미 보고",
+  "약속 목록의 시간이 오후로 표기: 96 QA 에서 이미 보고",
+  "가운데 점 8곳: 모두 시험 계정이 쓴 소개 글이라 앱 문구가 아님",
+  "주황 둘 이상 4곳: 약속 지도 코스 핀이 잡힌 것(결정 84 대로)",
+  "콘솔 오류 4곳: 숨긴 기능 /import/text 의 404 와 개발 모드 경고",
+  "평가 화면의 깨진 그림: 시험 데이터 사진 파일이 로컬에 없어서로 보임",
+  "약속 코스에 내 장소 밖 가게 담기: 기능 요청이라 발견에서 뺌"
+ ],
+ "already_reported": [
+  "리스트 지도(/map?list=)가 마지막 자리로 열림: 96-4 에서 고쳐진 것을 코드로 확인(MapView.tsx:171 remember)",
+  "끝난 약속도 이름 바꾸기 가능",
+  "같은 약속의 자동 이름이 화면마다 다름",
+  "홈 미니 지도와 지도 탭 첫 자리가 다름, 묶음 핀 가림",
+  "많이 저장된 리스트 카드의 곳 수 배지 겹침",
+  "지도 이 화면에 N곳이 새로 고침 앞뒤로 다름",
+  "지도 마지막 자리가 계정과 안 묶임",
+  "약속 이름의 폭 없는 공백",
+  "약속 목록 시간 오후 표기, MeetupResults key 경고, 링크 복사 뒤 반응"
+ ],
+ "regression56": [
+  {
+   "status": "다시 생김",
+   "note": "Q04 로그인 뒤 외부 이동: /..//호스트 꼴로 우회돼요(R01)."
+  },
+  {
+   "status": "같은 종류가 새로 생김",
+   "note": "Q01 공유 리스트: 표 직접 읽기는 막혀 있지만 public_list 함수가 비공개 등급을 돌려줘요."
+  },
+  {
+   "status": "같은 종류가 새로 생김",
+   "note": "Q32 공개 칸: profiles 는 고쳐져 있고 lists 표에 같은 문제가 있어요."
+  },
+  {
+   "status": "같은 종류가 새로 생김",
+   "note": "Q09 id 묶음: 새 코드 두 곳(약속 초대 대상, 그 밖 한 곳)에 200개 묶음이 빠졌어요. 3숟가락 순위는 1000행에서 잘려요."
+  },
+  {
+   "status": "같은 종류가 새로 생김",
+   "note": "Q20 선택 색: 달력, 공개 범위 체크, 새 소식 점, 결산 체크박스 네 곳이 주황이에요."
+  },
+  {
+   "status": "같은 종류가 새로 생김",
+   "note": "Q37 같은 뜻 다른 말: 팔로잉 평가 표현과 고치기, 수정이 다시 섞였어요."
+  },
+  {
+   "status": "그대로 고쳐져 있음",
+   "note": "보안: Q05, Q06(화면), Q13, Q31, Q35"
+  },
+  {
+   "status": "그대로 고쳐져 있음",
+   "note": "큰 데이터와 속도: Q02, Q07, Q08, Q10, Q26, Q27, Q29(가져오기), Q30, Q34"
+  },
+  {
+   "status": "그대로 고쳐져 있음",
+   "note": "흐름: 닉네임과 약관 전 화면 막기, next 복귀, 바로 평가하기, 빈 상태 안내, 공유 리스트의 주인 프로필, 없는 페이지의 뒤로, 차단 사이 숨김, 자정 시간 표기"
+  },
+  {
+   "status": "그대로 고쳐져 있음",
+   "note": "디자인: Q19, Q21, Q22, Q23, Q24, Q40, Q42, Q43, Q44, Q46"
+  },
+  {
+   "status": "다시 못 본 것",
+   "note": "1000곳 넘는 리스트 화면, 빠르게 평가하기 200번 건너뛰기, 3숟가락 한 곳이 빠질 때 순위, Q16, Q17, Q38, Q41, Q45, Q47 은 코드만 훑었어요."
+  }
+ ],
+ "bundles": [
+  {
+   "file": "98_security.md",
+   "summary": "가장 먼저. 공유 리스트의 비공개 등급, 로그인 뒤 외부 이동, 리스트 원본 id 노출과 차단, 프로필 칸, 신고, 사진 경로, 약속 토큰"
+  },
+  {
+   "file": "99_p1_fix.md",
+   "summary": "협찬 표시를 피드와 프로필과 공유 리스트에, 닉네임 화면 동의 체크, 결산 알림 주소(12월 1일 전에), 폐업 확인 순서"
+  },
+  {
+   "file": "100_meetup.md",
+   "summary": "약속 흐름 P2 와 96 에서 남긴 약속 P2 를 함께. 출발지 빈 결과, 끝난 약속 문구, 방문일, 취소 뒤 뒤로가기, 시트와 폰 뒤로가기, 초대 대상 묶음"
+  },
+  {
+   "file": "101_data_perf.md",
+   "summary": "사진 서명과 썸네일 크기, 지연 불러오기, 지도 접힌 목록, 리스트 상세와 설정의 큰 조회, 3숟가락 1000행, 빠진 시험"
+  },
+  {
+   "file": "102_design_copy.md",
+   "summary": "선택 색 네 곳, 제목과 15px 글자 간격 토큰, 프로필 숫자 붙음, 담기 용어, 날짜와 쉼표 표기, 작은 버튼"
+  }
+ ]
+}
