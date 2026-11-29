@@ -1,6 +1,7 @@
 "use client";
 
-import { CourseSearchButton } from "./CourseSearchButton";
+import { CourseAddButtons } from "./CourseAddButtons";
+import type { PickItem } from "./CoursePickSheet";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -88,6 +89,8 @@ export function MeetupResults({
   }, [allExact, tries, router]);
   // 코스 (84) — 담은 순서 그대로. 누르면 바로 바꿔 보이고 모아서 저장
   const draft = useCourseDraft(meetupId, course.stops.map((s) => s.placeId));
+  // 담는 시트 '추천 가게에서' — 지금 고른 동네 가게, 이유 두 개까지 (112)
+  const pickItems = useMemo<PickItem[]>(() => (plan?.shops ?? []).map((s) => ({ key: s.placeId, placeId: s.placeId, kakaoId: null, name: s.name, cuisine: s.cuisine, lat: s.lat, lng: s.lng, address: s.address, reason: s.reasons.slice(0, 2).join(", ") || null })), [plan]);
   const courseIds = draft.ids;
   // 지도 하나 (89) — 고른 지역 가게 핀 + 코스 번호 핀 · 만날 곳 깃발 · 길. 담는 중엔 직선 어림
   const allShops = useMemo(() => plans.flatMap((p) => p.shops), [plans]);
@@ -208,13 +211,13 @@ export function MeetupResults({
       {before}
       {meetInCourse ? (
         <>
-          <CourseCard meetupId={meetupId} course={course} editable={editable} meet={meet} onChangeMeet={() => setMeetOpen(true)} />
+          <CourseCard meetupId={meetupId} course={course} editable={editable} meet={meet} onChangeMeet={() => setMeetOpen(true)} recommended={pickItems} areaName={areaName(plan.name)} />
           {meetCard(true)}
         </>
       ) : (
         <>
           {meetCard(false)}
-          {course.stops.length > 0 && <CourseCard meetupId={meetupId} course={course} editable={editable} meet={meet} />}
+          {course.stops.length > 0 && <CourseCard meetupId={meetupId} course={course} editable={editable} meet={meet} recommended={pickItems} areaName={areaName(plan.name)} />}
         </>
       )}
       {!onlyMeet && (<>
@@ -334,7 +337,7 @@ export function MeetupResults({
       )}
 
       {/* 코스가 비었을 때 — 목록에 없는 가게도 검색해서 담는다 (106). 담은 뒤에는 코스 카드에 같은 링크 */}
-      {editable && course.stops.length === 0 && <CourseSearchButton meetupId={meetupId} stopIds={[]} near={meet ? { lat: meet.lat, lng: meet.lng } : null} />}
+      {editable && course.stops.length === 0 && <CourseAddButtons meetupId={meetupId} stopIds={[]} meet={meet ? { lat: meet.lat, lng: meet.lng } : { lat: plan.lat, lng: plan.lng }} recommended={pickItems} areaName={areaName(plan.name)} />}
 
       {/* 제안하기는 아래 고정 — 목록을 보다가도 바로 (토스 정산처럼, 79) */}
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[480px] flex-col gap-1.5 border-t border-line bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">

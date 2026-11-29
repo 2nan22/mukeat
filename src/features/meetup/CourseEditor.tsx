@@ -9,19 +9,16 @@ import type { Course, CourseStop } from "./course";
 import { MeetRow, legParts } from "./CourseMap";
 import type { MeetPoint } from "./meetup";
 import { useCourseDraft } from "./useCourseDraft";
-import { CourseSearch } from "./CourseSearch";
-import { COURSE_MAX } from "@/domain/course";
+import { CourseAddButtons } from "./CourseAddButtons";
+import type { PickItem } from "./CoursePickSheet";
 import { useLeaveGuard } from "@/lib/nav/leaveGuard";
 import { useLeave } from "@/lib/nav/useLeave";
 
 // 코스 수정 (84 · 111) — 약속 화면 코스 카드 안. 1차 › 2차 목록, ≡ 끌어서(화살표 키) 순서 바꾸기 · 빼기
 // 끌기 · 빼기는 화면에서만 바뀌고 '이 순서로 저장'을 눌러야 저장 · 걷는 길을 다시 잰다 (88-3) — 그 전엔 직선 어림
-export function CourseEditor({ meetupId, course, meet = null, onDone }: { meetupId: string; course: Course; meet?: MeetPoint | null; onDone: () => void }) {
+export function CourseEditor({ meetupId, course, meet = null, recommended = [], areaName = null, onDone }: { meetupId: string; course: Course; meet?: MeetPoint | null; recommended?: PickItem[]; areaName?: string | null; onDone: () => void }) {
   const draft = useCourseDraft(meetupId, course.stops.map((s) => s.placeId), { manual: true });
-  // 검색해서 담은 가게 — 저장 전이라 서버 코스에는 아직 없다 (106)
-  const [found, setFound] = useState<CourseStop[]>([]);
-  const [searching, setSearching] = useState(false);
-  const byId = new Map([...found, ...course.stops].map((s) => [s.placeId, s]));
+  const byId = new Map(course.stops.map((s) => [s.placeId, s]));
   const stops = draft.ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
   const route = draft.synced ? course.route : stops.length >= 2 ? straightRoute(stops) : null;
   // 끄는 중 — 잡은 줄은 손가락을 따라가고, 사이 줄들은 잡은 줄 높이만큼 비켜 준다
@@ -150,16 +147,14 @@ export function CourseEditor({ meetupId, course, meet = null, onDone }: { meetup
             />
           ))}
         </ol>
-        {/* 내 장소가 아닌 가게도 — 검색해서 담는다 (106). 저장 전까지는 화면에만 */}
-        {stops.length < COURSE_MAX && (
-          <button type="button" onClick={() => setSearching(true)} disabled={draft.saving} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink disabled:opacity-50">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-4-4" />
-            </svg>
-            가게 검색해서 담기
-          </button>
-        )}
+        {/* 담는 두 길 (112) — 바로 저장되므로 저장 안 한 순서가 있을 땐 숨김 */}
+        <div className="pt-2">
+          {draft.changed ? (
+            <p className="text-caption text-muted">순서를 저장하면 가게를 더 담을 수 있어요</p>
+          ) : (
+            <CourseAddButtons meetupId={meetupId} stopIds={course.stops.map((s) => s.placeId)} meet={meet ? { lat: meet.lat, lng: meet.lng } : stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : null} recommended={recommended} areaName={areaName} />
+          )}
+        </div>
         {draft.error && (
           <p role="alert" className="text-meta text-danger">
             {draft.error}
@@ -169,20 +164,6 @@ export function CourseEditor({ meetupId, course, meet = null, onDone }: { meetup
           {announce}
         </p>
       </section>
-      {searching && (
-        <CourseSearch
-          near={meet ? { lat: meet.lat, lng: meet.lng } : stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : null}
-          count={stops.length}
-          taken={new Set(draft.ids)}
-          onClose={() => setSearching(false)}
-          onAdd={(stop) => {
-            setFound((cur) => [...cur.filter((s) => s.placeId !== stop.placeId), stop]);
-            draft.change([...draft.ids, stop.placeId]);
-            setSearching(false);
-            say(`${withObject(stop.name)} ${draft.ids.length + 1}차로 담았어요`);
-          }}
-        />
-      )}
       <div className="flex flex-col gap-1.5 pt-3">
           {draft.changed && asking ? (
             <>
