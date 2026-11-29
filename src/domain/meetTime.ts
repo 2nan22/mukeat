@@ -69,3 +69,18 @@ export function meetShort(startsAt: string | null, now = Date.now()): { day: str
   const day = diff >= 0 && diff < NEAR.length ? NEAR[diff] : `${s.getUTCMonth() + 1}월 ${s.getUTCDate()}일(${WEEK[s.getUTCDay()]})`;
   return { day, part: partOfDay(m), clock: clock(m) };
 }
+
+// 날짜 · 시각 입력칸 값 ↔ 저장 시각 (한국 시간) — 약속 시간 바꾸기
+export function kstInputParts(iso: string): { date: string; time: string } {
+  const d = new Date(new Date(iso).getTime() + KST).toISOString();
+  return { date: d.slice(0, 10), time: d.slice(11, 16) };
+}
+// 끝 시각이 시작보다 이르면 다음 날로 (밤 11시 ~ 새벽 1시)
+export function kstRangeToIso(date: string, start: string, end: string): { startsAt: string; endsAt: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return null;
+  const s = new Date(`${date}T${start}:00+09:00`);
+  let e = new Date(`${date}T${end}:00+09:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+  if (e <= s) e = new Date(e.getTime() + 24 * 3600_000);
+  return { startsAt: s.toISOString(), endsAt: e.toISOString() };
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CourseSearchButton } from "./CourseSearchButton";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -333,15 +334,7 @@ export function MeetupResults({
       )}
 
       {/* 코스가 비었을 때 — 목록에 없는 가게도 검색해서 담는다 (106). 담은 뒤에는 코스 카드에 같은 링크 */}
-      {editable && course.stops.length === 0 && (
-        <Link href={`/meet/${meetupId}/course?add=1`} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </svg>
-          가게 검색해서 담기
-        </Link>
-      )}
+      {editable && course.stops.length === 0 && <CourseSearchButton meetupId={meetupId} stopIds={[]} near={meet ? { lat: meet.lat, lng: meet.lng } : null} />}
 
       {/* 제안하기는 아래 고정 — 목록을 보다가도 바로 (토스 정산처럼, 79) */}
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[480px] flex-col gap-1.5 border-t border-line bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">

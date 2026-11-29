@@ -22,11 +22,11 @@ const noSubscribe = (onChange: () => void) => {
 
 // 코스 화면 (84) — 번호 핀 · 길, 1차 › 2차 목록, ≡ 끌어서(화살표 키) 순서 바꾸기 · 빼기, 아래 이 코스로 제안하기
 // 끌기 · 빼기는 화면에서만 바뀌고 '이 순서로 저장'을 눌러야 저장 · 걷는 길을 다시 잰다 (88-3) — 그 전엔 직선 어림
-export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSearch = false }: { meetupId: string; course: Course; meet?: MeetPoint | null; meetupUrl: string; openSearch?: boolean }) {
+export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { meetupId: string; course: Course; meet?: MeetPoint | null; meetupUrl: string }) {
   const draft = useCourseDraft(meetupId, course.stops.map((s) => s.placeId), { manual: true });
   // 검색해서 담은 가게 — 저장 전이라 서버 코스에는 아직 없다 (106)
   const [found, setFound] = useState<CourseStop[]>([]);
-  const [searching, setSearching] = useState(openSearch);
+  const [searching, setSearching] = useState(false);
   const byId = new Map([...found, ...course.stops].map((s) => [s.placeId, s]));
   const stops = draft.ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
   const route = draft.synced ? course.route : stops.length >= 2 ? straightRoute(stops) : null;
@@ -186,14 +186,15 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
             가게 검색해서 담기
           </button>
         )}
-        {/* 저장 안 한 순서가 있으면 숨김 — 다른 화면으로 가면 고친 게 사라짐 */}
+        {/* 저장 안 한 순서가 있으면 숨김 — 다른 화면으로 가면 고친 게 사라짐
+            '가게 더 담기'는 약속 화면으로 돌아가는 줄 몰라 헷갈렸다 (사용자 피드백 2026-11-29) — 가는 곳을 이름에 */}
         {!draft.changed && (
-                  <Link href={`/meet/${meetupId}`} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          가게 더 담기
-        </Link>
+          <Link href={`/meet/${meetupId}`} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
+            추천 가게 보러 약속 화면으로
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </Link>
         )}
         {draft.error && (
           <p role="alert" className="text-meta text-danger">
