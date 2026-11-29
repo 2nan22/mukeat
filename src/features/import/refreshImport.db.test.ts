@@ -45,7 +45,7 @@ describe.skipIf(!hasLocalDb)("가져온 리스트 새로 고침 (로컬 DB)", ()
     const next = list([place(2, { memo: "원본 메모 바뀜 2" }), place(3, { memo: "원본 메모 바뀜 3" }), place(4)], "을지로 점심");
     const key = { source: "naver" as const, sourceListId: first.sourceListId, mode: { kind: "plain" as const } };
     const res = await refreshImport(supabase, userId, key, { placeSource: sourceOf(next) });
-    expect(res).toEqual({ status: "updated", added: 1, removed: 1, memos: 1 });
+    expect(res).toEqual({ status: "updated", added: 1, removed: 1, memos: 1, rated: 0 });
 
     const notes = await supabase.from("user_places").select("note").eq("user_id", userId).order("note");
     expect(notes.data?.map((r) => r.note)).toEqual(["내가 고친 메모", "메모 1", "메모 4", "원본 메모 바뀜 3"]);
@@ -60,7 +60,7 @@ describe.skipIf(!hasLocalDb)("가져온 리스트 새로 고침 (로컬 DB)", ()
     const p4 = await supabase.from("imported_items").select("place_id").eq("user_id", userId).eq("source_place_id", `rf-${run}-4`).single();
     await supabase.from("list_items").delete().eq("list_id", saved.listId!).eq("place_id", p4.data!.place_id);
     const withMemo = list([place(2, { memo: "원본 메모 바뀜 2" }), place(3, { memo: "또 바뀜 3" }), place(4)], "을지로 점심");
-    expect(await refreshImport(supabase, userId, key, { placeSource: sourceOf(withMemo) })).toEqual({ status: "updated", added: 0, removed: 0, memos: 1 });
+    expect(await refreshImport(supabase, userId, key, { placeSource: sourceOf(withMemo) })).toEqual({ status: "updated", added: 0, removed: 0, memos: 1, rated: 0 });
     expect((await supabase.from("list_items").select("place_id").eq("list_id", saved.listId!)).data).toHaveLength(2);
 
     // 원본이 일부만 오거나 절반 넘게 빠지면 반영하지 않음
@@ -114,7 +114,8 @@ describe.skipIf(!hasLocalDb)("가져온 리스트 새로 고침 (로컬 DB)", ()
     // 예전 규칙으로 남은 상태 — 가고 싶은 곳 · 빈 메모
     await supabase.from("user_places").update({ tier: "want_to_go", note: "" }).eq("user_id", userId);
     const res = await refreshImport(supabase, userId, { source: "naver", sourceListId: two.sourceListId, mode: { kind: "tier", tier: "two" } }, { placeSource: sourceOf(two) });
-    expect(res.status).toBe("unchanged");
+    // 원본은 그대로지만 가고 싶은 곳이 이 리스트 등급이 됐으니 알린다 (사용자 피드백 2026-11-29)
+    expect(res).toMatchObject({ status: "updated", added: 0, rated: 1 });
     const mine = await supabase.from("user_places").select("tier, note").eq("user_id", userId).single();
     expect(mine.data).toEqual({ tier: "two", note: "맛있음" });
   });

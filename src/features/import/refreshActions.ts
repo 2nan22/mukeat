@@ -71,7 +71,7 @@ async function refreshSource(
     case "unchanged":
       return { done: "원본과 같아요. 바뀐 곳이 없어요." };
     case "updated": {
-      const parts = [res.added && `새로 담은 곳 ${res.added}`, res.removed && `뺀 곳 ${res.removed}`, res.memos && `바뀐 메모 ${res.memos}`].filter(Boolean);
+      const parts = [res.added && `새로 담은 곳 ${res.added}`, res.rated && `등급을 매긴 곳 ${res.rated}`, res.removed && `뺀 곳 ${res.removed}`, res.memos && `바뀐 메모 ${res.memos}`].filter(Boolean);
       return { done: parts.length ? `원본을 반영했어요. ${parts.join(", ")}` : "원본과 같아요. 바뀐 곳이 없어요." };
     }
     case "unavailable":
