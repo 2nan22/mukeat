@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { hasLocalDb, runId, signUpTestUser, testAdminClient } from "@/test/localSupabase";
+import { signMedia, withThumbPaths } from "@/features/media/sign";
 
 // 로컬 Supabase Storage 에 실제로 올린다 — `pnpm test:local-db` 로만 돈다
 const BUCKET = "rating-media";
@@ -28,6 +29,34 @@ describe.skipIf(!hasLocalDb)("평가 사진 저장소 정책 (로컬)", () => {
 
     expect((await other.supabase.storage.from(BUCKET).remove([path])).data).toEqual([]);
     expect((await owner.supabase.storage.from(BUCKET).remove([path])).data).toHaveLength(1);
+  }, 30_000);
+
+  it("작은 사진 — 있으면 그 주소, 없는 예전 사진은 원본, 남은 공개 범위대로, 지울 때 함께 (104)", async () => {
+    const owner = await signUpTestUser();
+    const other = await signUpTestUser();
+    const place = await testAdminClient()
+      .from("places")
+      .insert({ source: "naver", source_place_id: `thumb-${runId}-${Date.now()}`, name: "작은 사진 가게", lat: 37.5, lng: 127, cuisine: "korean" })
+      .select("id")
+      .single();
+    const placeId = place.data!.id as string;
+    await owner.supabase.from("user_places").insert({ user_id: owner.userId, place_id: placeId, tier: "three" });
+    const dir = `${owner.userId}/${placeId}`;
+    for (const name of ["new.jpg", "new.t.jpg", "old.jpg"]) expect((await owner.supabase.storage.from(BUCKET).upload(`${dir}/${name}`, jpeg)).error).toBeNull();
+
+    const mine = await signMedia(owner.supabase, [`${dir}/new.jpg`, `${dir}/old.jpg`]);
+    expect(mine.get(`${dir}/new.jpg`)?.thumb).toContain("new.t.jpg");
+    expect(mine.get(`${dir}/new.jpg`)?.url).not.toContain(".t.jpg");
+    expect(mine.get(`${dir}/old.jpg`)?.thumb).toBe(mine.get(`${dir}/old.jpg`)?.url);
+    // 같은 사람에게는 같은 주소를 다시 준다
+    expect((await signMedia(owner.supabase, [`${dir}/new.jpg`])).get(`${dir}/new.jpg`)?.url).toBe(mine.get(`${dir}/new.jpg`)?.url);
+
+    // 나만 공개 — 남은 원본도 작은 사진도 못 받는다
+    expect((await signMedia(other.supabase, [`${dir}/new.jpg`])).size).toBe(0);
+    expect((await other.supabase.storage.from(BUCKET).createSignedUrl(`${dir}/new.t.jpg`, 60)).error).not.toBeNull();
+
+    const removed = await owner.supabase.storage.from(BUCKET).remove(withThumbPaths([`${dir}/new.jpg`, `${dir}/old.jpg`]));
+    expect(removed.data).toHaveLength(3);
   }, 30_000);
 
   it("사진 순서 바꾸기 — 내 평가 사진 전부를 고른 순서로, 빠지거나 남의 것이면 거절 (77)", async () => {

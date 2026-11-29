@@ -2,12 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Cuisine } from "@/domain/cuisine";
 import { tierFromDb, type Tier } from "@/domain/tier";
 import { getBlockedIds } from "@/features/safety/safety";
+import { signMedia } from "@/features/media/sign";
 
-const MEDIA_BUCKET = "rating-media";
-const SIGNED_SECONDS = 3600;
 
 export type Person = { id: string; nickname: string };
-export type MediaRef = { kind: "image" | "video"; url: string };
+// thumb — 목록 · 카드용 작은 사진(없으면 url 과 같음, 104). 크게 보기만 url
+export type MediaRef = { kind: "image" | "video"; url: string; thumb?: string };
 export type SharedRating = {
   ownerId: string;
   ownerNickname: string;
@@ -104,8 +104,7 @@ type RatingRow = {
 // 사진 주소는 보는 사람 권한으로 서명한다 — 볼 수 없는 평가의 사진은 서명이 거절된다
 async function withMedia(supabase: SupabaseClient, rows: RatingRow[], owner?: Person): Promise<SharedRating[]> {
   const paths = rows.flatMap((r) => r.media.map((m) => m.path));
-  const signed = paths.length ? (await supabase.storage.from(MEDIA_BUCKET).createSignedUrls(paths, SIGNED_SECONDS)).data ?? [] : [];
-  const urlOf = new Map(signed.flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
+  const signed = await signMedia(supabase, paths);
   return rows.map((r) => ({
     ownerId: r.owner_id ?? owner?.id ?? "",
     ownerNickname: r.owner_nickname ?? owner?.nickname ?? "",
@@ -118,7 +117,10 @@ async function withMedia(supabase: SupabaseClient, rows: RatingRow[], owner?: Pe
     note: r.note ?? "",
     noteSource: r.note_source ?? null,
     alias: r.alias ?? "",
-    media: r.media.flatMap((m) => (urlOf.get(m.path) ? [{ kind: m.kind, url: urlOf.get(m.path)! }] : [])),
+    media: r.media.flatMap((m) => {
+      const s = signed.get(m.path);
+      return s ? [{ kind: m.kind, url: s.url, thumb: s.thumb }] : [];
+    }),
     ratedAt: r.rated_at,
     visitedOn: r.visited_on ?? null,
     companions: r.companions ?? [],

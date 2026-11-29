@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const MEDIA_BUCKET = "rating-media";
-const SIGNED_SECONDS = 3600;
+import { signMedia } from "@/features/media/sign";
 
 export type PlaceCover = { url: string; ownerNickname: string; mine: boolean };
 
@@ -14,10 +13,10 @@ export async function getPlaceCovers(supabase: SupabaseClient, placeIds: string[
   const { data, error } = await supabase.rpc("place_covers", { p_places: ids });
   if (error || !data?.length) return out;
   const rows = data as { place_id: string; path: string; owner_nickname: string; mine: boolean }[];
-  const { data: signed } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrls(rows.map((r) => r.path), SIGNED_SECONDS);
-  const urlOf = new Map((signed ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
+  // 대표 사진은 썸네일 · 카드에만 쓰니 작은 사진으로 (104)
+  const signed = await signMedia(supabase, rows.map((r) => r.path));
   for (const r of rows) {
-    const url = urlOf.get(r.path);
+    const url = signed.get(r.path)?.thumb;
     if (url) out.set(r.place_id, { url, ownerNickname: r.owner_nickname, mine: r.mine });
   }
   return out;

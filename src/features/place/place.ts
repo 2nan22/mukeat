@@ -5,7 +5,7 @@ import { tierFromDb, type Tier } from "@/domain/tier";
 import type { MediaRef } from "@/features/social/social";
 import { googleRouteLink, googleSearchLink, kakaoPlaceLink, kakaoRouteLink, kakaoSearchLink, naverPlaceLink, naverRouteLink, naverSearchLink, type MapLink, type RouteApp } from "@/domain/mapLinks";
 
-const MEDIA_BUCKET = "rating-media";
+import { signMedia } from "@/features/media/sign";
 
 export type PlaceInfo = {
   id: string;
@@ -87,8 +87,7 @@ export async function getOtherRatings(supabase: SupabaseClient, placeId: string)
   if (error) throw new Error(`장소 평가 조회 실패: ${error.code}`);
   const rows = data as Row[];
   const paths = rows.flatMap((r) => r.media.map((m) => m.path));
-  const signed = paths.length ? (await supabase.storage.from(MEDIA_BUCKET).createSignedUrls(paths, 3600)).data ?? [] : [];
-  const urlOf = new Map(signed.flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
+  const signed = await signMedia(supabase, paths);
   return rows.map((r) => ({
     userId: r.user_id,
     nickname: r.nickname,
@@ -100,7 +99,10 @@ export async function getOtherRatings(supabase: SupabaseClient, placeId: string)
     alias: r.alias ?? "",
     visitedOn: r.visited_on,
     sponsored: r.sponsored,
-    media: r.media.flatMap((m) => (urlOf.get(m.path) ? [{ kind: m.kind, url: urlOf.get(m.path)! }] : [])),
+    media: r.media.flatMap((m) => {
+      const s = signed.get(m.path);
+      return s ? [{ kind: m.kind, url: s.url, thumb: s.thumb }] : [];
+    }),
     ratedCount: r.rated_count,
     threeRatio: r.three_ratio,
     companions: r.companions ?? [],
@@ -112,6 +114,9 @@ export async function getMyMedia(supabase: SupabaseClient, me: string, placeId: 
   const { data } = await supabase.from("rating_media").select("path, kind").eq("user_id", me).eq("place_id", placeId).order("created_at");
   const rows = (data ?? []) as { path: string; kind: "image" | "video" }[];
   if (rows.length === 0) return [];
-  const signed = (await supabase.storage.from(MEDIA_BUCKET).createSignedUrls(rows.map((r) => r.path), 3600)).data ?? [];
-  return rows.flatMap((r, i) => (signed[i]?.signedUrl ? [{ kind: r.kind, url: signed[i].signedUrl }] : []));
+  const signed = await signMedia(supabase, rows.map((r) => r.path));
+  return rows.flatMap((r) => {
+    const s = signed.get(r.path);
+    return s ? [{ kind: r.kind, url: s.url, thumb: s.thumb }] : [];
+  });
 }
