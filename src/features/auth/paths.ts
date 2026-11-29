@@ -27,7 +27,10 @@ export function safeNextPath(next: string | null): string {
     return SIGNED_IN_HOME;
   }
   if (url.origin !== base) return SIGNED_IN_HOME;
-  return url.pathname + url.search + url.hash;
+  const out = url.pathname + url.search + url.hash;
+  // '/..//다른곳' 처럼 풀면 '//' 로 시작하는 값은 다시 넣을 때 다른 사이트 주소가 된다 (97 R01) — 한 번 더 풀어 확인
+  if (out.startsWith("//") || new URL(out, base).origin !== base) return SIGNED_IN_HOME;
+  return out;
 }
 
 // 닉네임 · 약관을 마친 계정 표시 쿠키 — 값에 사용자 · 약관 버전을 넣어 바뀌면 다시 확인
