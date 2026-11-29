@@ -9,6 +9,7 @@ import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { upsertPlaces } from "@/features/import/saveImportedList";
 import { searchPeople, type Person } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { allowCall } from "@/lib/rateLimit";
 import { hitToImportedPlace, isFoodHit, searchKakaoKeyword } from "./kakaoLocal";
 import { cleanQuery, knownKakaoPlaces, searchMyPlaces, type MyPlaceHit } from "./search";
 
@@ -41,6 +42,8 @@ export async function searchAll(query: string, near: { lat: number; lng: number 
   if (q.length < 1) return empty;
   const at = Near.safeParse(near).success ? near : null;
   const { supabase, me } = await requireUser();
+  // 카카오 로컬 검색 하루 몫을 스크립트가 다 쓰지 못하게 — 사용자당 분당 30번 (97 R14), 넘으면 내 장소 · 사람만
+  const kakaoOk = allowCall(`search:${me}`, 30, 60_000);
 
   const [mine, hits, people] = await Promise.all([
     searchMyPlaces(supabase, me, q).catch(() => {
@@ -48,7 +51,7 @@ export async function searchAll(query: string, near: { lat: number; lng: number 
       return [];
     }),
     // 근처(20km)에서 못 찾으면 전국으로 다시
-    searchKakaoKeyword(q, at ? { ...at, radius: 20000 } : undefined).then((h) => (at && h !== null && h.length === 0 ? searchKakaoKeyword(q) : h)),
+    !kakaoOk ? Promise.resolve(null) : searchKakaoKeyword(q, at ? { ...at, radius: 20000 } : undefined).then((h) => (at && h !== null && h.length === 0 ? searchKakaoKeyword(q) : h)),
     searchPeople(supabase, q, me).catch(() => []),
   ]);
   const food = (hits ?? []).filter(isFoodHit);
@@ -80,7 +83,8 @@ const OpenInput = z.object({ kakaoId: z.string().regex(/^\d{1,20}$/), name: z.st
 export async function openKakaoPlace(input: z.infer<typeof OpenInput>): Promise<{ placeId?: string; error?: string }> {
   const parsed = OpenInput.safeParse(input);
   if (!parsed.success) return { error: "열 수 없는 장소예요" };
-  await requireUser();
+  const { me } = await requireUser();
+  if (!allowCall(`search:${me}`, 30, 60_000)) return { error: "잠깐만요. 조금 뒤에 다시 열어 주세요." };
   const { kakaoId, name, lat, lng } = parsed.data;
   const hits = await searchKakaoKeyword(name, { lat, lng, radius: 300 }, 15);
   const hit = hits?.find((h) => h.id === kakaoId && isFoodHit(h) && isSamePlace({ name, lat, lng }, h));

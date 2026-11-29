@@ -35,3 +35,12 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/onboarding/import")).toBe("/onboarding/import");
   });
 });
+
+describe("safeNextPath — 풀면 '//' 가 되는 경로 (97 R01)", () => {
+  it("점 경로로 다른 사이트를 만들지 못한다", () => {
+    for (const n of ["/..//evil.example", "/.//evil.example", "/%2e%2e//evil.example", "/x/..//evil.example"]) expect(safeNextPath(n)).toBe("/home");
+  });
+  it("보통 경로는 그대로", () => {
+    expect(safeNextPath("/meet/abc?x=1")).toBe("/meet/abc?x=1");
+  });
+});
