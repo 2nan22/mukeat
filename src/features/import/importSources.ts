@@ -23,6 +23,13 @@ export class ImportSourceReadError extends Error {
   }
 }
 
+// 설정 첫 화면 — 원본 리스트 수만 (전부 읽지 않는다)
+export async function countImportSources(supabase: SupabaseClient, userId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("import_source_count", { p_user: userId });
+  if (error) throw new ImportSourceReadError("count", error.code);
+  return (data as number) ?? 0;
+}
+
 // 가져온 원본 관리 — 원본 리스트마다 이름 · 곳 수 · 먹킷 리스트 · 마지막 확인 (많이 담긴 순)
 export async function getImportSources(supabase: SupabaseClient, userId: string): Promise<ImportSourceRow[]> {
   const [items, lists, syncs, tiers] = await Promise.all([

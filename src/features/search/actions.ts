@@ -55,7 +55,11 @@ export async function searchAll(query: string, near: { lat: number; lng: number 
     searchPeople(supabase, q, me).catch(() => []),
   ]);
   const food = (hits ?? []).filter(isFoodHit);
-  const known = await knownKakaoPlaces(supabase, me, food.map((h) => h.id));
+  // 실패해도 검색 결과는 보여 준다 — 이미 내 장소인지 표시만 빠짐
+  const known = await knownKakaoPlaces(supabase, me, food.map((h) => h.id)).catch((e: unknown) => {
+    console.warn("[search] 내 장소 여부 조회 실패: %s", e instanceof Error ? e.message : "unknown");
+    return new Map<string, { placeId: string; tier: Tier | null }>();
+  });
   const mineIds = new Set(mine.map((m) => m.placeId));
   const places = food
     .map((h) => {

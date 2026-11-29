@@ -40,6 +40,14 @@ const SearchSchema = z.object({
 
 type Target = { name: string; lat: number; lng: number; kakaoPlaceId: string | null; naverPlaceId?: string | null };
 
+// 실패(시간 초과 · 429 · 5xx)는 던져서 캐시에 넣지 않는다 — '메뉴 없음'으로 하루 굳던 것 (97 R30). 404 는 정말 없는 곳이라 null
+async function fetchOrThrow(url: string, init: RequestInit): Promise<Response | null> {
+  const res = await timedFetch(url, init);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`menu fetch ${res.status}`);
+  return res;
+}
+
 export async function getMenu(target: Target): Promise<Menu | null> {
   "use cache";
   cacheLife("days");
@@ -51,8 +59,8 @@ export async function getMenu(target: Target): Promise<Menu | null> {
 async function getKakaoMenu(target: Target): Promise<Menu | null> {
   const kakaoPlaceId = target.kakaoPlaceId ?? (await findKakaoPlaceId(target));
   if (!kakaoPlaceId) return null;
-  const res = await timedFetch(KAKAO_FOLDER.placeUrl(kakaoPlaceId), { headers: KAKAO_FOLDER.placeHeaders }).catch(() => null);
-  if (!res?.ok) return null;
+  const res = await fetchOrThrow(KAKAO_FOLDER.placeUrl(kakaoPlaceId), { headers: KAKAO_FOLDER.placeHeaders });
+  if (!res) return null;
   const parsed = MenuSchema.safeParse(await res.json().catch(() => null));
   const menus = parsed.success ? parsed.data.menu?.menus : undefined;
   const items = (menus?.items ?? []).map((i) => ({
@@ -95,8 +103,8 @@ export function parseNaverMenu(html: string): MenuItem[] {
 
 async function getNaverMenu(naverPlaceId: string): Promise<Menu | null> {
   if (!/^\d+$/.test(naverPlaceId)) return null;
-  const res = await timedFetch(NAVER_PLACE.menuUrl(naverPlaceId), { headers: NAVER_PLACE.headers }).catch(() => null);
-  if (!res?.ok) return null;
+  const res = await fetchOrThrow(NAVER_PLACE.menuUrl(naverPlaceId), { headers: NAVER_PLACE.headers });
+  if (!res) return null;
   const items = parseNaverMenu(await res.text().catch(() => ""));
   return items.length ? { items, updatedAt: null, source: "naver", url: NAVER_PLACE.pageUrl(naverPlaceId) } : null;
 }
@@ -106,8 +114,8 @@ async function findKakaoPlaceId(t: Target): Promise<string | null> {
   const key = process.env.KAKAO_REST_API_KEY;
   if (!key) return null;
   const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(t.name)}&x=${t.lng}&y=${t.lat}&radius=300&size=5`;
-  const res = await timedFetch(url, { headers: { Authorization: `KakaoAK ${key}` } }).catch(() => null);
-  if (!res?.ok) return null;
+  const res = await fetchOrThrow(url, { headers: { Authorization: `KakaoAK ${key}` } });
+  if (!res) return null;
   const parsed = SearchSchema.safeParse(await res.json().catch(() => null));
   if (!parsed.success) return null;
   const hit = parsed.data.documents.find((d) => isSamePlace(t, { name: d.place_name, lat: Number(d.y), lng: Number(d.x) }));

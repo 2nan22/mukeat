@@ -295,13 +295,18 @@ async function fillImportedMemos(
     set.add(((r.memo as string) ?? "").slice(0, NOTE_MAX));
     importedMemos.set(key, set);
   }
+  const items: { place_id: string; prev: string; memo: string }[] = [];
   for (const p of withMemo) {
     const id = placeIds.get(p.sourcePlaceId)!;
     const note = noteOf.get(id) ?? "";
     const memo = p.memo.slice(0, NOTE_MAX);
     if (note === memo) continue;
     if (note !== "" && (emptyOnly || !importedMemos.get(`${id}:${p.origin ?? p.source}`)?.has(note))) continue;
-    const res = await supabase.from("user_places").update({ note: memo }).eq("user_id", userId).eq("place_id", id).eq("note", note);
+    items.push({ place_id: id, prev: note, memo });
+  }
+  // 한 곳씩 차례로 고치던 것을 DB 함수로 한 번에 — 수백 곳이면 요청이 수백 번 나갔다 (97 R34)
+  for (const part of chunks(items, 500)) {
+    const res = await supabase.rpc("fill_imported_notes", { p_user: userId, p_items: part });
     if (res.error) throw new ImportSaveError("user_places_note_update", res.error.code);
   }
 }

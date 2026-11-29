@@ -8,6 +8,7 @@ export type WithdrawState = { error?: string };
 
 const BUCKET = "rating-media";
 const CONFIRM_WORD = "탈퇴";
+const FOLDERS_AT_ONCE = 10;
 const FAILED = "탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 
 // 탈퇴 — 사진 · 영상 파일을 먼저 지우고(Storage 는 SQL 로 못 지운다) 계정을 지운다. 나머지 기록은 연쇄 삭제
@@ -37,11 +38,15 @@ async function listMyFiles(supabase: Awaited<ReturnType<typeof createSupabaseSer
   const bucket = supabase.storage.from(BUCKET);
   const folders = await listAll(bucket, me);
   if (!folders) return null;
+  // 폴더를 하나씩 차례로 읽으면 사진 올린 곳이 수백 곳일 때 시간 제한에 걸린다 — 10개씩 나란히 (97 R35)
   const paths: string[] = [];
-  for (const folder of folders) {
-    const files = await listAll(bucket, `${me}/${folder}`);
-    if (!files) return null;
-    paths.push(...files.map((f) => `${me}/${folder}/${f}`));
+  for (let i = 0; i < folders.length; i += FOLDERS_AT_ONCE) {
+    const part = folders.slice(i, i + FOLDERS_AT_ONCE);
+    const lists = await Promise.all(part.map((folder) => listAll(bucket, `${me}/${folder}`)));
+    for (const [j, files] of lists.entries()) {
+      if (!files) return null;
+      paths.push(...files.map((f) => `${me}/${part[j]}/${f}`));
+    }
   }
   return paths;
 }

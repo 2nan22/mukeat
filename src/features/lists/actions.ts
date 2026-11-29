@@ -18,6 +18,7 @@ import {
   updateList,
   VISIBILITIES,
 } from "./lists";
+import { getPickablePlaces, type PickablePlace } from "./pickablePlaces";
 
 export type ListFormState = { error?: string; created?: boolean };
 type Result = { error?: string };
@@ -25,6 +26,15 @@ type Result = { error?: string };
 const FAILED = "저장하지 못했어요. 다시 시도해 주세요.";
 const NOT_MINE = "내 리스트가 아니에요.";
 const Ids = z.array(z.uuid()).max(2000);
+
+// 담기 시트를 열 때만 내 장소 전부를 받는다 — 리스트를 열 때마다 화면으로 넘기지 않게 (97 R27)
+export async function loadPickablePlaces(): Promise<PickablePlace[] | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const me = data?.claims?.sub;
+  if (!me) return null;
+  return getPickablePlaces(supabase, me).catch(() => null);
+}
 
 export async function createListWithPlaces(_prev: ListFormState, formData: FormData): Promise<ListFormState> {
   const parsed = ListInputSchema.safeParse({ name: formData.get("name") ?? "", description: formData.get("description") ?? "" });
