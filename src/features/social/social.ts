@@ -35,7 +35,7 @@ export type SharedRating = {
 
 export class SocialError extends Error {
   constructor(readonly step: string, readonly code?: string) {
-    super(`팔로우 처리 실패: ${step}`);
+    super(`소셜 조회나 처리 실패: ${step}`);
     this.name = "SocialError";
   }
 }

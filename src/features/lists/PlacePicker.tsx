@@ -123,7 +123,7 @@ export function PlacePicker({ places, selected, onChange, initialLabels = [], ex
       <div className="sticky top-0 z-10 flex items-center justify-between border-y border-line bg-white px-5 py-2 text-meta">
         <MetaLine
           className="text-muted"
-          items={[`${active ? "조건에 맞는 곳" : "저장한 곳 전체"} ${shown.length}곳`, <b key="selected" className="text-ink">{selected.size}곳 선택</b>]}
+          items={[`${active ? "조건에 맞는 곳" : "저장한 곳 전체"} ${shown.length.toLocaleString("ko-KR")}곳`, <b key="selected" className="text-ink">{selected.size}곳 선택</b>]}
         />
         <span className="flex items-center gap-3">
           {active && (
