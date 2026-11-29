@@ -101,7 +101,7 @@
 ✓ 서비스 전체 QA · QC — 네 팀 · 50건(P0 0 · P1 7) (97) https://claude.ai/artifact/9NXoU1KUrkMZ4JrAbRXAhn · 목록 docs/qa/97/findings.json
 ✓ 전체 QA 고치기 — 98 보안 · 공개 범위 · 99 P1 기능 · 100 약속 흐름 · 101 큰 데이터 · 속도 · 102 디자인 · 문구 — 운영 배포 2026-11-29
 ✓ 남은 일 추천안 — 차단 사실 숨김 · 사진 작은 판 · 폐업 확인 네이버 · 약속 코스에 아무 가게 · 자잘한 것 · 새로 고침 결과 (103 ~ 108) — 운영 배포 2026-11-29
-✓ 약속 화면 두 단계 — 담는 시트(추천 · 검색) · 만날 동네 접기 · 코스 기준 시간 · 동네 비교 · 약속 뒤 다녀온 곳 (112 ~ 114) — dev, 운영 배포 전 https://claude.ai/artifact/C1M6NjmfqBJxAfJxHBe4ph
+✓ 약속 화면 두 단계 — 담는 시트(추천 · 검색) · 만날 동네 접기 · 코스 기준 시간 · 동네 비교 · 약속 뒤 다녀온 곳 (112 ~ 114) — 운영 배포 2026-11-29 https://claude.ai/artifact/C1M6NjmfqBJxAfJxHBe4ph
 ~ 다음: 출시 준비 때 R09 나머지 · R12 · 예전 사진 작은 판 변환(scripts/make-thumbs.mjs) · pgTAP qa_security 고치기 (.claude/prompts/97_full_qa.md)
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
