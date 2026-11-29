@@ -1,4 +1,5 @@
 import { LIST_COLOR_KEYS, listColorOf, type ListColor } from "@/domain/listColor";
+import { chunks } from "@/lib/supabase/inChunks";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Cuisine } from "@/domain/cuisine";
@@ -151,6 +152,8 @@ export async function getMyLists(supabase: SupabaseClient, userId: string): Prom
 }
 
 const THUMB_SLOTS = 4;
+const THUMB_ITEMS = 40;
+const THUMB_LISTS_PER_CALL = 25;
 
 export type ListThumb = { photos: string[]; cuisines: Cuisine[] };
 
@@ -158,19 +161,17 @@ export type ListThumb = { photos: string[]; cuisines: Cuisine[] };
 export async function getMyListThumbs(supabase: SupabaseClient, listIds: string[]): Promise<Map<string, ListThumb>> {
   const out = new Map<string, ListThumb>();
   if (listIds.length === 0) return out;
-  // 리스트마다 최근 40곳 — 한 번에 묻으면 큰 리스트 하나가 1000행 한도를 다 써서 다른 리스트 썸네일이 비었다
-  const results = await Promise.all(
-    listIds.map((id) => supabase.from("list_items").select("list_id, place_id, places(cuisine)").eq("list_id", id).order("added_at", { ascending: false }).limit(40)),
-  );
+  // 리스트마다 최근 40곳을 DB 함수 하나로 — 리스트 수만큼 따로 묻던 것 (97 R33). 25개씩(25 × 40 = 1000행 한도)
+  const results = await Promise.all(chunks(listIds, THUMB_LISTS_PER_CALL).map((part) => supabase.rpc("list_thumb_items", { p_lists: part, p_per: THUMB_ITEMS })));
   const failed = results.find((r) => r.error);
   if (failed?.error) throw new ListWriteError("thumbs", failed.error.code);
-  const rows = results.flatMap((r) => r.data ?? []) as unknown as { list_id: string; place_id: string; places: { cuisine: Cuisine } | null }[];
+  const rows = results.flatMap((r) => (r.data ?? []) as { list_id: string; place_id: string; cuisine: Cuisine }[]);
   const covers = await getPlaceCovers(supabase, rows.map((r) => r.place_id));
   const byList = new Map<string, typeof rows>();
   for (const r of rows) byList.set(r.list_id, [...(byList.get(r.list_id) ?? []), r]);
   for (const [listId, items] of byList) {
     const photos = items.flatMap((r) => (covers.get(r.place_id) ? [covers.get(r.place_id)!.url] : [])).slice(0, THUMB_SLOTS);
-    const cuisines = topCuisines(items.flatMap((r) => (r.places ? [{ cuisine: r.places.cuisine }] : [])));
+    const cuisines = topCuisines(items);
     out.set(listId, { photos, cuisines });
   }
   return out;
