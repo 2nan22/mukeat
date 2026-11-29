@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meetListWhen, meetShort, meetWhen, timeRange } from "./meetTime";
+import { kstInputParts, kstRangeToIso, meetListWhen, meetShort, meetWhen, timeRange } from "./meetTime";
 
 // 2026-11-24 23:00 KST
 const NOW = Date.UTC(2026, 10, 24, 14, 0);
@@ -33,5 +33,16 @@ describe("meetListWhen", () => {
     expect(meetListWhen("2026-11-29T10:00:00Z", false)).toBe("11월 29일(일) 저녁 7:00");
     expect(meetListWhen("2026-11-29T10:00:00Z", true)).toBe("저녁 7:00");
     expect(meetListWhen("2026-11-29T03:30:00Z", true)).toBe("점심 12:30");
+  });
+});
+
+describe("약속 시간 입력칸 (109)", () => {
+  it("저장 시각 → 한국 날짜 · 시각", () => {
+    expect(kstInputParts("2026-11-29T10:30:00Z")).toEqual({ date: "2026-11-29", time: "19:30" });
+  });
+  it("입력 → 저장 시각, 끝이 이르면 다음 날", () => {
+    expect(kstRangeToIso("2026-11-29", "19:00", "21:30")).toEqual({ startsAt: "2026-11-29T10:00:00.000Z", endsAt: "2026-11-29T12:30:00.000Z" });
+    expect(kstRangeToIso("2026-11-29", "23:00", "01:00")?.endsAt).toBe("2026-11-29T16:00:00.000Z");
+    expect(kstRangeToIso("bad", "19:00", "21:00")).toBeNull();
   });
 });
