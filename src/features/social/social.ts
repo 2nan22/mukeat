@@ -29,6 +29,8 @@ export type SharedRating = {
   companions: (Person & { isMe?: boolean })[];
   // 먹은 메뉴 (선택)
   menus: string[];
+  // 협찬 받은 평가 — 피드 · 프로필 · 댓글 화면에 배지 (97 R04)
+  sponsored: boolean;
 };
 
 export class SocialError extends Error {
@@ -90,6 +92,7 @@ type RatingRow = {
   review: string;
   note?: string | null;
   note_source?: string | null;
+  sponsored?: boolean | null;
   alias?: string | null;
   media: { path: string; kind: "image" | "video" }[];
   rated_at: string;
@@ -120,6 +123,7 @@ async function withMedia(supabase: SupabaseClient, rows: RatingRow[], owner?: Pe
     visitedOn: r.visited_on ?? null,
     companions: r.companions ?? [],
     menus: r.menus ?? [],
+    sponsored: Boolean(r.sponsored),
   }));
 }
 

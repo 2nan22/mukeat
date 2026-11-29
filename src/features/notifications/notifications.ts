@@ -1,3 +1,4 @@
+import { recapYear } from "@/features/recap/recap";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // 앱 안 알림함 — 받는 사람만 · 차단한 사이 · 볼 수 없게 된 평가 알림은 함수가 거른다
@@ -64,7 +65,8 @@ export function notificationHref(n: AppNotification): string {
     case "visit_tag":
       return "/visits";
     case "recap":
-      return "/my/recap";
+      // 알림을 만든 해의 결산 — 철이 지나도 열리게 (97 R07)
+      return `/my/recap?year=${recapYear(new Date(n.createdAt))}`;
   }
 }
 
