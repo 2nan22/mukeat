@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "./rating";
@@ -14,6 +15,7 @@ export const VISIBILITY: Record<RatingVisibility, { label: string; desc: string 
 export function VisibilitySheet({ value, onPick, onClose, noteVis }: { value: RatingVisibility; onPick: (v: RatingVisibility) => void; onClose: () => void; noteVis?: NoteVisibility }) {
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => sheet.current?.focus(), []);
+  useBackClose(true, onClose);
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={onClose}>
       <section

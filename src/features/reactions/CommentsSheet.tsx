@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { loadComments } from "./actions";
 import { CommentThread } from "./CommentThread";
@@ -25,6 +26,7 @@ export function CommentsSheet({
   // 키보드가 올라오면 보이는 영역(visualViewport)에 맞춘다 — iOS 는 dvh 가 줄지 않는다
   const [vv, setVv] = useState<{ h: number; top: number } | null>(null);
   const sheet = useRef<HTMLElement>(null);
+  useBackClose(true, onClose);
 
   useEffect(() => {
     const view = window.visualViewport;

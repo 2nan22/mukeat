@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { honor } from "@/domain/honor";
@@ -55,6 +56,7 @@ export function SafetyMenu({
       router.refresh();
     } else trigger.current?.focus();
   }
+  useBackClose(step !== null, close);
   const finish = (res: { error?: string; done?: string }, refresh = false) => {
     if (res.error) return setError(res.error);
     setMessage(res.done ?? null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -177,6 +178,7 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const sheet = useRef<HTMLElement>(null);
+  useBackClose(true, onClose);
   const name = nameOf(row);
 
   useEffect(() => {
@@ -245,7 +247,7 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
               )}
               {/* 등급을 매겨 가져와 먹킷 리스트가 없는 원본 — 원하면 리스트로 */}
               {!row.listId && (
-                <Link href={`/lists/new?from=${row.source}:${encodeURIComponent(row.sourceListId)}`} className="flex h-12 items-center text-body text-ink">
+                <Link href={`/lists/new?from=${row.source}:${encodeURIComponent(row.sourceListId)}`} replace className="flex h-12 items-center text-body text-ink">
                   리스트로 만들기
                 </Link>
               )}

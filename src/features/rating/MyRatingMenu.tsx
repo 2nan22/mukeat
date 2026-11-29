@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -21,6 +22,7 @@ export function MyRatingMenu({ placeId, three }: { placeId: string; three: boole
     setError(null);
     trigger.current?.focus();
   };
+  useBackClose(step !== null, close);
   const remove = () =>
     start(async () => {
       const res = await clearRating(placeId);
@@ -53,11 +55,11 @@ export function MyRatingMenu({ placeId, three }: { placeId: string; three: boole
             <span aria-hidden="true" className="mx-auto mb-2 block h-1 w-9 rounded-full bg-line-strong" />
             {step === "menu" ? (
               <>
-                <Link href={`/rate/${placeId}?next=/p/${placeId}`} className="flex h-12 items-center text-body text-ink">
+                <Link href={`/rate/${placeId}?next=/p/${placeId}`} replace className="flex h-12 items-center text-body text-ink">
                   평가 수정
                 </Link>
                 {three && (
-                  <Link href="/rank" className="flex h-12 items-center text-body text-ink">
+                  <Link href="/rank" replace className="flex h-12 items-center text-body text-ink">
                     3숟가락 순위 다시 정하기
                   </Link>
                 )}
