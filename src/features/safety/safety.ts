@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// 나와 서로 차단 사이인 사람들 — 사람 검색 · 초대 후보에서 뺀다
+// 내가 차단한 사람들 — 사람 검색 · 초대 후보에서 뺀다
+// 나를 차단한 사람은 profiles 정책이 걸러 애초에 조회되지 않는다(누가 나를 차단했는지 앱이 알 수 없게, 103)
 export async function getBlockedIds(supabase: SupabaseClient): Promise<Set<string>> {
   const { data } = await supabase.rpc("my_block_ids");
   return new Set(((data ?? []) as string[]).map(String));
