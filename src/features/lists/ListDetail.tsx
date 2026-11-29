@@ -101,7 +101,7 @@ export function ListDetail({ list, places, origin, covers: firstCovers = {}, sav
             onClick={() => act(() => addPlacesToList(list.id, [...picked]), () => { setPicked(new Set()); setAdding(false); })}
             className="h-btn-l rounded-btn-l bg-brand text-body font-bold text-white disabled:opacity-40 raised-brand"
           >
-            {picked.size}곳 추가
+            {picked.size}곳 담기
           </button>
         </div>
       </div>
@@ -211,7 +211,7 @@ export function ListDetail({ list, places, origin, covers: firstCovers = {}, sav
                   <span className="text-meta text-muted">{VISIBILITY_HINT[v]}</span>
                 </span>
                 {list.visibility === v && (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-brand" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-ink" aria-hidden="true">
                     <path d="M5 12l5 5 9-10" />
                   </svg>
                 )}
@@ -234,7 +234,7 @@ export function ListDetail({ list, places, origin, covers: firstCovers = {}, sav
           지도로 보기
         </Link>
         <button type="button" onClick={openAdding} className="h-btn-m rounded-btn-m bg-brand-soft text-body font-bold text-brand">
-          장소 추가
+          장소 담기
         </button>
       </div>
 

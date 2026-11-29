@@ -6,9 +6,10 @@ import { regionOf } from "@/domain/region";
 import { placeInThree } from "./actions";
 import { compareSteps, type RankPlace } from "./rank";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { dateLabel } from "@/features/social/RatingCard";
 
 function dot(d: string | null): string | null {
-  return d ? `${d.replaceAll("-", ".")} 방문` : null;
+  return d ? `${dateLabel(d)} 방문` : null;
 }
 
 // 같은 3숟가락 중 어디가 더 좋았나 — 이분 탐색으로 자리를 찾는다

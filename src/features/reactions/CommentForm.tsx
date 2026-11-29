@@ -55,7 +55,7 @@ export function CommentForm({ ownerId, placeId, onPosted }: { ownerId: string; p
           }}
           maxLength={MAX}
           rows={1}
-          placeholder="댓글 남기기"
+          placeholder="댓글 쓰기"
           className="min-h-11 flex-1 resize-none rounded-[12px] bg-surface px-3.5 py-2.5 text-body leading-normal outline-none focus:bg-white focus:ring-1 focus:ring-ink"
         />
         <button type="submit" disabled={empty || pending} className="h-11 shrink-0 rounded-btn-m bg-ink px-4 text-body font-bold text-white disabled:bg-surface disabled:text-subtle">

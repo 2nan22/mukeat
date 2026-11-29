@@ -142,11 +142,14 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
                 onClick={() => moveEarlier(i)}
                 disabled={busy}
                 aria-label={`${i + 1}번째 사진을 앞으로`}
-                className="absolute bottom-0.5 left-0.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white"
+                className="absolute bottom-0 left-0 flex size-9 items-end justify-start p-0.5"
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M15 6l-6 6 6 6" />
-                </svg>
+                {/* 보이는 원은 24px 그대로, 누르는 곳만 36px — 옆 버튼을 잘못 누르지 않게 (97 R48) */}
+                <span className="flex size-6 items-center justify-center rounded-full bg-black/60 text-white">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 6l-6 6 6 6" />
+                  </svg>
+                </span>
               </button>
             )}
             <button
@@ -154,11 +157,13 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
               onClick={() => setConfirm(m)}
               disabled={busy}
               aria-label="사진이나 영상 삭제"
-              className="absolute top-0.5 right-0.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white"
+              className="absolute top-0 right-0 flex size-9 items-start justify-end p-0.5"
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <span className="flex size-6 items-center justify-center rounded-full bg-black/60 text-white">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </span>
             </button>
           </div>
         ))}

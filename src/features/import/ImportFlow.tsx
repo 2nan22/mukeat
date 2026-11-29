@@ -217,7 +217,8 @@ function LinkForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     const links = extractLinks(link);
-    if (links.length === 0) return;
+    // 빈 칸 · 링크 없는 글이면 안내 — 눌러도 아무 반응이 없던 것 (97 R22)
+    if (links.length === 0) return setError({ text: "공유 링크를 넣어 주세요.", privateList: false, source: null });
     setError(null);
     setNotice("");
     const failed: string[] = [];
@@ -316,20 +317,22 @@ function LinkForm({
 }
 
 // 앱 화면 순서는 2026-11 네이버 지도 · 카카오맵 앱 기준 (사용자 캡처로 확인)
-const HELP: Record<PlaceSourceName, { app: string; url: string; find: ReactNode[]; pc: ReactNode; open: ReactNode[] }> = {
+// 한 줄에 굵은 글자는 누를 버튼 이름 하나만 (79, 97 R46)
+const HELP: Record<PlaceSourceName, { app: string; url: string; find: ReactNode[]; note?: string; pc: ReactNode; open: ReactNode[] }> = {
   naver: {
     app: "네이버 지도",
     url: "https://map.naver.com/",
     find: [
-      <><b>저장</b>에서 리스트의 <b>⋮</b>를 눌러요</>,
-      <><b>공유 › 복사</b>를 눌러요 — <b>공유</b>가 없으면 비공개 리스트예요. <b>수정 › 공개 범위</b>를 <b>일부 공개</b>로 바꾸면 생겨요</>,
+      <>저장 탭에서 리스트 옆 <b>⋮</b>를 눌러요</>,
+      <><b>공유</b>를 누르고 링크를 복사해요</>,
       <>위 칸에 붙여 넣어요</>,
     ],
-    pc: <>PC에서는 리스트의 <b>⋮ › 공유</b>에서 링크 <b>복사</b></>,
+    note: "공유가 안 보이면 비공개 리스트예요. 수정에서 공개 범위를 일부 공개로 바꾸면 생겨요.",
+    pc: <>PC에서는 리스트의 ⋮ 에서 <b>공유</b>를 눌러 링크를 복사해요</>,
     open: [
-      <>네이버 지도 <b>저장</b>에서 가져올 리스트의 <b>⋮</b>를 눌러요</>,
-      <><b>수정 › 공개 범위</b>를 <b>일부 공개</b>나 <b>전체 공개</b>로 바꿔요</>,
-      <>다시 <b>⋮ › 공유</b>로 받은 링크를 위 칸에 넣어요</>,
+      <>네이버 지도 저장 탭에서 가져올 리스트의 <b>⋮</b>를 눌러요</>,
+      <><b>수정</b>에서 공개 범위를 일부 공개나 전체 공개로 바꿔요</>,
+      <>다시 <b>공유</b>로 받은 링크를 위 칸에 넣어요</>,
     ],
   },
   kakao: {
@@ -337,14 +340,14 @@ const HELP: Record<PlaceSourceName, { app: string; url: string; find: ReactNode[
     url: "https://map.kakao.com/",
     find: [
       <><b>즐겨찾기</b>에서 그룹을 열어요</>,
-      <><b>공유 › URL 복사</b>를 눌러요</>,
+      <><b>공유</b>를 누르고 URL 복사를 골라요</>,
       <>위 칸에 붙여 넣어요</>,
     ],
-    pc: <>PC에서는 그룹의 <b>⋮ › 그룹 공유</b>에서 <b>복사</b></>,
+    pc: <>PC에서는 그룹의 ⋮ 에서 <b>그룹 공유</b>를 눌러 복사해요</>,
     open: [
-      <>카카오맵 <b>즐겨찾기</b>에서 가져올 그룹의 <b>⋮</b>를 눌러요</>,
-      <><b>그룹 수정</b>에서 <b>공개</b>로 바꿔요</>,
-      <>다시 <b>공유 › URL 복사</b>로 받은 링크를 위 칸에 넣어요</>,
+      <>카카오맵 즐겨찾기에서 가져올 그룹의 <b>⋮</b>를 눌러요</>,
+      <><b>그룹 수정</b>에서 공개로 바꿔요</>,
+      <>다시 <b>공유</b>로 받은 링크를 위 칸에 넣어요</>,
     ],
   },
 };
@@ -384,6 +387,7 @@ function LinkHelp({ source, privateList }: { source: PlaceSourceName | null; pri
             </li>
           ))}
         </ol>
+        {!privateList && help.note && <p className="pl-8 text-meta text-muted">{help.note}</p>}
         <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
           {!privateList ? <p className="hidden text-meta text-muted sm:block">{help.pc}</p> : <span />}
           <a href={help.url} target="_blank" rel="noreferrer" className="flex h-btn-m shrink-0 items-center gap-1 text-meta font-bold text-ink">

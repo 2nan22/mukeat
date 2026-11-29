@@ -72,7 +72,7 @@ export function DateCalendar({ value, onChange }: { value: number; onChange: (of
               onClick={() => onChange(offset)}
               className={`mx-auto flex size-10 flex-col items-center justify-center rounded-full text-body ${
                 isSelected
-                  ? "bg-brand font-bold text-white raised-brand"
+                  ? "bg-ink font-bold text-white"
                   : disabled
                     ? "text-line-strong"
                     : weekday === 0
@@ -83,7 +83,7 @@ export function DateCalendar({ value, onChange }: { value: number; onChange: (of
               }`}
             >
               {d}
-              {isToday && !isSelected && <span aria-hidden="true" className="-mt-0.5 size-1 rounded-full bg-brand" />}
+              {isToday && !isSelected && <span aria-hidden="true" className="-mt-0.5 size-1 rounded-full bg-ink" />}
             </button>
           );
         })}

@@ -177,7 +177,7 @@ export function TrustArt() {
       <Phone>
         <PlaceHead />
         <div className="flex shrink-0 items-center justify-between border-t border-line px-4 pt-3 pb-1">
-          <span className="text-[12px] font-bold text-ink">팔로잉의 평가 4</span>
+          <span className="text-[12px] font-bold text-ink">팔로잉 평가 4</span>
           <span className="text-[10.5px] text-subtle">협찬 평가 제외</span>
         </div>
         <div className="flex flex-col px-4">

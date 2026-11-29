@@ -192,7 +192,7 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
               <span className="text-center text-meta text-muted">바꾼 순서는 사라져요</span>
               <div className="flex gap-2 pt-1">
                 <button type="button" onClick={() => setAsking(false)} className="h-btn-m flex-1 rounded-btn-m bg-surface text-body font-semibold text-ink">
-                  계속 고치기
+                  계속 수정
                 </button>
                 <button
                   type="button"
