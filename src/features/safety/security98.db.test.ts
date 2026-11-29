@@ -39,6 +39,11 @@ describe.skipIf(!hasLocalDb)("보안 98 (로컬 DB)", () => {
     // R15 — 약속 표에서 토큰 칸은 못 읽음
     const { data: m } = await owner.supabase.from("meetups").insert({ host_id: owner.userId, purpose: "meal" }).select("id").single();
     expect((await owner.supabase.from("meetups").select("invite_token").eq("id", m!.id)).error).not.toBeNull();
+    // R04 — 협찬 평가는 협찬으로 돌려주고 공유 리스트 등급에서는 빠진다
+    await owner.supabase.from("user_places").update({ sponsored: true }).eq("user_id", owner.userId).eq("place_id", pub);
+    expect(((await owner.supabase.rpc("rating_detail", { p_owner: owner.userId, p_place: pub })).data?.[0] as { sponsored: boolean }).sponsored).toBe(true);
+    const after = (await anon.rpc("public_list", { p_list_id: list!.id })).data as { place_id: string; tier: string | null }[];
+    expect(after.find((r) => r.place_id === pub)?.tier).toBeNull();
     // R09 — 닉네임 글자 규칙
     expect((await owner.supabase.from("profiles").update({ nickname: "먹킷 운영자" }).eq("id", owner.userId)).error).not.toBeNull();
   }, 30_000);

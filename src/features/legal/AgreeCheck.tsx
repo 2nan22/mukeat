@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // 필수 동의 항목 — 전체 동의 + 항목마다 [필수] · 보기 (국내 앱 가입 화면 형식, 70-6)
 // 항목마다 agree_<항목> 이름으로 보내고, 받을 항목 목록은 agree_items 로 — 서버가 항목마다 확인 (JS 없이도 정확)
@@ -16,6 +16,15 @@ type Item = AgreeItem;
 
 export function AgreeCheck({ items = ["age", "terms", "privacy"] }: { items?: Item[] }) {
   const [checked, setChecked] = useState<Set<Item>>(new Set());
+  // 폼 액션이 끝나면 React 가 폼을 비운다 — 체크 상태도 함께 비워 화면과 어긋나지 않게 (97 R05)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const form = box.current?.closest("form");
+    if (!form) return;
+    const onReset = () => setChecked(new Set());
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const all = items.every((i) => checked.has(i));
   const toggle = (i: Item) =>
     setChecked((prev) => {
@@ -25,7 +34,7 @@ export function AgreeCheck({ items = ["age", "terms", "privacy"] }: { items?: It
       return next;
     });
   return (
-    <div className="flex flex-col rounded-[14px] bg-surface px-4 py-1">
+    <div ref={box} className="flex flex-col rounded-[14px] bg-surface px-4 py-1">
       <input type="hidden" name="agree_items" value={items.join(",")} />
       <label className="flex items-center gap-2.5 border-b border-line py-3.5">
         <input
