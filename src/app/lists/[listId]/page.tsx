@@ -9,7 +9,7 @@ import { ListDetail } from "@/features/lists/ListDetail";
 import { getListMeta } from "@/features/share/savedLists";
 import { getImportStatus } from "@/features/import/importStatus";
 import { getMyList } from "@/features/lists/lists";
-import { getPickablePlaces } from "@/features/lists/pickablePlaces";
+import { getMyPlacesByIds } from "@/features/map/myPlaces";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "리스트" };
@@ -35,7 +35,8 @@ async function ListLoader({ params }: { params: Promise<{ listId: string }> }) {
   const list = /^[0-9a-f-]{36}$/.test(listId) ? await getMyList(supabase, userId, listId) : null;
   if (!list) notFound();
   const [places, h, covers, meta, imported] = await Promise.all([
-    getPickablePlaces(supabase, userId),
+    // 담긴 곳만 — 담기 시트용 내 장소 전부는 시트를 열 때 받는다
+    getMyPlacesByIds(supabase, userId, list.placeIds),
     headers(),
     getPlaceCovers(supabase, list.placeIds),
     getListMeta(supabase, list.id).catch(() => null),

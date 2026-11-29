@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/supabase/fetchAll";
+import { selectInChunks } from "@/lib/supabase/inChunks";
 import type { PlaceSourceName } from "@/domain/importedPlace";
 import { TIER_LABEL, tierFromDb, type Tier } from "@/domain/tier";
 import type { Cuisine } from "@/domain/cuisine";
@@ -106,12 +107,14 @@ type Row = {
   } | null;
 };
 
+const PLACE_SELECT = "tier, note, note_source, place_alias, places(id, name, lat, lng, address, cuisine, food_kind, category_name, available, place_sources(source, source_place_id))";
+
 // 내가 저장한 장소 전부 — 원문 링크는 주소로 저장한 항목(카카오 N…)을 빼고 출처마다 하나
 export async function getMyMapPlaces(supabase: SupabaseClient, userId: string): Promise<MapPlace[]> {
   const { data, error } = await fetchAll<Row>((from, to) =>
     supabase
       .from("user_places")
-      .select("tier, note, note_source, place_alias, places(id, name, lat, lng, address, cuisine, food_kind, category_name, available, place_sources(source, source_place_id))")
+      .select(PLACE_SELECT)
       .eq("user_id", userId)
       .order("saved_at", { ascending: false })
       .order("place_id")
@@ -119,6 +122,15 @@ export async function getMyMapPlaces(supabase: SupabaseClient, userId: string): 
       .returns<Row[]>(),
   );
   if (error) throw new Error(`지도 장소 조회 실패: ${error.code}`);
+  return data.flatMap((row) => (row.places ? [toMapPlace(row, row.places)] : []));
+}
+
+// 고른 곳만 — 리스트 상세처럼 일부만 필요한 화면 (내 장소 전부를 읽지 않게, 97 R27)
+export async function getMyPlacesByIds(supabase: SupabaseClient, userId: string, placeIds: string[]): Promise<MapPlace[]> {
+  const { data, error } = await selectInChunks([...new Set(placeIds)], (part) =>
+    supabase.from("user_places").select(PLACE_SELECT).eq("user_id", userId).in("place_id", part).returns<Row[]>(),
+  );
+  if (error) throw new Error(`장소 조회 실패: ${error.code}`);
   return data.flatMap((row) => (row.places ? [toMapPlace(row, row.places)] : []));
 }
 
