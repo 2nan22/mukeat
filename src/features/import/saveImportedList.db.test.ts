@@ -83,7 +83,7 @@ describe.skipIf(!hasLocalDb)("가져오기 저장 (로컬 DB)", () => {
     await supabase.from("user_places").update({ tier: "one" }).eq("user_id", userId).eq("note", "한마디 4");
 
     const result = await saveImportedList(supabase, userId, list("b", [place(3), place(4), place(5)]), { kind: "tier", tier: "three" });
-    expect(result).toMatchObject({ listId: null, added: 1, alreadySaved: 2 });
+    expect(result).toMatchObject({ listId: null, added: 1, alreadySaved: 2, rated: 1 });
 
     const tiers = await supabase.from("user_places").select("note, tier").eq("user_id", userId).order("note");
     expect(tiers.data).toEqual([

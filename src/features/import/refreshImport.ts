@@ -17,7 +17,7 @@ const MIN_FOR_GUARD = 3;
 export type ImportSourceKey = { source: PlaceSourceName; sourceListId: string; mode: ImportMode };
 export type RefreshResult =
   | { status: "unchanged" }
-  | { status: "updated"; added: number; removed: number; memos: number }
+  | { status: "updated"; added: number; removed: number; memos: number; rated: number }
   | { status: "unavailable" | "error" | "dropped" };
 
 // 원본 요약 — 반영하는 값(목록 · 메모 · 리스트 이름)만. 장소 자체 정보(이름 · 업종 · 폐업)는 폐업 확인 작업 몫
@@ -99,15 +99,17 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
 
   // 원본에 그대로 있는 곳도 등급 · 빈 메모를 원본에 맞춤 — 다른 리스트에서 옮겨 와 전에 반영이 안 된 곳 (54)
   const knownNow = list.places.filter((p) => known.has(p.sourcePlaceId));
+  let knownRated = 0;
   if (knownNow.length > 0) {
     const ids = new Map(oldItems.map((o) => [o.source_place_id, o.place_id]));
-    await applyToSavedPlaces(client, userId, knownNow, ids, new Set(knownNow.map((p) => ids.get(p.sourcePlaceId)!)), key.mode, true);
+    knownRated = await applyToSavedPlaces(client, userId, knownNow, ids, new Set(knownNow.map((p) => ids.get(p.sourcePlaceId)!)), key.mode, true);
   }
 
   const prev = await client.from("import_sources").select("last_hash, list_name").match(where).maybeSingle();
   if (prev.data?.last_hash === hashList(list)) {
     await client.from("import_sources").update({ last_synced_at: new Date().toISOString(), status: "ok", fail_count: 0 }).match(where);
-    return { status: "unchanged" };
+    // 원본은 그대로여도 이미 내 장소였던 곳에 등급을 매겼으면 알린다
+    return knownRated > 0 ? { status: "updated", added: 0, removed: 0, memos: 0, rated: knownRated } : { status: "unchanged" };
   }
 
   // 쓰기가 하나라도 실패하면 해시를 저장하지 않는다 — 'updated' 로 끝나 다음 새벽에 '바뀐 것 없음'으로 넘어가던 것 (97 R34)
@@ -192,7 +194,7 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
     await markFailed(client, userId, key, "error");
     return { status: "error" };
   }
-  return { status: "updated", added: saved?.added ?? 0, removed: gone.length, memos };
+  return { status: "updated", added: saved?.added ?? 0, removed: gone.length, memos, rated: knownRated + (saved?.rated ?? 0) };
 }
 
 async function markFailed(client: SupabaseClient, userId: string, key: ImportSourceKey, status: "unavailable" | "error"): Promise<void> {

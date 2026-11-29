@@ -17,6 +17,8 @@ export type ImportResult = {
   listId: string | null;
   added: number;
   alreadySaved: number;
+  // 이미 내 장소였던 곳 중 이번에 등급을 매긴 곳 (평가 전 · 가고 싶은 곳 → 이 리스트 등급, 54)
+  rated: number;
   unavailable: number;
   skipped: number;
   expected: number;
@@ -43,7 +45,7 @@ export async function saveImportedList(
   const places = dedupeBySourceId(list.places);
   const placeIds = await upsertPlaces(places);
   await saveImportedItems(supabase, userId, list, places, placeIds);
-  const alreadySaved = await saveUserPlaces(supabase, userId, places, placeIds, mode, visibility);
+  const { alreadySaved, rated } = await saveUserPlaces(supabase, userId, places, placeIds, mode, visibility);
   const listId = mode.kind === "plain" ? await saveList(supabase, userId, list, [...new Set(placeIds.values())]) : null;
   // 가져온 메모에 고른 공개 범위를 — 다녀온 등급 · 가져온 메모 그대로인 곳만(DB 함수가 거름, 직접 쓴 메모는 그대로)
   if (mode.kind === "tier" && RATED_DB_TIERS.includes(mode.tier)) {
@@ -55,6 +57,7 @@ export async function saveImportedList(
     listId,
     added: places.length - alreadySaved,
     alreadySaved,
+    rated,
     unavailable: places.filter((p) => !p.available).length,
     skipped: list.skipped.length,
     expected: list.expectedCount,
@@ -200,11 +203,12 @@ async function saveUserPlaces(
   placeIds: Map<string, string>,
   mode: ImportMode,
   visibility?: RatingVisibility,
-): Promise<number> {
+): Promise<{ alreadySaved: number; rated: number }> {
   const tier = mode.kind === "tier" ? mode.tier : "unrated";
   // 공개 범위는 다녀온 등급(3 · 2 · 1숟가락 · 추천 안 함)일 때만 뜻이 있다
   const vis = visibility && mode.kind === "tier" && RATED_DB_TIERS.includes(mode.tier) ? { visibility } : {};
   let alreadySaved = 0;
+  let rated = 0;
 
   for (const part of chunks(places)) {
     const ids = part.map((p) => placeIds.get(p.sourcePlaceId)).filter((id): id is string => !!id);
@@ -232,9 +236,9 @@ async function saveUserPlaces(
       if (insert.error) throw new ImportSaveError("user_places", insert.error.code);
     }
 
-    if (saved.size > 0) await applyToSavedPlaces(supabase, userId, part, placeIds, saved, mode, false, vis.visibility);
+    if (saved.size > 0) rated += await applyToSavedPlaces(supabase, userId, part, placeIds, saved, mode, false, vis.visibility);
   }
-  return alreadySaved;
+  return { alreadySaved, rated };
 }
 
 // 이미 내 장소인 곳에 원본을 다시 맞춤 (54) — 가져올 때 · 새로 고칠 때마다(원본에 그대로 있는 곳 포함)
@@ -250,8 +254,10 @@ export async function applyToSavedPlaces(
   emptyOnly = false,
   // 평가 전 · 가고 싶은 곳이 이 등급이 될 때 함께 정할 공개 범위 (68)
   visibility?: RatingVisibility,
-): Promise<void> {
-  if (saved.size === 0) return;
+): Promise<number> {
+  if (saved.size === 0) return 0;
+  // 등급을 바꾼 곳 수 — 결과 문구가 '바뀐 곳 없음'으로 나오던 것 (사용자 피드백 2026-11-29)
+  let rated = 0;
   if (mode.kind === "tier") {
     for (const part of chunks([...saved])) {
       const update = await supabase
@@ -261,11 +267,14 @@ export async function applyToSavedPlaces(
         .eq("user_id", userId)
         .in("tier", ["unrated", "want_to_go"])
         .neq("tier", mode.tier)
-        .in("place_id", part);
+        .in("place_id", part)
+        .select("place_id");
       if (update.error) throw new ImportSaveError("user_places_tier", update.error.code);
+      rated += update.data?.length ?? 0;
     }
   }
   await fillImportedMemos(supabase, userId, places, placeIds, saved, emptyOnly);
+  return rated;
 }
 
 // 이미 내 장소인 곳의 원본 메모 (54) — 내 메모가 비었거나, 같은 지도 앱(네이버 · 카카오)의 원본 메모 그대로일 때만 새 원본 메모로
