@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ZoomableImage } from "./ZoomableImage";
 
-type Media = { url: string; kind: "image" | "video" };
+type Media = { url: string; kind: "image" | "video"; thumb?: string };
 
 // 평가 사진 줄 — 사진을 누르면 화면 가득 크게 (75). 옆으로 넘기기 · 몇 번째 · 닫기 · 뒤로가기로 닫힘
 // 한 장씩 넘기는 4:5 (인스타그램) · overlay 는 사진 아래쪽에 얹는 가게 이름 · 등급 (81 피드 B안)
@@ -29,7 +29,7 @@ export function MediaStrip({ media, overlay }: { media: Media[]; overlay?: React
                 className="aspect-[4/5] w-full shrink-0 snap-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 next/image 최적화를 쓰지 않는다 */}
-                <img src={m.url} alt="" loading="lazy" decoding="async" className="size-full bg-surface object-cover" />
+                <img src={m.thumb ?? m.url} alt="" loading="lazy" decoding="async" className="size-full bg-surface object-cover" />
               </button>
             ) : (
               <div key={i} className="aspect-[4/5] w-full shrink-0 snap-center">
