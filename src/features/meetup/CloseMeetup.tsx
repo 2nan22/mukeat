@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useLeave } from "@/lib/nav/useLeave";
 import { cancelMeetup, closeMeetup, leaveMeetup } from "./actions";
 
 type Action = "done" | "cancel" | "leave";
@@ -17,6 +18,7 @@ export function CloseMeetup({ meetupId, canDone, role }: { meetupId: string; can
   const [asking, setAsking] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const leave = useLeave("/meet");
   const actions: Action[] = [...(canDone ? (["done"] as const) : []), ...(role === "host" ? (["cancel"] as const) : role === "member" ? (["leave"] as const) : [])];
   if (actions.length === 0) return null;
 
@@ -59,7 +61,9 @@ export function CloseMeetup({ meetupId, canDone, role }: { meetupId: string; can
           onClick={() =>
             start(async () => {
               const res = await run(meetupId);
-              if (res?.error) setError(res.error);
+              if (res?.error) return setError(res.error);
+              // 취소 · 나가기는 약속이 사라지니 왔던 곳으로 (97 R19)
+              if (asking !== "done") leave();
             })
           }
           className={`h-btn-m rounded-btn-m text-body font-bold text-white raised disabled:opacity-60 ${asking === "done" ? "bg-ink" : "bg-danger"}`}

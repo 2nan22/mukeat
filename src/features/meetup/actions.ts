@@ -15,6 +15,7 @@ import { getBlockedIds } from "@/features/safety/safety";
 import { notifyCourseChanged, notifyMeetup, notifyMeetupCancelled } from "./notify";
 import { refreshCourseRoute } from "./courseRoute";
 import { COURSE_MAX } from "@/domain/course";
+import { selectInChunks } from "@/lib/supabase/inChunks";
 
 type Result = { error?: string };
 const FAILED = "저장하지 못했어요. 다시 시도해 주세요.";
@@ -135,7 +136,7 @@ export async function cancelMeetup(meetupId: string): Promise<Result> {
   if (to.length > 0) after(() => notifyMeetupCancelled(meetupId, me, to));
   revalidatePath("/meet");
   revalidatePath("/home");
-  redirect("/meet", RedirectType.replace);
+  return {}; // 화면이 useLeave 로 돌아간다 — 서버 replace 는 기록에 목록을 두 번 남겼다 (97 R19)
 }
 
 // 약속 나가기 — 함께하던 사람(만든 사람 말고). 내 참여 · 위치만 지운다 (90)
@@ -146,7 +147,7 @@ export async function leaveMeetup(meetupId: string): Promise<Result> {
   if (error) return { error: error.code === "P0002" ? "이미 끝난 약속이에요" : FAILED };
   revalidatePath("/meet");
   revalidatePath("/home");
-  redirect("/meet", RedirectType.replace);
+  return {};
 }
 
 export async function inviteUser(meetupId: string, userId: string): Promise<Result> {
@@ -181,8 +182,14 @@ export async function findInvitees(query: string): Promise<InviteCandidate[]> {
   const q = query.trim().replace(/[%_,()\\]/g, "").slice(0, 20);
   if (!q) {
     if (followingIds.size === 0) return [];
-    const { data } = await supabase.from("profiles").select("id, nickname").in("id", [...followingIds]).order("nickname").limit(30);
-    return ((data ?? []) as { id: string; nickname: string }[]).filter((p) => !blocked.has(p.id)).map((p) => ({ ...p, following: true }));
+    // 200개씩 나눠 읽는다 — 팔로잉이 많으면 주소가 길어져 실패하던 것 (97 R29)
+    const { data, error } = await selectInChunks([...followingIds], (part) => supabase.from("profiles").select("id, nickname").in("id", part));
+    if (error) console.warn("[meetup] 초대 후보 조회 실패: code=%s", error.code);
+    return (data as { id: string; nickname: string }[])
+      .filter((p) => !blocked.has(p.id))
+      .sort((a, b) => a.nickname.localeCompare(b.nickname))
+      .slice(0, 30)
+      .map((p) => ({ ...p, following: true }));
   }
   const { data } = await supabase.from("profiles").select("id, nickname").ilike("nickname", `%${q}%`).neq("id", me).limit(20);
   return ((data ?? []) as { id: string; nickname: string }[])
