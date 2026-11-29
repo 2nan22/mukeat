@@ -165,19 +165,20 @@ const NUMBER: Partial<Record<Tier, string>> = { three: "3", two: "2", one: "1" }
 
 // 코스 번호 핀 — 브랜드 주황 원 + 흰 번호 (84)
 const COURSE_COLOR = "#c8410b";
-function orderElement(order: number, selected: boolean, onClick: () => void): HTMLElement {
+// color: 코스가 아닌 번호 핀(담는 시트 목록 번호, 112) — 흰 원 + 검정 번호 등
+function orderElement(order: number, selected: boolean, onClick: () => void, color?: { bg: string; text: string } | null): HTMLElement {
   const size = selected ? 34 : 28;
   const el = document.createElement("button");
   el.type = "button";
-  el.setAttribute("aria-label", `코스 ${order}번째 가게`);
+  el.setAttribute("aria-label", color ? `${order}번 가게` : `코스 ${order}번째 가게`);
   el.style.cssText = "padding:0;border:0;background:none;cursor:pointer";
-  el.innerHTML = `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${COURSE_COLOR};border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,.25);color:#ffffff;font:700 13px/1 system-ui">${order}</span>`;
+  el.innerHTML = `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${color?.bg ?? COURSE_COLOR};border:${color ? "2px solid #17181c" : "3px solid #ffffff"};box-shadow:0 2px 8px rgba(0,0,0,.25);color:${color?.text ?? "#ffffff"};font:700 13px/1 system-ui">${order}</span>`;
   el.addEventListener("click", onClick);
   return el;
 }
 
 function pinContent(p: Pin, selected: boolean, onClick: () => void): HTMLElement {
-  return p.order ? orderElement(p.order, selected, onClick) : pinElement(p.tier, selected, onClick, p.color);
+  return p.order ? orderElement(p.order, selected, onClick, p.color) : pinElement(p.tier, selected, onClick, p.color);
 }
 
 function pinElement(tier: Tier, selected: boolean, onClick: () => void, color?: Pin["color"]): HTMLElement {

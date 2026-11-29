@@ -37,14 +37,17 @@ async function fetchTransit(n: Need, key: string): Promise<Fetched> {
 
 // 화면에 보여 줄 지역(areas)에서 아직 안 잰 구간만 잰다 — 화면을 그린 뒤(after) 부른다. 같은 구간은 칸 단위로 모든 약속이 같이 씀
 // 재는 중 표시(pending)를 먼저 넣은 구간만 부르므로 두 사람이 동시에 열어도 한 번. 실패는 error 로 남겨 1시간 뒤에만 다시
-export async function refreshMeetupTransit(meetupId: string, areas: string[]): Promise<number> {
+// areas: 추천 지역 이름들 · point: 코스 만날 곳(113) — 둘 중 하나
+export async function refreshMeetupTransit(meetupId: string, areas: string[], point: { lat: number; lng: number } | null = null): Promise<number> {
   const key = process.env.KAKAO_REST_API_KEY;
   const admin = createSupabaseAdminClient();
-  if (!key || !admin || areas.length === 0) return 0;
+  if (!key || !admin || (areas.length === 0 && !point)) return 0;
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   await admin.from("transit_legs").delete().eq("status", "pending").lt("fetched_at", ago(STALE_PENDING_MIN));
   await admin.from("transit_legs").delete().eq("status", "error").lt("fetched_at", ago(ERROR_RETRY_MIN));
-  const { data: needs } = await admin.rpc("meetup_transit_needs", { p_meetup: meetupId, p_areas: areas });
+  const { data: needs } = point
+    ? await admin.rpc("meetup_point_transit_needs", { p_meetup: meetupId, p_lat: point.lat, p_lng: point.lng })
+    : await admin.rpc("meetup_transit_needs", { p_meetup: meetupId, p_areas: areas });
   const list = ((needs ?? []) as Need[]).slice(0, PER_RUN);
   if (list.length === 0) return 0;
   const { data: claimed } = await admin

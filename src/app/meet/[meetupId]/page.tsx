@@ -12,7 +12,8 @@ import { meetWhen } from "@/domain/meetTime";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { CloseMeetup } from "@/features/meetup/CloseMeetup";
 import { InviteAnswer } from "@/features/meetup/InviteAnswer";
-import { getMeetPoint, getMeetupStatus, getMyPoints, getMyPref, planAroundMeet, planMeetup, type MeetupMember } from "@/features/meetup/meetup";
+import { getMeetPoint, getMeetupStatus, getMyPoints, getMyPref, getPointTimes, planAroundMeet, planMeetup, type MeetupMember } from "@/features/meetup/meetup";
+import { regionOf } from "@/domain/region";
 import { refreshMeetupTransit } from "@/features/meetup/transit";
 import { after } from "next/server";
 import { MeetupRefresher } from "@/features/meetup/MeetupRefresher";
@@ -24,12 +25,66 @@ import { getCourse } from "@/features/meetup/course";
 import { refreshCourseRoute } from "@/features/meetup/courseRoute";
 import { PointEditor } from "@/features/meetup/PointEditor";
 import { PushToggle } from "@/features/push/PushToggle";
+import { TierBadge } from "@/components/ui/TierBadge";
+import { tierFromDb } from "@/domain/tier";
+import { getMeetupVisits, visitPeople, type MeetupVisit } from "@/features/visit/visit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "약속" };
 
 // 사람마다 상태 (67) — 출발지 넣음 · 출발지 전 · 수락 기다리는 중 (위치 값은 보이지 않음)
 // done: 끝난 약속은 출발지 상태 없이 이름만 (97 R17)
+// 약속 뒤 '다녀온 곳' (114, 시안 6) — 기록이 있으면 가게마다 평가하기, 없으면 기록하기 한 줄 · 고치기는 방문 기록 화면
+function DoneVisits({ meetupId, visits, hasCourse }: { meetupId: string; visits: MeetupVisit[]; hasCourse: boolean }) {
+  const href = `/meet/${meetupId}/visit`;
+  if (visits.length === 0) {
+    return (
+      <Link href={href} className="flex min-h-14 items-center justify-between gap-3 rounded-[16px] border border-line-strong px-4 py-3">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-body font-semibold">다녀온 곳 기록하기</span>
+          <span className="text-meta text-muted">{hasCourse ? "코스대로 미리 채워 둘게요" : "1차, 2차 가게와 함께한 사람을 남겨요"}</span>
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </Link>
+    );
+  }
+  const back = encodeURIComponent(`/meet/${meetupId}`);
+  return (
+    <section className="flex flex-col gap-1 rounded-[16px] bg-surface px-4 pb-2 pt-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[15px] font-bold tracking-[-0.015em]">다녀온 곳</h3>
+        <Link href={href} className="-mr-2 flex h-11 items-center px-2 text-meta font-semibold text-ink">고치기</Link>
+      </div>
+      <ol className="flex flex-col">
+        {visits.map((v, i) => {
+          const rated = v.myTier && RATED_TIERS.includes(v.myTier);
+          const people = visitPeople(v);
+          return (
+            <li key={v.visitId} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-caption font-bold text-white">{i + 1}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <Link href={`/p/${v.placeId}`} className="truncate text-body font-semibold">{v.placeName}</Link>
+                <span className="truncate text-meta text-muted">{people.names}</span>
+              </span>
+              {rated ? (
+                <TierBadge tier={tierFromDb(v.myTier!)} />
+              ) : (
+                <Link href={`/rate/${v.placeId}?next=${back}`} className="flex h-9 shrink-0 items-center rounded-full bg-ink px-3.5 text-meta font-semibold text-white">
+                  평가하기
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+const RATED_TIERS = ["three", "two", "one", "not_recommended"];
+
 function Members({ members, invitees, done = false }: { members: MeetupMember[]; invitees: { id: string; nickname: string }[]; done?: boolean }) {
   const ready = members.filter((m) => m.ready).length;
   const allReady = done || (invitees.length === 0 && ready === members.length);
@@ -138,15 +193,18 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
   const readyCount = status.members.filter((m) => m.ready).length;
   const others = status.members.filter((m) => !m.isMe);
   const ready = status.meReady && readyCount >= 2;
+  // 끝난 약속은 1 · 2단계를 접고 다녀온 곳이 주인공 (114) — 동네 계산 · 시간은 하지 않는다
+  const open = status.status === "open";
   // 상태를 본 뒤 나머지는 한 번에 — 차례로 5 ~ 6단 기다리던 것 · 취향 기준은 한 번만 읽는다 (97 R32)
   const prefOf = getMyPref(supabase, me);
-  const [points, h, pref, ranked, course, meet] = await Promise.all([
+  const [points, h, pref, ranked, course, meet, visits] = await Promise.all([
     getMyPoints(supabase, meetupId),
     headers(),
     prefOf,
-    ready ? planMeetup(supabase, status, prefOf) : Promise.resolve([]),
+    ready && open ? planMeetup(supabase, status, prefOf) : Promise.resolve([]),
     getCourse(supabase, meetupId),
     getMeetPoint(supabase, meetupId),
+    open ? Promise.resolve([] as MeetupVisit[]) : getMeetupVisits(supabase, me, meetupId),
   ]);
   const label = (k: "origin" | "return") => points.find((p) => p.kind === k)?.label ?? null;
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
@@ -157,6 +215,11 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
   const plans = aroundMeet ? (meetFar ? [aroundMeet, ...ranked] : [aroundMeet]) : ranked;
   // 아직 안 잰 대중교통 구간만 화면을 그린 뒤 잰다 — 하루 상한 안에서 (86)
   if (ready && status.status === "open" && plans.some((p) => p.people.some((x) => !x.exact))) after(() => refreshMeetupTransit(meetupId, plans.map((p) => p.name)).catch(() => 0));
+  // 코스가 있으면 시간은 코스 만날 곳(없으면 1차 가게) 기준 (113) — 안 잰 구간은 그린 뒤 잰다
+  const coursePoint = course.stops.length > 0 ? (meet ?? course.stops[0]) : null;
+  const courseTimes = ready && open && coursePoint ? await getPointTimes(supabase, meetupId, coursePoint) : null;
+  if (courseTimes && status.status === "open" && courseTimes.people.some((x) => !x.exact)) after(() => refreshMeetupTransit(meetupId, [], { lat: coursePoint!.lat, lng: coursePoint!.lng }).catch(() => 0));
+  const courseWhere = coursePoint ? (meet ? (meet.area ?? meet.label) : (regionOf(course.stops[0].address) ?? course.stops[0].name)) : null;
   // 코스 길을 아직 못 받았거나 옛것이면(만날 곳을 바꿈 · 실패 뒤) 화면을 그린 뒤 받는다
   if (status.status === "open" && course.stale) after(() => refreshCourseRoute(meetupId).catch(() => false));
   const title = autoMeetupTitle(purpose, others.map((o) => o.nickname));
@@ -205,29 +268,36 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
       <section className="flex flex-col gap-1">
         <MeetupTitle meetupId={status.id} title={status.title} fallback={title} editable={status.isMember} />
         <MeetupTime meetupId={status.id} startsAt={status.startsAt} endsAt={status.endsAt} editable={status.isMember && status.status === "open"} />
-        {others.length === 0 && status.invitees.length === 0 && <span className="text-meta text-muted">함께할 분을 기다리는 중이에요</span>}
+        {open && others.length === 0 && status.invitees.length === 0 && <span className="text-meta text-muted">함께할 분을 기다리는 중이에요</span>}
       </section>
 
-      {status.status === "done" && (
-        <Link href={`/meet/${status.id}/visit`} className="flex min-h-14 items-center justify-between gap-3 rounded-[16px] bg-surface px-4">
-          <span className="flex flex-col gap-0.5">
-            <span className="text-body font-semibold">다녀온 곳 기록</span>
-            <span className="text-meta text-muted">1차, 2차 가게와 함께한 사람을 남겨요</span>
-          </span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </Link>
-      )}
+      {!open && <DoneVisits meetupId={status.id} visits={visits} hasCourse={course.stops.length > 0} />}
 
       {(status.members.length > 1 || status.invitees.length > 0) && <Members members={status.members} invitees={status.invitees} done={status.status !== "open"} />}
       {/* 친구 초대는 함께하는 사람 바로 아래 — 맨 아래에 있어 못 찾았다 (사용자 피드백 2026-11-29) */}
       {invite}
 
       {/* 함께 정한 코스 — 추천이 나오기 전 · 끝난 약속은 여기, 추천이 있으면 결과 안 지도 위 (84 · 89) */}
-      {status.isMember && !(plans.length > 0) && <CourseCard meetupId={status.id} course={course} editable={status.status === "open"} meet={meet} />}
+      {status.isMember && open && !(plans.length > 0) && <CourseCard meetupId={status.id} course={course} editable meet={meet} />}
+      {/* 끝난 약속의 코스는 접은 줄로 — 계획이었던 곳 (114) */}
+      {status.isMember && !open && course.stops.length > 0 && (
+        <details className="group flex flex-col">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-[16px] border border-line px-4 text-body">
+            코스였던 곳 보기
+            <span className="flex items-center gap-1.5 text-meta text-muted">
+              {course.stops.length}곳
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="transition-transform group-open:rotate-180" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </span>
+          </summary>
+          <div className="pt-2">
+            <CourseCard meetupId={status.id} course={course} editable={false} meet={meet} />
+          </div>
+        </details>
+      )}
 
-      {ready ? (
+      {!open ? null : ready ? (
         <>
           <MeetupResults
             plans={plans}
@@ -239,6 +309,8 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
             meet={meet}
             before={plans.length > 0 ? myPoints : null}
             editable={status.status === "open"}
+            courseTimes={courseTimes}
+            courseWhere={courseWhere}
           />
           {plans.length === 0 && myPoints}
         </>
