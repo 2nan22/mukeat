@@ -1,6 +1,5 @@
 import { UnblockButton } from "@/features/safety/UnblockButton";
 import { SafetyMenu } from "@/features/safety/SafetyMenu";
-import { getBlockedIds } from "@/features/safety/safety";
 import { getMyLists, VISIBILITY_LABEL } from "@/features/lists/lists";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
@@ -45,7 +44,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub ?? null;
   // 사람 · 평가 · 숫자를 한 번에 — 프로필 id 만 있으면 된다 (닉네임은 아래에서 채움)
-  const [person, counts, following, ratingsRaw, stats, lists, bio, taste, blockedIds, iBlocked] = await Promise.all([
+  const [person, counts, following, ratingsRaw, stats, lists, bio, taste, iBlocked] = await Promise.all([
     getPerson(supabase, userId),
     getFollowCounts(supabase, userId),
     me ? isFollowing(supabase, me, userId) : Promise.resolve(false),
@@ -57,15 +56,13 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
       : getProfileLists(supabase, userId).then((ls) => ls.map((l) => ({ ...l, visibility: null }))),
     getBio(supabase, userId),
     me && me !== userId ? getTasteWith(supabase, userId) : Promise.resolve(null),
-    me && me !== userId ? getBlockedIds(supabase) : Promise.resolve(new Set<string>()),
     me && me !== userId
       ? supabase.from("blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", userId).maybeSingle().then((r) => Boolean(r.data))
       : Promise.resolve(false),
   ]);
+  // 상대가 나를 차단했으면 프로필이 조회되지 않아 없는 계정과 같은 화면 — 차단 사실이 드러나지 않게 (profiles 정책, 103)
   if (!person) notFound();
-  // 서로 차단한 사이 — 내가 막았으면 해제 안내, 상대가 막았으면 볼 수 없음
-  // 상대가 나를 차단했으면 없는 프로필과 같은 화면 — 차단 사실이 드러나지 않게
-  if (blockedIds.has(userId) && !iBlocked) notFound();
+  // 내가 막았으면 해제 안내
   if (iBlocked) {
     return (
       <div className="flex flex-col items-start gap-3 px-6 pt-16">
