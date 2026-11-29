@@ -57,7 +57,7 @@ async function Stats() {
           ["평가", s.rated],
         ].map(([label, n], i) => (
           <div key={label as string} className={`flex flex-col items-center gap-0.5 py-4 ${i > 0 ? "border-l border-line" : ""}`}>
-            <b className="text-[22px] tabular-nums">{(n as number).toLocaleString("ko-KR")}</b>
+            <b className="text-[22px] tracking-[-0.02em] tabular-nums">{(n as number).toLocaleString("ko-KR")}</b>
             <span className="text-meta text-muted">{label}</span>
           </div>
         ))}

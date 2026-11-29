@@ -32,8 +32,11 @@
   --color-pin-1: #f5a524;
   --color-pin-none: #adb1b8;
 
+  /* 18px 이상 제목은 글자 간격 -0.02em (79) — 토큰에 묶어 클래스를 빠뜨려도 맞게 */
   --text-title: 22px;
+  --text-title--letter-spacing: -0.02em;
   --text-section: 18px;
+  --text-section--letter-spacing: -0.02em;
   --text-body: 15px;
   --text-meta: 13px;
   --text-caption: 12px;
@@ -74,6 +77,14 @@
   &:active {
     transform: translateY(1px);
     box-shadow: 0 1px 1px rgb(0 0 0 / 0.06);
+  }
+}
+
+/* 15px 굵은 글자는 글자 간격 -0.015em (79) — 줄마다 클래스를 붙이지 않게 한 곳에서 (97 R41)
+   base 층 + :where 라 tracking-* 를 따로 붙인 곳은 그 값이 이긴다 */
+@layer base {
+  :where(.text-body, .text-\[15px\]):where(.font-bold, .font-semibold) {
+    letter-spacing: -0.015em;
   }
 }
 

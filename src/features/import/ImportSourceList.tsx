@@ -233,7 +233,7 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
         {step === "menu" ? (
           <>
             <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold">{name}</h2>
+              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">{name}</h2>
               <span className="text-meta text-muted">{row.count}곳</span>
               <span className={`text-meta ${syncLine(row.sync).warn ? "font-semibold text-ink" : "text-muted"}`}>{syncLine(row.sync).text}</span>
             </div>
@@ -265,7 +265,7 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
         ) : step === "setup" ? (
           <>
             <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold">새로 담긴 곳은 어떤 등급으로 저장할까요?</h2>
+              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">새로 담긴 곳은 어떤 등급으로 저장할까요?</h2>
               <p className="text-meta text-muted">한 번만 정하면 다음부터 새벽에도 자동으로 새로 고쳐요</p>
             </div>
             <fieldset className="flex flex-col gap-2">
@@ -289,7 +289,7 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
         ) : step === "choose" ? (
           <>
             <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold">&lsquo;{name}&rsquo; 연결을 끊을까요?</h2>
+              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">&lsquo;{name}&rsquo; 연결을 끊을까요?</h2>
               <p className="text-meta text-muted">{row.sync ? "끊으면 원본이 바뀌어도 먹킷에 반영되지 않아요" : "가져온 원본 목록에서 빠져요"}</p>
             </div>
             <fieldset className="flex flex-col gap-2">
@@ -331,7 +331,7 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
         ) : (
           <>
             <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold">
+              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">
                 &lsquo;{name}&rsquo;에서 온 {deletable}곳을 지울까요?
               </h2>
               <p className="text-meta leading-relaxed text-muted">
