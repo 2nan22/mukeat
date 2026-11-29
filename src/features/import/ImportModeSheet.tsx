@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { TierBadge } from "@/components/ui/TierBadge";
@@ -25,6 +26,7 @@ export function ImportModeSheet({ name, value, onChange, onClose }: { name: stri
     const picked = sheet.current?.querySelector<HTMLInputElement>('input[name="import-mode"]:checked');
     (picked ?? sheet.current)?.focus();
   }, []);
+  useBackClose(true, onClose);
   const current = modeToValue(value.mode);
   const rated = isRatedMode(value.mode);
   // 다녀온 등급이 아니면 공개 범위 · 메모는 지운다 — 다시 등급으로 바꿨을 때 옛 값이 되살아나지 않게

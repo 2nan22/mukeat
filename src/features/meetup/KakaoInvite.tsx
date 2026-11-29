@@ -45,6 +45,7 @@ function loadKakao(): Promise<KakaoSdk> {
 // 약속 초대 (67) — 큰 버튼은 카카오톡 하나. 카카오 공유가 준비 안 됐으면 휴대폰 공유 창, 그것도 없으면 복사
 export function KakaoInvite({ url, title }: { url: string; title: string }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [kakao, setKakao] = useState<KakaoSdk | null>(null);
   const text = `${title}, 어디서 만날지 같이 정해요`;
 
@@ -65,7 +66,10 @@ export function KakaoInvite({ url, title }: { url: string; title: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("링크를 복사했어요");
+      setMessage(null);
+      // 버튼 글자를 잠깐 바꿔 눌린 자리에서 바로 알린다 — 아래 안내 줄은 눈에 잘 안 띄었다 (97)
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
       setMessage(`복사하지 못했어요. 이 주소를 보내 주세요: ${url}`);
     }
@@ -98,8 +102,11 @@ export function KakaoInvite({ url, title }: { url: string; title: string }) {
         카카오톡으로 초대하기
       </button>
       <button type="button" onClick={copy} className="h-11 text-meta font-semibold text-ink-2 underline underline-offset-[3px]">
-        링크 복사
+        {copied ? "복사했어요" : "링크 복사"}
       </button>
+      <span aria-live="polite" className="sr-only">
+        {copied ? "링크를 복사했어요" : ""}
+      </span>
       {message && (
         <p role="status" className="break-all text-center text-meta text-ink-2">
           {message}

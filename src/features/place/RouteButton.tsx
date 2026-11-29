@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SourceMark } from "@/components/brand/BrandLogo";
@@ -26,6 +27,7 @@ function readLast(): RouteApp | null {
 export function RouteButton({ links, className, label, children }: { links: Record<RouteApp, MapLink>; className?: string; label?: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState<RouteApp | null>(null);
+  useBackClose(open, () => setOpen(false));
   const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
     if (open) sheet.current?.focus();

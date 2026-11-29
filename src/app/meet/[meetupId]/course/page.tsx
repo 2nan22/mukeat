@@ -14,14 +14,14 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const metadata = { title: "코스" };
 
 // 약속 코스 (84) — 참여자만 · 끝난 약속은 약속 화면으로
-export default function MeetCoursePage({ params }: PageProps<"/meet/[meetupId]/course">) {
+export default function MeetCoursePage({ params, searchParams }: PageProps<"/meet/[meetupId]/course">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <Suspense fallback={<AppHeader kind="back" fallback="/meet" title="코스" />}>
         <CourseHeader params={params} />
       </Suspense>
       <Suspense fallback={<PageLoader />}>
-        <MeetCourse params={params} />
+        <MeetCourse params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -33,8 +33,9 @@ async function CourseHeader({ params }: { params: Promise<{ meetupId: string }> 
   return <AppHeader kind="back" fallback={/^[0-9a-f-]{36}$/.test(meetupId) ? `/meet/${meetupId}` : "/meet"} title="코스" />;
 }
 
-async function MeetCourse({ params }: { params: Promise<{ meetupId: string }> }) {
+async function MeetCourse({ params, searchParams }: { params: Promise<{ meetupId: string }>; searchParams: Promise<{ add?: string | string[] }> }) {
   const { meetupId } = await params;
+  const { add } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(meetupId)) notFound();
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
@@ -46,5 +47,5 @@ async function MeetCourse({ params }: { params: Promise<{ meetupId: string }> })
   if (course.stale) after(() => refreshCourseRoute(meetupId).catch(() => false));
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  return <CourseEditor meetupId={meetupId} course={course} meet={meet} meetupUrl={`${origin}/meet/${meetupId}`} />;
+  return <CourseEditor meetupId={meetupId} course={course} meet={meet} meetupUrl={`${origin}/meet/${meetupId}`} openSearch={add === "1"} />;
 }

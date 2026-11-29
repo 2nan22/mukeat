@@ -5,13 +5,13 @@ import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { ListSkeleton } from "@/components/ui/Skeleton";
-import { PURPOSE_LABEL } from "@/domain/meetup";
+import { autoMeetupTitle, PURPOSE_LABEL } from "@/domain/meetup";
 import { MeetupTitle } from "@/features/meetup/MeetupTitle";
 import { meetWhen } from "@/domain/meetTime";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { CloseMeetup } from "@/features/meetup/CloseMeetup";
 import { InviteAnswer } from "@/features/meetup/InviteAnswer";
-import { getMeetPoint, getMeetupStatus, getMyPoints, planAroundMeet, planMeetup, type MeetupMember } from "@/features/meetup/meetup";
+import { getMeetPoint, getMeetupStatus, getMyPoints, getMyPref, planAroundMeet, planMeetup, type MeetupMember } from "@/features/meetup/meetup";
 import { refreshMeetupTransit } from "@/features/meetup/transit";
 import { after } from "next/server";
 import { MeetupRefresher } from "@/features/meetup/MeetupRefresher";
@@ -134,24 +134,31 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
     );
   }
 
-  const points = await getMyPoints(supabase, meetupId);
-  const label = (k: "origin" | "return") => points.find((p) => p.kind === k)?.label ?? null;
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const readyCount = status.members.filter((m) => m.ready).length;
   const others = status.members.filter((m) => !m.isMe);
   const ready = status.meReady && readyCount >= 2;
-  const [ranked, course, meet] = await Promise.all([ready ? planMeetup(supabase, me, status) : Promise.resolve([]), getCourse(supabase, meetupId), getMeetPoint(supabase, meetupId)]);
-  // 출발지가 모이기 전이라도 만날 곳을 정했으면 그 근처 가게로 (91)
-  const aroundMeet = !ready && meet && status.status === "open" ? await planAroundMeet(supabase, me, status, meet) : null;
-  // 출발지가 모인 뒤에도, 먼저 정한 만날 곳이 추천 지역들과 멀면(1.5km 넘게) 그 동네를 첫 칩으로 남긴다 (91 검토)
+  // 상태를 본 뒤 나머지는 한 번에 — 차례로 5 ~ 6단 기다리던 것 · 취향 기준은 한 번만 읽는다 (97 R32)
+  const prefOf = getMyPref(supabase, me);
+  const [points, h, pref, ranked, course, meet] = await Promise.all([
+    getMyPoints(supabase, meetupId),
+    headers(),
+    prefOf,
+    ready ? planMeetup(supabase, status, prefOf) : Promise.resolve([]),
+    getCourse(supabase, meetupId),
+    getMeetPoint(supabase, meetupId),
+  ]);
+  const label = (k: "origin" | "return") => points.find((p) => p.kind === k)?.label ?? null;
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const meetFar = ready && meet && ranked.length > 0 && ranked.every((a) => metersBetween(meet, a) > 1500);
-  const plans = aroundMeet ? [aroundMeet] : meetFar ? [await planAroundMeet(supabase, me, status, meet), ...ranked] : ranked;
+  // 만날 곳 근처 계획은 한 번만 — 출발지가 모이기 전(91)이거나, 모인 뒤에도 만날 곳이 추천 지역들과 멀 때(91 검토)
+  const aroundMeet = meet && ((!ready && status.status === "open") || meetFar) ? await planAroundMeet(supabase, status, meet, pref) : null;
+  // 멀 때(1.5km 넘게)는 그 동네를 첫 칩으로 남긴다
+  const plans = aroundMeet ? (meetFar ? [aroundMeet, ...ranked] : [aroundMeet]) : ranked;
   // 아직 안 잰 대중교통 구간만 화면을 그린 뒤 잰다 — 하루 상한 안에서 (86)
   if (ready && status.status === "open" && plans.some((p) => p.people.some((x) => !x.exact))) after(() => refreshMeetupTransit(meetupId, plans.map((p) => p.name)).catch(() => 0));
   // 코스 길을 아직 못 받았거나 옛것이면(만날 곳을 바꿈 · 실패 뒤) 화면을 그린 뒤 받는다
   if (status.status === "open" && course.stale) after(() => refreshCourseRoute(meetupId).catch(() => false));
-  const title = others.length === 0 ? `${purpose} 약속` : others.length === 1 ? `${others[0].nickname}님과 ${purpose}` : `${others.length + 1}명 ${purpose}`;
+  const title = autoMeetupTitle(purpose, others.map((o) => o.nickname));
   const canInvite = status.isHost && status.status === "open" && status.members.length < status.maxMembers;
 
   const editors = (

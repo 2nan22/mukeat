@@ -51,6 +51,14 @@ export function meetWhen(startsAt: string | null, endsAt: string | null, now = D
   return `${head} ${timeRange(start, end)}`;
 }
 
+// 약속 목록 줄 — '11월 29일(일) 저녁 7:00', 같은 날 묶음 안에서는 '저녁 7:00'. 다른 화면처럼 오전 · 오후 대신 때로
+export function meetListWhen(startsAt: string, timeOnly: boolean): string {
+  const s = new Date(new Date(startsAt).getTime() + KST);
+  const m = s.getUTCHours() * 60 + s.getUTCMinutes();
+  const time = `${partOfDay(m)} ${clock(m)}`;
+  return timeOnly ? time : `${s.getUTCMonth() + 1}월 ${s.getUTCDate()}일(${WEEK[s.getUTCDay()]}) ${time}`;
+}
+
 // 홈 약속 칸처럼 짧게 (96) — { day: '내일' | '12월 3일(수)', part: '저녁', clock: '7:00' } · 시간 미정이면 null
 export function meetShort(startsAt: string | null, now = Date.now()): { day: string; part: string; clock: string } | null {
   if (!startsAt) return null;

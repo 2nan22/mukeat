@@ -10,6 +10,8 @@ import type { Course, CourseStop } from "./course";
 import { CourseMap, MeetRow, courseShareText, legParts } from "./CourseMap";
 import type { MeetPoint } from "./meetup";
 import { useCourseDraft } from "./useCourseDraft";
+import { CourseSearch } from "./CourseSearch";
+import { COURSE_MAX } from "@/domain/course";
 import { useLeaveGuard } from "@/lib/nav/leaveGuard";
 import { useLeave } from "@/lib/nav/useLeave";
 
@@ -20,9 +22,12 @@ const noSubscribe = (onChange: () => void) => {
 
 // 코스 화면 (84) — 번호 핀 · 길, 1차 › 2차 목록, ≡ 끌어서(화살표 키) 순서 바꾸기 · 빼기, 아래 이 코스로 제안하기
 // 끌기 · 빼기는 화면에서만 바뀌고 '이 순서로 저장'을 눌러야 저장 · 걷는 길을 다시 잰다 (88-3) — 그 전엔 직선 어림
-export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { meetupId: string; course: Course; meet?: MeetPoint | null; meetupUrl: string }) {
+export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSearch = false }: { meetupId: string; course: Course; meet?: MeetPoint | null; meetupUrl: string; openSearch?: boolean }) {
   const draft = useCourseDraft(meetupId, course.stops.map((s) => s.placeId), { manual: true });
-  const byId = new Map(course.stops.map((s) => [s.placeId, s]));
+  // 검색해서 담은 가게 — 저장 전이라 서버 코스에는 아직 없다 (106)
+  const [found, setFound] = useState<CourseStop[]>([]);
+  const [searching, setSearching] = useState(openSearch);
+  const byId = new Map([...found, ...course.stops].map((s) => [s.placeId, s]));
   const stops = draft.ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
   const route = draft.synced ? course.route : stops.length >= 2 ? straightRoute(stops) : null;
   // 끄는 중 — 잡은 줄은 손가락을 따라가고, 사이 줄들은 잡은 줄 높이만큼 비켜 준다
@@ -134,7 +139,12 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
           )}
         </div>
         {stops.length > 1 && <span className="pt-1 text-caption text-subtle">끌거나 화살표 키로 순서를 바꿀 수 있어요</span>}
-        {stops.length === 0 && <p className="pt-2 text-meta text-muted">아직 담은 가게가 없어요. 약속 화면 가게 목록에서 코스에 담아 보세요.</p>}
+        {stops.length === 0 && (
+          <p className="flex flex-col pt-2 text-meta text-muted">
+            <span>아직 담은 가게가 없어요</span>
+            <span>가게를 검색하거나 약속 화면 가게 목록에서 담아 보세요</span>
+          </p>
+        )}
         {/* 만날 곳은 끌 수 없어 목록(ol) 밖 — 끌기 자리 계산이 ol 줄만 보게 */}
         {meet && toFirst && !toFirst.atFirst && (
           <div className="pt-3">
@@ -166,7 +176,17 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
             />
           ))}
         </ol>
-{/* 저장 안 한 순서가 있으면 숨김 — 다른 화면으로 가면 고친 게 사라짐 */}
+        {/* 내 장소가 아닌 가게도 — 검색해서 담는다 (106). 저장 전까지는 화면에만 */}
+        {stops.length < COURSE_MAX && (
+          <button type="button" onClick={() => setSearching(true)} disabled={draft.saving} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink disabled:opacity-50">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+            가게 검색해서 담기
+          </button>
+        )}
+        {/* 저장 안 한 순서가 있으면 숨김 — 다른 화면으로 가면 고친 게 사라짐 */}
         {!draft.changed && (
                   <Link href={`/meet/${meetupId}`} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -184,6 +204,20 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl }: { mee
           {announce}
         </p>
       </section>
+      {searching && (
+        <CourseSearch
+          near={meet ? { lat: meet.lat, lng: meet.lng } : stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : null}
+          count={stops.length}
+          taken={new Set(draft.ids)}
+          onClose={() => setSearching(false)}
+          onAdd={(stop) => {
+            setFound((cur) => [...cur.filter((s) => s.placeId !== stop.placeId), stop]);
+            draft.change([...draft.ids, stop.placeId]);
+            setSearching(false);
+            say(`${withObject(stop.name)} ${draft.ids.length + 1}차로 담았어요`);
+          }}
+        />
+      )}
       {(stops.length > 0 || draft.changed) && (
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[480px] flex-col gap-1.5 border-t border-line bg-white px-5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
           {draft.changed && asking ? (

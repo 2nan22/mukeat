@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meetShort, meetWhen, timeRange } from "./meetTime";
+import { meetListWhen, meetShort, meetWhen, timeRange } from "./meetTime";
 
 // 2026-11-24 23:00 KST
 const NOW = Date.UTC(2026, 10, 24, 14, 0);
@@ -25,5 +25,13 @@ describe("meetShort", () => {
   it("그 밖은 날짜 · 시간 미정은 null", () => {
     expect(meetShort("2026-12-03T10:00:00Z", now)?.day).toBe("12월 3일(목)");
     expect(meetShort(null, now)).toBeNull();
+  });
+});
+
+describe("meetListWhen", () => {
+  it("오전 · 오후 대신 때로 — 목록도 다른 화면과 같은 말", () => {
+    expect(meetListWhen("2026-11-29T10:00:00Z", false)).toBe("11월 29일(일) 저녁 7:00");
+    expect(meetListWhen("2026-11-29T10:00:00Z", true)).toBe("저녁 7:00");
+    expect(meetListWhen("2026-11-29T03:30:00Z", true)).toBe("점심 12:30");
   });
 });

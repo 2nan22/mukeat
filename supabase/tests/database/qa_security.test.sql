@@ -26,13 +26,13 @@ select is((select count(*)::int from public.lists where id = 'a9400000-0000-0000
 select is((select count(*)::int from public.list_items where list_id = 'a9400000-0000-0000-0000-0000000000a1'), 0, '비로그인은 링크 리스트 항목도 못 읽음');
 select is((select count(*)::int from public.public_list('a9400000-0000-0000-0000-0000000000a1')), 1, '링크를 아는 사람은 public_list 로 봄');
 select is((select count(*)::int from public.lists where id = 'a9400000-0000-0000-0000-0000000000a2'), 1, '공개 리스트는 직접 읽힘');
-select is(public.is_blocked('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222'), false, '비로그인은 남끼리 차단을 못 엿봄');
+select throws_ok($$select public.is_blocked('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222')$$, '42883', null, '비로그인은 차단 여부 함수를 직접 못 부름 (103)');
 select throws_ok($$select terms_version from public.profiles limit 1$$, '42501', null, '프로필 가입 단계 칸은 공개 아님');
 select is((select count(*)::int from public.profiles where id = 'd1111111-1111-1111-1111-111111111111' and nickname is not null), 1, '닉네임은 공개');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d3333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
-select is(public.is_blocked('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222'), false, '남끼리 차단은 로그인해도 못 엿봄');
+select throws_ok($$select public.is_blocked('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222')$$, '42883', null, '로그인해도 차단 여부 함수를 직접 못 부름 (103)');
 select is((select count(*)::int from public.my_profile_flags()), 1, '내 가입 단계는 함수로 봄');
 
 select set_config('request.jwt.claims', '{"sub":"d2222222-2222-2222-2222-222222222222","role":"authenticated"}', true);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -36,6 +37,7 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
   const [confirm, setConfirm] = useState<Media | null>(null);
   // 추가 칸 label 은 relative — 숨은 파일 입력(sr-only, absolute)이 가로 스크롤 줄 밖으로 나가 화면이 옆으로 밀리던 것 (77)
   const confirmSheet = useRef<HTMLElement>(null);
+  useBackClose(confirm !== null, () => setConfirm(null));
   useEffect(() => {
     if (confirm) confirmSheet.current?.focus({ preventScroll: true });
   }, [confirm]);

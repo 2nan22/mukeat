@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/nav/useBackClose";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
@@ -28,6 +29,7 @@ export function FollowButton({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  useBackClose(confirming, () => setConfirming(false));
   const apply = (on: boolean) =>
     start(async () => {
       const res = await setFollow(targetId, on);

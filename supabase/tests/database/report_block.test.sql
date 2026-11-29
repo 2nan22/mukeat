@@ -1,7 +1,7 @@
 -- 신고 · 차단 — 서로 안 보이고, 팔로우 · 초대 · 태그를 못 하고, 신고 3명이면 숨김
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, email) values
   ('c1111111-1111-1111-1111-111111111111', 'rb-a@test.local'),
@@ -30,7 +30,8 @@ select throws_ok($$select public.invite_to_meetup('a9300000-0000-0000-0000-00000
 select set_config('request.jwt.claims', '{"sub":"c2222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
 select is((select count(*)::int from public.place_ratings('a9300000-0000-0000-0000-000000000001')), 0, '차단당한 쪽(B)도 A 의 평가가 안 보임');
 select is((select count(*)::int from public.public_list('a9300000-0000-0000-0000-0000000000a1')), 0, '차단당한 쪽은 A 의 공개 리스트도 안 보임');
-select is((select count(*)::int from public.my_block_ids() where my_block_ids = 'c1111111-1111-1111-1111-111111111111'), 1, '검색에서 뺄 사람에 A 포함');
+select is((select count(*)::int from public.my_block_ids()), 0, '차단당한 쪽은 누가 자기를 차단했는지 목록으로 못 받음 (103)');
+select is((select count(*)::int from public.profiles where id = 'c1111111-1111-1111-1111-111111111111'), 0, '나를 차단한 사람 프로필은 조회되지 않음 — 검색 · 초대 후보에서 빠짐 (103)');
 select is((select count(*)::int from public.blocks), 0, '누가 나를 막았는지 차단 목록은 안 보임');
 select throws_ok($$insert into public.follows (follower_id, followee_id) values ('c2222222-2222-2222-2222-222222222222', 'c1111111-1111-1111-1111-111111111111')$$, '42501', null, '차단한 사이엔 팔로우 못 함');
 
