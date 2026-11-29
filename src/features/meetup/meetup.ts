@@ -117,3 +117,12 @@ export async function getMeetPoint(supabase: SupabaseClient, meetupId: string): 
   const r = data as { meet_label: string | null; meet_lat: number | null; meet_lng: number | null; meet_area: string | null } | null;
   return r?.meet_label && r.meet_lat !== null && r.meet_lng !== null ? { label: r.meet_label, lat: r.meet_lat, lng: r.meet_lng, area: r.meet_area } : null;
 }
+
+// 코스 만날 곳(없으면 1차 가게)까지 각자 시간 (113) — 지역 시간과 같은 꼴(AreaPerson)이라 시간 카드를 그대로 쓴다
+export type PointTimes = { people: AreaPerson[]; maxMinutes: number; avgMinutes: number };
+export async function getPointTimes(supabase: SupabaseClient, meetupId: string, point: { lat: number; lng: number }): Promise<PointTimes | null> {
+  const { data, error } = await supabase.rpc("meetup_point_times", { p_meetup: meetupId, p_lat: point.lat, p_lng: point.lng });
+  const r = (data as { people: AreaPerson[]; max_minutes: number | null; avg_minutes: number | null }[] | null)?.[0];
+  if (error || !r || r.people.length < 2) return null;
+  return { people: r.people, maxMinutes: r.max_minutes ?? 0, avgMinutes: r.avg_minutes ?? 0 };
+}

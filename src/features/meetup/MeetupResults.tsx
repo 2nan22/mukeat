@@ -1,13 +1,15 @@
 "use client";
 
 import { CourseAddButtons } from "./CourseAddButtons";
+import { useBackClose } from "@/lib/nav/useBackClose";
 import type { PickItem } from "./CoursePickSheet";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { PlaceRow } from "@/components/ui/PlaceRow";
 import { CUISINE_LABEL } from "@/domain/cuisine";
-import { areaReason, isEven, lastTrainLine, timeHeadline, type RankedPerson } from "@/domain/meetup";
+import { areaReason, isEven, lastTrainLine, rankAreas, timeHeadline, type AreaScore, type RankedPerson } from "@/domain/meetup";
+import type { PointTimes } from "./meetup";
 import { PlaceMap, type Pin } from "@/features/map/PlaceMap";
 import { metersBetween } from "@/domain/listSort";
 import type { AreaPlan, MeetPoint } from "./meetup";
@@ -57,7 +59,12 @@ export function MeetupResults({
   meet = null,
   before = null,
   editable = true,
+  courseTimes = null,
+  courseWhere = null,
 }: {
+  // 코스 만날 곳(없으면 1차)까지 각자 시간 · 그 동네 이름 — 있으면 1단계(동네 고르기)를 접는다 (113)
+  courseTimes?: PointTimes | null;
+  courseWhere?: string | null;
   // 끝난 약속이면 코스 · 만날 곳을 못 고침
   editable?: boolean;
   // 위쪽 내 위치 줄 — 코스 · 만날 곳 앞에 (89)
@@ -71,6 +78,17 @@ export function MeetupResults({
   meet?: MeetPoint | null;
 }) {
   const [active, setActive] = useState(0);
+  // 두 단계 (113) — 코스가 있으면 동네 고르기는 한 줄로 접고 '바꾸기'로 펼친다
+  const [stageOpen, setStageOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const coursePeople = useMemo<RankedPerson[] | null>(
+    () =>
+      courseTimes
+        ? rankAreas([{ name: "course", lat: 0, lng: 0, people: courseTimes.people, maxMinutes: courseTimes.maxMinutes, avgMinutes: courseTimes.avgMinutes, recent: 0, station: null } as unknown as AreaScore], endsAt ? new Date(endsAt) : null, 1)[0]?.people ?? null
+        : null,
+    [courseTimes, endsAt],
+  );
+  const collapsed = Boolean(coursePeople) && course.stops.length > 0 && !stageOpen;
   const [selected, setSelected] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === "function", () => false);
@@ -209,6 +227,21 @@ export function MeetupResults({
   return (
     <section className="flex flex-col gap-4">
       {before}
+      {/* 1단계 접힘 줄 — 코스 위에 (113) */}
+      {collapsed && (
+          <div className="flex items-center gap-3 rounded-[12px] bg-surface px-3.5 py-2.5">
+            <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink text-white">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-caption text-subtle">만날 동네</span>
+              <span className="truncate text-[15px] font-bold tracking-[-0.015em]">{courseWhere ?? head}</span>
+            </span>
+            <button type="button" onClick={() => setStageOpen(true)} className="flex h-9 shrink-0 items-center px-1 text-meta font-semibold text-ink">
+              바꾸기
+            </button>
+          </div>
+      )}
       {meetInCourse ? (
         <>
           <CourseCard meetupId={meetupId} course={course} editable={editable} meet={meet} onChangeMeet={() => setMeetOpen(true)} recommended={pickItems} areaName={areaName(plan.name)} />
@@ -220,7 +253,31 @@ export function MeetupResults({
           {course.stops.length > 0 && <CourseCard meetupId={meetupId} course={course} editable={editable} meet={meet} recommended={pickItems} areaName={areaName(plan.name)} />}
         </>
       )}
-      {!onlyMeet && (<>
+      {collapsed && coursePeople ? (
+        <>
+          <div className="flex flex-col gap-3 rounded-[16px] bg-surface p-4">
+            <span className="text-[16px] font-bold tracking-[-0.015em] text-ink">만날 곳까지 {timeHeadline(coursePeople)}</span>
+            {!isEven(coursePeople) && <TimeBars people={coursePeople} />}
+            <LastTrain people={coursePeople} endsAt={endsAt} />
+            <span className="text-caption text-subtle">{coursePeople.every((p) => p.exact) ? "지하철, 버스 기준이에요. 막차는 어림이에요" : "일부는 거리로 어림한 시간이라 실제와 다를 수 있어요"}</span>
+          </div>
+          {!onlyMeet && (
+            <button type="button" onClick={() => setCompareOpen(true)} className="flex h-12 items-center justify-between border-y border-line text-body font-semibold text-ink">
+              다른 동네와 비교하기
+              <span className="flex items-center gap-1 text-meta font-normal text-muted">
+                추천 {plans.filter((p) => p.people.length > 0).length}곳
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </span>
+            </button>
+          )}
+        </>
+      ) : !onlyMeet && (<>
+      {coursePeople && course.stops.length > 0 && (
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-caption font-bold text-subtle">1단계 어디쯤 만날까요</span>
+          <button type="button" onClick={() => setStageOpen(false)} className="flex h-9 items-center text-meta font-semibold text-ink">접기</button>
+        </div>
+      )}
       <div className="flex flex-col gap-0.5 pt-3">
         <h2 className="text-section font-bold tracking-[-0.01em]">{plan.people.length === 2 ? "두 사람 모두" : "모두"} 가기 편한 곳</h2>
         {waitingCount > 0 && <span className="text-meta text-muted">아직 위치를 안 넣은 {waitingCount}명은 빼고 계산했어요</span>}
@@ -263,6 +320,7 @@ export function MeetupResults({
       )}
       </>)}
 
+      {!collapsed && (<>
       {/* 지도 하나 — 가게 목록 바로 위, 내리면 위에 붙어 따라온다 (89) */}
       <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-5 h-[26dvh] min-h-44 overflow-hidden border-b border-line bg-map-land">
         <div className="absolute inset-0">
@@ -336,6 +394,8 @@ export function MeetupResults({
         </div>
       )}
 
+      </>)}
+
       {/* 코스가 비었을 때 — 목록에 없는 가게도 검색해서 담는다 (106). 담은 뒤에는 코스 카드에 같은 링크 */}
       {editable && course.stops.length === 0 && <CourseAddButtons meetupId={meetupId} stopIds={[]} meet={meet ? { lat: meet.lat, lng: meet.lng } : { lat: plan.lat, lng: plan.lng }} recommended={pickItems} areaName={areaName(plan.name)} />}
 
@@ -350,7 +410,57 @@ export function MeetupResults({
           {courseIds.length > 0 ? "이 코스로 제안하기" : meet ? "만날 곳으로 제안하기" : `${head}${ro(head)} 제안하기`}
         </button>
       </div>
+      {compareOpen && coursePeople && (
+        <CompareSheet
+          rows={[
+            { key: "course", name: courseWhere ?? "지금 코스", tag: "지금 코스", people: coursePeople },
+            ...plans.filter((p) => p.people.length > 0 && p.name !== meet?.area && areaName(p.name) !== courseWhere).map((p) => ({ key: p.name, name: areaName(p.name), tag: null, people: p.people })),
+          ]}
+          onPick={(key) => {
+            setCompareOpen(false);
+            const i = plans.findIndex((p) => p.name === key);
+            if (i >= 0) {
+              setActive(i);
+              setSelected(null);
+              setStageOpen(true);
+            }
+          }}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
     </section>
+  );
+}
+
+// 다른 동네와 비교하기 (113) — 지금 코스 동네와 추천 동네를 가장 오래 걸리는 사람 기준으로 나란히. 누르면 그 동네 가게(코스는 그대로)
+function CompareSheet({ rows, onPick, onClose }: { rows: { key: string; name: string; tag: string | null; people: RankedPerson[] }[]; onPick: (key: string) => void; onClose: () => void }) {
+  useBackClose(true, onClose);
+  const summary = (people: RankedPerson[]) => (isEven(people) ? `모두 ${Math.round(people.reduce((a, p) => a + p.minutes, 0) / people.length)}분쯤` : people.map((p) => `${p.isMe ? "나" : p.nickname} ${p.minutes}분`).join(", "));
+  return (
+    <div className="fixed inset-0 z-40 mx-auto flex w-full max-w-[480px] flex-col justify-end bg-black/30" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="다른 동네와 비교하기" onClick={(e) => e.stopPropagation()} className="flex max-h-[80dvh] flex-col rounded-t-[20px] bg-white px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+        <span aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-line-strong" />
+        <h2 className="text-[18px] font-bold tracking-[-0.02em]">어느 동네가 좋을까요</h2>
+        <p className="text-meta text-muted">가장 오래 걸리는 사람 기준이에요</p>
+        <ul className="mt-2 min-h-0 overflow-y-auto">
+          {rows.map((r) => (
+            <li key={r.key} className="border-b border-line last:border-b-0">
+              <button type="button" disabled={r.key === "course"} onClick={() => onPick(r.key)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-1.5 text-[15px] font-bold tracking-[-0.015em]">
+                    <span className="truncate">{r.name}</span>
+                    {r.tag && <span className="shrink-0 rounded-full border border-ink px-1.5 text-caption font-bold">{r.tag}</span>}
+                  </span>
+                  <span className="truncate text-meta text-muted">{summary(r.people)}</span>
+                </span>
+                <span className="shrink-0 text-meta font-semibold tabular-nums">{Math.max(...r.people.map((p) => p.minutes))}분</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="pt-2 text-caption text-subtle">동네를 누르면 그 동네 가게를 봐요. 코스는 그대로 남아요.</p>
+      </div>
+    </div>
   );
 }
 
