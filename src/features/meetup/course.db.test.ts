@@ -42,6 +42,23 @@ describe.skipIf(!hasLocalDb)("약속 코스 (로컬 DB)", () => {
     expect((await getCourse(other.supabase, meetupId)).stops).toEqual([]);
   }, 30_000);
 
+  it("내 장소가 아닌 가게도 코스에 담기고, 담아도 내 장소에 저장되지 않는다 (106)", async () => {
+    const host = await signUpTestUser();
+    const { data: m } = await host.supabase.from("meetups").insert({ host_id: host.userId, purpose: "meal" }).select("id").single();
+    const meetupId = m!.id as string;
+    const [mine, outside] = await makePlaces(2);
+    await host.supabase.from("user_places").insert({ user_id: host.userId, place_id: mine });
+
+    expect((await host.supabase.rpc("set_meetup_course", { p_meetup: meetupId, p_places: [mine, outside], p_expected: "" })).error).toBeNull();
+    expect((await getCourse(host.supabase, meetupId)).stops.map((s) => s.placeId)).toEqual([mine, outside]);
+    const saved = await host.supabase.from("user_places").select("place_id").eq("user_id", host.userId);
+    expect(saved.data?.map((r) => r.place_id)).toEqual([mine]);
+    // 없는 장소는 거절 · 6곳째도 거절
+    expect((await host.supabase.rpc("set_meetup_course", { p_meetup: meetupId, p_places: [mine, "00000000-0000-4000-8000-000000000000"] })).error?.code).toBe("22023");
+    const more = await makePlaces(5);
+    expect((await host.supabase.rpc("set_meetup_course", { p_meetup: meetupId, p_places: [mine, ...more] })).error?.code).toBe("P0001");
+  }, 30_000);
+
   it("코스를 바꾸면 다른 참여자 알림함에 한 줄 — 다시 바꿔도 한 줄, 30분 안이면 푸시 건너뜀 (93)", async () => {
     const host = await signUpTestUser();
     const member = await signUpTestUser();

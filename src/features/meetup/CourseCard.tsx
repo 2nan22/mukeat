@@ -4,7 +4,7 @@ import Link from "next/link";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { googleRouteLink, kakaoRouteLink, naverRouteLink } from "@/domain/mapLinks";
-import { meetLeg, walkMinutes } from "@/domain/course";
+import { COURSE_MAX, meetLeg, walkMinutes } from "@/domain/course";
 import type { MeetPoint } from "./meetup";
 import { RouteButton } from "@/features/place/RouteButton";
 import type { Course } from "./course";
@@ -100,6 +100,16 @@ export function CourseCard({
             1차 길찾기
           </RouteButton>
         </div>
+        {/* 내 장소가 아닌 가게도 코스에 (106) */}
+        {editable && stops.length < COURSE_MAX && (
+          <Link href={`/meet/${meetupId}/course?add=1`} className="-mb-2 flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+            가게 검색해서 담기
+          </Link>
+        )}
       </div>
     </section>
   );
