@@ -12,7 +12,8 @@ import { meetWhen } from "@/domain/meetTime";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { CloseMeetup } from "@/features/meetup/CloseMeetup";
 import { InviteAnswer } from "@/features/meetup/InviteAnswer";
-import { getMeetPoint, getMeetupStatus, getMyPoints, getMyPref, planAroundMeet, planMeetup, type MeetupMember } from "@/features/meetup/meetup";
+import { getMeetPoint, getMeetupStatus, getMyPoints, getMyPref, getPointTimes, planAroundMeet, planMeetup, type MeetupMember } from "@/features/meetup/meetup";
+import { regionOf } from "@/domain/region";
 import { refreshMeetupTransit } from "@/features/meetup/transit";
 import { after } from "next/server";
 import { MeetupRefresher } from "@/features/meetup/MeetupRefresher";
@@ -157,6 +158,11 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
   const plans = aroundMeet ? (meetFar ? [aroundMeet, ...ranked] : [aroundMeet]) : ranked;
   // 아직 안 잰 대중교통 구간만 화면을 그린 뒤 잰다 — 하루 상한 안에서 (86)
   if (ready && status.status === "open" && plans.some((p) => p.people.some((x) => !x.exact))) after(() => refreshMeetupTransit(meetupId, plans.map((p) => p.name)).catch(() => 0));
+  // 코스가 있으면 시간은 코스 만날 곳(없으면 1차 가게) 기준 (113) — 안 잰 구간은 그린 뒤 잰다
+  const coursePoint = course.stops.length > 0 ? (meet ?? course.stops[0]) : null;
+  const courseTimes = ready && coursePoint ? await getPointTimes(supabase, meetupId, coursePoint) : null;
+  if (courseTimes && status.status === "open" && courseTimes.people.some((x) => !x.exact)) after(() => refreshMeetupTransit(meetupId, [], { lat: coursePoint!.lat, lng: coursePoint!.lng }).catch(() => 0));
+  const courseWhere = coursePoint ? (meet ? (meet.area ?? meet.label) : (regionOf(course.stops[0].address) ?? course.stops[0].name)) : null;
   // 코스 길을 아직 못 받았거나 옛것이면(만날 곳을 바꿈 · 실패 뒤) 화면을 그린 뒤 받는다
   if (status.status === "open" && course.stale) after(() => refreshCourseRoute(meetupId).catch(() => false));
   const title = autoMeetupTitle(purpose, others.map((o) => o.nickname));
@@ -239,6 +245,8 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
             meet={meet}
             before={plans.length > 0 ? myPoints : null}
             editable={status.status === "open"}
+            courseTimes={courseTimes}
+            courseWhere={courseWhere}
           />
           {plans.length === 0 && myPoints}
         </>
