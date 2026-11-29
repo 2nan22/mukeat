@@ -1,5 +1,8 @@
 # 97 서비스 전체 QA · QC 와 남은 P2
 
+> **QA 완료 2026-11-29** — 보고서 https://claude.ai/artifact/9NXoU1KUrkMZ4JrAbRXAhn · 목록 docs/qa/97/findings.json · P0 0 · P1 7 · P2 43
+> 고칠 순서: 98 보안 · 공개 범위(R01 로그인 뒤 외부 이동 · R02 공유 리스트 비공개 등급 · R03 원본 공유 id 등 10건) › 99 P1 기능(R04 협찬 표시 · R05 동의 체크 · R06 폐업 확인 순서 · R07 결산 알림 주소) › 100 약속 흐름(아래 96 P2 포함) › 101 큰 데이터 · 속도 › 102 디자인 · 문구
+
 > 2026-11-28 세션에서 넘김 — 토큰이 모자라 전체 QA 를 중간에 멈춤. 다음 세션에서 이어서 한다.
 > 먼저 읽기: `.claude/CLAUDE.md` · `vault/rules/coding/_common.md` · `nextjs.md` · `react.md` · `testing.md`
 
