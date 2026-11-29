@@ -266,7 +266,6 @@ export async function setMeetupCourse(input: z.input<typeof CourseInput>): Promi
     if (error.code === "P0002") return { error: "끝난 약속이에요" };
     if (error.code === "P0003") {
       revalidatePath(`/meet/${meetupId}`);
-      revalidatePath(`/meet/${meetupId}/course`);
       return { error: "다른 분이 코스를 바꿨어요. 새로 불러왔어요.", conflict: true };
     }
     return { error: FAILED };
@@ -277,7 +276,6 @@ export async function setMeetupCourse(input: z.input<typeof CourseInput>): Promi
     after(() => notifyCourseChanged(meetupId, me));
   }
   revalidatePath(`/meet/${meetupId}`);
-  revalidatePath(`/meet/${meetupId}/course`);
   return {};
 }
 
