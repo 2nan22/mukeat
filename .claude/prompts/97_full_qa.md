@@ -53,3 +53,7 @@
     - [ ] R08 차단당한 쪽이 my_block_ids · is_blocked 로 차단 사실을 알 수 있음 — 앱 거르기가 이 함수를 써서 거르기를 서버 함수 안으로 옮겨야 함
     - [ ] R09 나머지 — nickname_set_at · terms_* 를 함수로만 쓰게(지금 앱이 사용자 클라이언트로 씀)
     - [ ] R12 import_sources 상태 칸(fail_count · last_synced_at) 직접 쓰기 — 새로 고침 쓰기를 서버 함수 · 서비스 키로
+
+## 99 결과 (2026-11-29)
+- 고침: R04 · R05 · R06 · R07 — 마이그레이션 20261222100000_sponsored_badge
+- 남김: [ ] R37 폐업 확인 네이버 리스트 고르기를 imported_items 통째 읽기 대신 import_sources 에서 (옛 원본은 import_sources 기록이 없어 빠질 수 있음 — 판단 필요)
