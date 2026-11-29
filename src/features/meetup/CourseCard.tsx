@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CourseEditor } from "./CourseEditor";
-import { CourseSearchButton } from "./CourseSearchButton";
+import { CourseAddButtons } from "./CourseAddButtons";
+import type { PickItem } from "./CoursePickSheet";
 import Link from "next/link";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { CUISINE_LABEL } from "@/domain/cuisine";
@@ -21,12 +22,17 @@ export function CourseCard({
   editable,
   meet = null,
   onChangeMeet,
+  recommended = [],
+  areaName = null,
 }: {
   meetupId: string;
   course: Course;
   editable: boolean;
   meet?: MeetPoint | null;
   onChangeMeet?: () => void;
+  // 담는 시트 '추천 가게에서' — 지금 고른 동네 추천 가게 (112)
+  recommended?: PickItem[];
+  areaName?: string | null;
 }) {
   // 코스 수정은 이 카드 안에서 (111) — 별도 코스 화면으로 넘어가지 않게
   const [editing, setEditing] = useState(false);
@@ -34,7 +40,7 @@ export function CourseCard({
   if (editing && editable)
     return (
       <section aria-label="약속 코스 수정" className="rounded-[16px] border border-line p-4">
-        <CourseEditor meetupId={meetupId} course={course} meet={meet} onDone={() => setEditing(false)} />
+        <CourseEditor meetupId={meetupId} course={course} meet={meet} recommended={recommended} areaName={areaName} onDone={() => setEditing(false)} />
       </section>
     );
   if (stops.length === 0) return null;
@@ -112,7 +118,7 @@ export function CourseCard({
           </RouteButton>
         </div>
         {/* 내 장소가 아닌 가게도 코스에 (106) */}
-        {editable && <CourseSearchButton meetupId={meetupId} stopIds={stops.map((s) => s.placeId)} near={meet ? { lat: meet.lat, lng: meet.lng } : { lat: first.lat, lng: first.lng }} />}
+        {editable && <CourseAddButtons meetupId={meetupId} stopIds={stops.map((s) => s.placeId)} meet={meet ? { lat: meet.lat, lng: meet.lng } : { lat: first.lat, lng: first.lng }} recommended={recommended} areaName={areaName} />}
       </div>
     </section>
   );

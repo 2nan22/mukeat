@@ -20,6 +20,7 @@ import { getBlockedIds } from "@/features/safety/safety";
 import { notifyCourseChanged, notifyMeetup, notifyMeetupCancelled } from "./notify";
 import { refreshCourseRoute } from "./courseRoute";
 import { COURSE_MAX } from "@/domain/course";
+import { getMenu } from "@/features/place/menu";
 import { selectInChunks } from "@/lib/supabase/inChunks";
 
 type Result = { error?: string };
@@ -308,6 +309,18 @@ export async function openCoursePlace(input: { kakaoId: string; name: string; la
   const { data } = await supabase.from("places").select("id, name, cuisine, address, lat, lng").eq("id", opened.placeId).maybeSingle();
   if (!data) return { error: "가게를 담지 못했어요" };
   return { stop: { placeId: data.id as string, name: data.name as string, cuisine: data.cuisine as Cuisine, address: data.address as string, lat: data.lat as number, lng: data.lng as number } };
+}
+
+// 담는 시트 가게 검색 — 줄을 누르면 대표 메뉴 3개 (112, 카카오맵 · 없으면 null)
+export async function courseMenu(input: { kakaoId: string; name: string; lat: number; lng: number }): Promise<{ name: string; price: number | null }[] | null> {
+  const p = z.object({ kakaoId: z.string().regex(/^\d{1,20}$/), name: z.string().min(1).max(60), lat: z.number().min(33).max(39), lng: z.number().min(124).max(132) }).safeParse(input);
+  if (!p.success) return null;
+  const { me } = await requireUser();
+  if (!allowCall(`menu:${me}`, 30, 60_000)) return null;
+  const menu = await getMenu({ name: p.data.name, lat: p.data.lat, lng: p.data.lng, kakaoPlaceId: p.data.kakaoId }).catch(() => null);
+  if (!menu?.items.length) return null;
+  const items = [...menu.items].sort((a, b) => Number(b.recommended) - Number(a.recommended));
+  return items.slice(0, 3).map((m) => ({ name: m.name, price: m.price }));
 }
 
 const MeetPointInput = z.object({
