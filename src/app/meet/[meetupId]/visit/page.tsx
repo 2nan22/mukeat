@@ -4,14 +4,13 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { TierBadge } from "@/components/ui/TierBadge";
-import { honor } from "@/domain/honor";
 import { tierFromDb } from "@/domain/tier";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { getMeetupStatus } from "@/features/meetup/meetup";
 import { getCourse } from "@/features/meetup/course";
 import { MeetupVisitPicker } from "@/features/visit/MeetupVisitPicker";
 import { RemoveVisit } from "@/features/visit/RemoveVisit";
-import { getMeetupVisits, type MeetupVisit } from "@/features/visit/visit";
+import { getMeetupVisits, visitPeople } from "@/features/visit/visit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "방문 기록" };
@@ -27,16 +26,6 @@ export default function MeetVisitPage({ params, searchParams }: PageProps<"/meet
       </Suspense>
     </main>
   );
-}
-
-function who(v: MeetupVisit): { names: string; waiting: string | null } {
-  const live = v.members.filter((m) => m.status !== "declined");
-  if (live.length === 0) return { names: "나 혼자", waiting: null };
-  const waiting = live.filter((m) => m.status === "invited").length;
-  return {
-    names: live.map((m) => (m.guest ? m.nickname : honor(m.nickname))).join(", "),
-    waiting: waiting === 0 ? null : waiting === live.length ? "아직 아무도 수락하지 않았어요" : `${waiting}명 수락 전`,
-  };
 }
 
 async function MeetVisit({ params, searchParams }: { params: Promise<{ meetupId: string }>; searchParams: Promise<{ add?: string | string[] }> }) {
@@ -73,7 +62,7 @@ async function MeetVisit({ params, searchParams }: { params: Promise<{ meetupId:
         <ol className="flex flex-col gap-2">
           {recorded.map((v, i) => {
             const rated = v.myTier && RATED.includes(v.myTier);
-            const people = who(v);
+            const people = visitPeople(v);
             return (
               <li key={v.visitId} className="flex flex-col gap-2 rounded-[16px] bg-surface p-4">
                 <div className="flex items-center gap-2">

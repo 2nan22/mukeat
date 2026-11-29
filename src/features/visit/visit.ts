@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { honor } from "@/domain/honor";
 
 export const MAX_COMPANIONS = 10;
 
@@ -125,4 +126,15 @@ export async function getMeetupVisits(supabase: SupabaseClient, me: string, meet
     myTier: tierOf.get(r.place_id) ?? null,
     members: byVisit.get(r.id)?.members ?? [],
   }));
+}
+
+// 함께 간 사람 한 줄 — 거절한 사람은 빼고, 수락 전 사람 수는 따로 (방문 기록 · 약속 뒤 화면 공통)
+export function visitPeople(v: MeetupVisit): { names: string; waiting: string | null } {
+  const live = v.members.filter((m) => m.status !== "declined");
+  if (live.length === 0) return { names: "나 혼자", waiting: null };
+  const waiting = live.filter((m) => m.status === "invited").length;
+  return {
+    names: live.map((m) => (m.guest ? m.nickname : honor(m.nickname))).join(", "),
+    waiting: waiting === 0 ? null : waiting === live.length ? "아직 아무도 수락하지 않았어요" : `${waiting}명 수락 전`,
+  };
 }
