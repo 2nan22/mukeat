@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
+import { CourseEditor } from "./CourseEditor";
+import { CourseSearchButton } from "./CourseSearchButton";
 import Link from "next/link";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { googleRouteLink, kakaoRouteLink, naverRouteLink } from "@/domain/mapLinks";
-import { COURSE_MAX, meetLeg, walkMinutes } from "@/domain/course";
+import { meetLeg, walkMinutes } from "@/domain/course";
 import type { MeetPoint } from "./meetup";
 import { RouteButton } from "@/features/place/RouteButton";
 import type { Course } from "./course";
@@ -25,7 +28,15 @@ export function CourseCard({
   meet?: MeetPoint | null;
   onChangeMeet?: () => void;
 }) {
+  // 코스 수정은 이 카드 안에서 (111) — 별도 코스 화면으로 넘어가지 않게
+  const [editing, setEditing] = useState(false);
   const { stops, route } = course;
+  if (editing && editable)
+    return (
+      <section aria-label="약속 코스 수정" className="rounded-[16px] border border-line p-4">
+        <CourseEditor meetupId={meetupId} course={course} meet={meet} onDone={() => setEditing(false)} />
+      </section>
+    );
   if (stops.length === 0) return null;
   const first = stops[0];
   // 만날 곳에서 1차까지 — 가까우면(1차 가게에서 바로 만남) 따로 줄을 두지 않고 1차 줄에 '만날 곳'. 받아 둔 길이 있으면 실제 걷는 길 (88)
@@ -88,9 +99,9 @@ export function CourseCard({
         </ol>
         <div className="flex gap-2 pt-1">
           {editable && (
-            <Link href={`/meet/${meetupId}/course`} className="flex h-11 flex-1 items-center justify-center rounded-[12px] bg-surface text-[14px] font-semibold text-ink">
+            <button type="button" onClick={() => setEditing(true)} className="flex h-11 flex-1 items-center justify-center rounded-[12px] bg-surface text-[14px] font-semibold text-ink">
               코스 수정
-            </Link>
+            </button>
           )}
           <RouteButton
             label={`1차 ${first.name} 길찾기`}
@@ -101,15 +112,7 @@ export function CourseCard({
           </RouteButton>
         </div>
         {/* 내 장소가 아닌 가게도 코스에 (106) */}
-        {editable && stops.length < COURSE_MAX && (
-          <Link href={`/meet/${meetupId}/course?add=1`} className="-mb-2 flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-4-4" />
-            </svg>
-            가게 검색해서 담기
-          </Link>
-        )}
+        {editable && <CourseSearchButton meetupId={meetupId} stopIds={stops.map((s) => s.placeId)} near={meet ? { lat: meet.lat, lng: meet.lng } : { lat: first.lat, lng: first.lng }} />}
       </div>
     </section>
   );

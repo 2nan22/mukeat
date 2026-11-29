@@ -59,6 +59,24 @@ export async function createMeetup(input: z.input<typeof CreateInput>): Promise<
   redirect(`/meet/${data.id}/invite?created=1`, RedirectType.replace);
 }
 
+// 약속 날짜 · 시간 바꾸기 — 참여자 누구나 (정책 '약속 수정은 참여자만', 사용자 피드백 2026-11-29)
+const TimeInput = z
+  .object({ meetupId: z.uuid(), startsAt: z.iso.datetime({ offset: true }), endsAt: z.iso.datetime({ offset: true }) })
+  .refine((v) => v.endsAt > v.startsAt, { message: "헤어지는 시간을 만나는 시간보다 늦게 골라 주세요" });
+export async function updateMeetupTime(input: z.input<typeof TimeInput>): Promise<Result> {
+  const parsed = TimeInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? FAILED };
+  const { meetupId, startsAt, endsAt } = parsed.data;
+  if (new Date(endsAt).getTime() < Date.now()) return { error: "이미 지난 시간이에요. 다시 골라 주세요" };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("meetups").update({ starts_at: startsAt, ends_at: endsAt }).eq("id", meetupId).eq("status", "open").select("id");
+  if (error || !data?.length) return { error: FAILED };
+  revalidatePath(`/meet/${meetupId}`);
+  revalidatePath("/meet");
+  revalidatePath("/home");
+  return {};
+}
+
 // 약속 이름 바꾸기 — 참여자 누구나 · 비우면 자동 이름으로 (96)
 const RenameInput = z.object({ meetupId: z.uuid(), title: z.string().max(MEETUP_TITLE_MAX * 2) });
 export async function renameMeetup(meetupId: string, title: string): Promise<Result> {
@@ -248,7 +266,6 @@ export async function setMeetupCourse(input: z.input<typeof CourseInput>): Promi
     if (error.code === "P0002") return { error: "끝난 약속이에요" };
     if (error.code === "P0003") {
       revalidatePath(`/meet/${meetupId}`);
-      revalidatePath(`/meet/${meetupId}/course`);
       return { error: "다른 분이 코스를 바꿨어요. 새로 불러왔어요.", conflict: true };
     }
     return { error: FAILED };
@@ -259,7 +276,6 @@ export async function setMeetupCourse(input: z.input<typeof CourseInput>): Promi
     after(() => notifyCourseChanged(meetupId, me));
   }
   revalidatePath(`/meet/${meetupId}`);
-  revalidatePath(`/meet/${meetupId}/course`);
   return {};
 }
 

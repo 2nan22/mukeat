@@ -19,7 +19,8 @@ export function InviteAnswer({ meetupId, title = null, hostNickname, purposeLabe
   return (
     <section className="flex flex-col gap-3 rounded-[16px] bg-brand-soft p-5">
       <span className="text-[18px] font-bold leading-snug tracking-[-0.02em]">
-        {title ? `${hostNickname}님이 초대했어요` : `${hostNickname}님이 ${purposeLabel} 약속에 초대했어요`}
+        {/* 참여자 누구나 초대할 수 있어 초대한 사람이 만든 사람이 아닐 수 있다 — 누구의 약속인지로 */}
+        {title ? `${hostNickname}님의 약속에 초대받았어요` : `${hostNickname}님의 ${purposeLabel} 약속에 초대받았어요`}
       </span>
       {title && <span className="text-body font-semibold break-keep">{title}</span>}
       <span className="text-meta text-ink-2">{when}</span>

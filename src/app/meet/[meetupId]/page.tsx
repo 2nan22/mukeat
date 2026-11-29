@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { autoMeetupTitle, PURPOSE_LABEL } from "@/domain/meetup";
 import { MeetupTitle } from "@/features/meetup/MeetupTitle";
+import { MeetupTime } from "@/features/meetup/MeetupTime";
 import { meetWhen } from "@/domain/meetTime";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { CloseMeetup } from "@/features/meetup/CloseMeetup";
@@ -159,7 +160,8 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
   // 코스 길을 아직 못 받았거나 옛것이면(만날 곳을 바꿈 · 실패 뒤) 화면을 그린 뒤 받는다
   if (status.status === "open" && course.stale) after(() => refreshCourseRoute(meetupId).catch(() => false));
   const title = autoMeetupTitle(purpose, others.map((o) => o.nickname));
-  const canInvite = status.isHost && status.status === "open" && status.members.length < status.maxMembers;
+  // 친구 초대는 약속에 들어간 사람 누구나 (사용자 결정 2026-11-29)
+  const canInvite = status.isMember && status.status === "open" && status.members.length < status.maxMembers;
 
   const editors = (
     <>
@@ -202,7 +204,7 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
       <MeetupRefresher waiting={!ready && status.status === "open"} every={aroundMeet ? 45_000 : 15_000} />
       <section className="flex flex-col gap-1">
         <MeetupTitle meetupId={status.id} title={status.title} fallback={title} editable={status.isMember} />
-        <span className="text-meta text-muted">{meetWhen(status.startsAt, status.endsAt)}</span>
+        <MeetupTime meetupId={status.id} startsAt={status.startsAt} endsAt={status.endsAt} editable={status.isMember && status.status === "open"} />
         {others.length === 0 && status.invitees.length === 0 && <span className="text-meta text-muted">함께할 분을 기다리는 중이에요</span>}
       </section>
 
@@ -219,6 +221,8 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
       )}
 
       {(status.members.length > 1 || status.invitees.length > 0) && <Members members={status.members} invitees={status.invitees} done={status.status !== "open"} />}
+      {/* 친구 초대는 함께하는 사람 바로 아래 — 맨 아래에 있어 못 찾았다 (사용자 피드백 2026-11-29) */}
+      {invite}
 
       {/* 함께 정한 코스 — 추천이 나오기 전 · 끝난 약속은 여기, 추천이 있으면 결과 안 지도 위 (84 · 89) */}
       {status.isMember && !(plans.length > 0) && <CourseCard meetupId={status.id} course={course} editable={status.status === "open"} meet={meet} />}
@@ -237,7 +241,6 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
             editable={status.status === "open"}
           />
           {plans.length === 0 && myPoints}
-          {invite}
         </>
       ) : (
         <>
@@ -275,7 +278,6 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
             ) : (
               <MeetPointCard meetupId={status.id} meet={null} suggested={null} options={[]} />
             ))}
-          {invite}
         </>
       )}
 

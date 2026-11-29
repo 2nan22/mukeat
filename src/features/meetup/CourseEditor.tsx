@@ -1,13 +1,12 @@
 "use client";
 import { withObject } from "@/domain/josa";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { meetLeg, straightRoute, walkMinutes } from "@/domain/course";
 import type { Course, CourseStop } from "./course";
-import { CourseMap, MeetRow, courseShareText, legParts } from "./CourseMap";
+import { MeetRow, legParts } from "./CourseMap";
 import type { MeetPoint } from "./meetup";
 import { useCourseDraft } from "./useCourseDraft";
 import { CourseSearch } from "./CourseSearch";
@@ -15,25 +14,19 @@ import { COURSE_MAX } from "@/domain/course";
 import { useLeaveGuard } from "@/lib/nav/leaveGuard";
 import { useLeave } from "@/lib/nav/useLeave";
 
-const noSubscribe = (onChange: () => void) => {
-  queueMicrotask(onChange);
-  return () => undefined;
-};
-
-// 코스 화면 (84) — 번호 핀 · 길, 1차 › 2차 목록, ≡ 끌어서(화살표 키) 순서 바꾸기 · 빼기, 아래 이 코스로 제안하기
+// 코스 수정 (84 · 111) — 약속 화면 코스 카드 안. 1차 › 2차 목록, ≡ 끌어서(화살표 키) 순서 바꾸기 · 빼기
 // 끌기 · 빼기는 화면에서만 바뀌고 '이 순서로 저장'을 눌러야 저장 · 걷는 길을 다시 잰다 (88-3) — 그 전엔 직선 어림
-export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSearch = false }: { meetupId: string; course: Course; meet?: MeetPoint | null; meetupUrl: string; openSearch?: boolean }) {
+export function CourseEditor({ meetupId, course, meet = null, onDone }: { meetupId: string; course: Course; meet?: MeetPoint | null; onDone: () => void }) {
   const draft = useCourseDraft(meetupId, course.stops.map((s) => s.placeId), { manual: true });
   // 검색해서 담은 가게 — 저장 전이라 서버 코스에는 아직 없다 (106)
   const [found, setFound] = useState<CourseStop[]>([]);
-  const [searching, setSearching] = useState(openSearch);
+  const [searching, setSearching] = useState(false);
   const byId = new Map([...found, ...course.stops].map((s) => [s.placeId, s]));
   const stops = draft.ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
   const route = draft.synced ? course.route : stops.length >= 2 ? straightRoute(stops) : null;
   // 끄는 중 — 잡은 줄은 손가락을 따라가고, 사이 줄들은 잡은 줄 높이만큼 비켜 준다
   const [drag, setDrag] = useState<{ from: number; to: number; dy: number; height: number } | null>(null);
   const dragStart = useRef<{ y: number; mids: number[] } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   // 저장 안 한 순서가 있을 때 뒤로가기 — 아래 바에서 한 번 묻는다 (93)
   const [asking, setAsking] = useState(false);
@@ -47,7 +40,6 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
     list.current?.querySelector<HTMLButtonElement>(`[data-handle="${focusId.current}"]`)?.focus();
     focusId.current = null;
   });
-  const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === "function", () => false);
 
   function say(text: string) {
     setAnnounce("");
@@ -101,17 +93,6 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
     say(`${withObject(byId.get(id)?.name ?? "")} ${to + 1}차로 옮겼어요`);
   }
 
-  async function share() {
-    const text = courseShareText(stops);
-    if (canShare) return navigator.share({ title: "약속 코스", text, url: meetupUrl }).catch(() => undefined);
-    try {
-      await navigator.clipboard.writeText(`${text}\n${meetupUrl}`);
-      setMessage("복사했어요. 카카오톡에 붙여 넣어 보내 주세요.");
-    } catch {
-      setMessage("복사하지 못했어요.");
-    }
-  }
-
   // 만날 곳 › 1차 — 약속 화면 코스 카드와 같은 줄 · 같은 합계 (88-2, 1차를 바꾸면 그 자리에서 어림)
   const toFirst = meetLeg(meet, stops[0], draft.synced ? course.meetWalk : null);
   const meetSec = toFirst && !toFirst.atFirst ? toFirst.leg.seconds : 0;
@@ -120,15 +101,8 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
   const totalEstimated = Boolean(route?.estimated || (meetSec && toFirst?.estimated));
 
   return (
-    <div className="flex flex-col pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      {stops.length > 0 && (
-        <div className="relative h-[36dvh] min-h-56 overflow-hidden">
-          <div className="absolute inset-0">
-            <CourseMap stops={stops} route={route} meet={meet} meetWalk={draft.synced ? course.meetWalk : null} />
-          </div>
-        </div>
-      )}
-      <section className="flex flex-col px-5 pt-5">
+    <div className="flex flex-col">
+      <section className="flex flex-col">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-section font-bold tracking-[-0.02em]">코스 {stops.length}곳</h2>
           {showTotal && (
@@ -186,15 +160,6 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
             가게 검색해서 담기
           </button>
         )}
-        {/* 저장 안 한 순서가 있으면 숨김 — 다른 화면으로 가면 고친 게 사라짐 */}
-        {!draft.changed && (
-                  <Link href={`/meet/${meetupId}`} className="flex h-11 items-center gap-1.5 self-start text-meta font-semibold text-ink">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          가게 더 담기
-        </Link>
-        )}
         {draft.error && (
           <p role="alert" className="text-meta text-danger">
             {draft.error}
@@ -218,8 +183,7 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
           }}
         />
       )}
-      {(stops.length > 0 || draft.changed) && (
-        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[480px] flex-col gap-1.5 border-t border-line bg-white px-5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <div className="flex flex-col gap-1.5 pt-3">
           {draft.changed && asking ? (
             <>
               <span className="text-center text-body font-bold">저장하지 않고 나갈까요?</span>
@@ -247,27 +211,20 @@ export function CourseEditor({ meetupId, course, meet = null, meetupUrl, openSea
                 <button type="button" onClick={draft.revert} disabled={draft.saving} className="h-btn-m flex-1 rounded-btn-m bg-surface text-body font-semibold text-ink disabled:opacity-60">
                   되돌리기
                 </button>
-                <button type="button" onClick={draft.commit} disabled={draft.saving} className="h-btn-m flex-[2] rounded-btn-m bg-brand text-body font-bold text-white raised-brand disabled:opacity-60">
+                <button type="button" onClick={draft.commit} disabled={draft.saving} className="h-btn-m flex-[2] rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-60">
                   {draft.saving ? "저장하는 중" : "이 순서로 저장"}
                 </button>
               </div>
             </>
           ) : (
             <>
-              {message ? (
-                <p role="status" className="text-center text-meta text-ink-2">
-                  {message}
-                </p>
-              ) : (
-                route?.estimated && <span className="text-center text-caption text-subtle">직선거리로 어림한 시간이에요</span>
-              )}
-              <button type="button" onClick={share} disabled={draft.saving} className="h-btn-m w-full rounded-btn-m bg-brand text-body font-bold text-white raised-brand disabled:opacity-60">
-                이 코스로 제안하기
+              {route?.estimated && <span className="text-center text-caption text-subtle">직선거리로 어림한 시간이에요</span>}
+              <button type="button" onClick={onDone} disabled={draft.saving} className="h-btn-m w-full rounded-btn-m bg-surface text-body font-semibold text-ink disabled:opacity-60">
+                수정 끝내기
               </button>
             </>
           )}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
