@@ -1,6 +1,19 @@
 // 로그인해야 들어갈 수 있는 경로 — 새 보호 화면은 여기에만 추가한다
 const PROTECTED_PREFIXES = ["/home", "/onboarding", "/settings", "/import", "/rate", "/map", "/lists", "/people", "/my", "/feed", "/p", "/eat", "/meet", "/rank", "/notifications", "/visits", "/search"];
 
+// 로그인 없이도 보는 화면 — 가게 상세(117, 공유 링크). 보는 건 열고 저장 · 평가는 로그인 시트로
+const PUBLIC_VIEW = /^\/p\/[0-9a-f-]{36}$/;
+export function isPublicView(pathname: string): boolean {
+  return PUBLIC_VIEW.test(pathname);
+}
+
+// 로그인 뒤 이어서 할 일 — 가게 상세에서 누른 버튼 (117)
+export const PLACE_INTENTS = ["save", "list", "rate"] as const;
+export type PlaceIntent = (typeof PLACE_INTENTS)[number];
+export function placeIntent(value: unknown): PlaceIntent | null {
+  return typeof value === "string" && (PLACE_INTENTS as readonly string[]).includes(value) ? (value as PlaceIntent) : null;
+}
+
 export const SIGNED_IN_HOME = "/home";
 export const SIGNED_OUT_HOME = "/";
 export const NICKNAME_SETUP = "/onboarding/nickname";

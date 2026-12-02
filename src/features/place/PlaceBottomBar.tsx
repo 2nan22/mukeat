@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import type { PlaceIntent } from "@/features/auth/paths";
 import { rateNewPlace, removePlaceFromList, saveWantToGo, savePlaceToList } from "./actions";
 
 // inLists: 이 장소가 이미 담긴 내 리스트 — 다시 누르면 뺀다
-type Props = { placeId: string; saved: boolean; rated: boolean; lists: { id: string; name: string }[]; inLists: string[] };
+// intent: 로그인 안 했을 때 누른 버튼 — 로그인하고 돌아오면 이어서 한다 (117)
+type Props = { placeId: string; saved: boolean; rated: boolean; lists: { id: string; name: string }[]; inLists: string[]; intent?: PlaceIntent | null };
 
-export function PlaceBottomBar({ placeId, saved, rated, lists, inLists }: Props) {
+export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent = null }: Props) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(intent === "list");
   const [pending, start] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(intent === "save" && saved ? "이미 내 장소에 있어요" : null);
 
   function run(fn: () => Promise<{ error?: string }>, done: string) {
     start(async () => {
@@ -22,6 +24,21 @@ export function PlaceBottomBar({ placeId, saved, rated, lists, inLists }: Props)
       router.refresh();
     });
   }
+
+  // 한 번만 — 주소의 intent 는 바로 지워 새로 고침 · 뒤로가기에 되풀이되지 않게
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!intent || resumed.current) return;
+    resumed.current = true;
+    router.replace(`/p/${placeId}`, { scroll: false });
+    // 리스트 시트 · '이미 있음'은 처음 상태로 이미 정함
+    if (intent === "save" && !saved) run(() => saveWantToGo(placeId), "가고 싶은 곳에 저장했어요");
+    else if (intent === "rate") {
+      if (saved) router.push(`/rate/${placeId}?next=/p/${placeId}`);
+      else run(() => rateNewPlace(placeId), "");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 그릴 때 한 번
+  }, []);
 
   return (
     <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
