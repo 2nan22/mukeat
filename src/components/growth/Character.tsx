@@ -1,4 +1,5 @@
 import type { Branch } from "@/domain/growth";
+import { CharacterMotion } from "./CharacterMotion";
 
 // 키우는 캐릭터 셋 — 사용자가 고른다. 그림 교체 지점: public/growth/{id}/stage{1~5}.svg · 4단계부터 {soup|bread}.svg
 export const CHARACTERS = ["sangu", "sobok", "dudu"] as const;
@@ -18,7 +19,10 @@ export function characterSrc(id: CharacterId, stage: number, branch: Branch | nu
   return branch && stage >= 4 ? `/growth/${id}/${branch}.svg` : `/growth/${id}/stage${stage}.svg`;
 }
 
-export function Character({ id, stage, branch, size = 64 }: { id: CharacterId; stage: number; branch: Branch | null; size?: number }) {
+// motion: 숨쉬기 · 눈 깜빡임 (129) · celebrate: 단계가 오른 뒤 처음 볼 때 한 번 통 튀기 — 내 캐릭터를 크게 보여 주는 곳만
+export function Character({ id, stage, branch, size = 64, motion = false, celebrate = false }: { id: CharacterId; stage: number; branch: Branch | null; size?: number; motion?: boolean; celebrate?: boolean }) {
+  const src = characterSrc(id, stage, branch);
+  if (motion) return <CharacterMotion src={src} size={size} seenKey={`${id}:${stage}`} celebrate={celebrate} />;
   // eslint-disable-next-line @next/next/no-img-element -- 작은 SVG 라 이미지 최적화가 필요 없다
-  return <img src={characterSrc(id, stage, branch)} width={size} height={size} alt="" aria-hidden="true" className="shrink-0" />;
+  return <img src={src} width={size} height={size} alt="" aria-hidden="true" className="shrink-0" />;
 }
