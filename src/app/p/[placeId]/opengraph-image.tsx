@@ -1,5 +1,6 @@
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { regionOf } from "@/domain/region";
+import { foodArtSrc } from "@/domain/foodKind";
 import { getPlace } from "@/features/place/place";
 import { ogCard } from "@/features/share/ogCard";
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
@@ -13,7 +14,9 @@ export const contentType = "image/png";
 export default async function Image({ params }: { params: Promise<{ placeId: string }> }) {
   const { placeId } = await params;
   const place = /^[0-9a-f-]{36}$/.test(placeId) ? await getPlace(createSupabaseAnonClient(), placeId).catch(() => null) : null;
-  if (!place) return ogCard({ title: "먹킷", sub: "아는 사람들의 맛집 지도" });
-  const where = [regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ");
-  return ogCard({ title: place.name, sub: where ? `${where}, 먹킷에서 평가 보기` : "먹킷에서 평가 보기" });
+  if (!place) return ogCard({ title: "먹킷" });
+  // 세부 업종 그림(앱 목록과 같은 그림) — 장소 사진은 싣지 않는다
+  const { data } = await createSupabaseAnonClient().from("places").select("food_kind").eq("id", placeId).maybeSingle();
+  const chips = [regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter((v): v is string => Boolean(v));
+  return ogCard({ title: place.name, chips, art: foodArtSrc((data?.food_kind as string | null) ?? null, place.cuisine) });
 }
