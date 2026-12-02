@@ -43,7 +43,7 @@ async function Tags() {
       {tags.map((t) => (
         <li key={t.visitId} className="flex flex-col gap-3 rounded-[16px] bg-surface p-4">
           <div className="flex items-center gap-2.5">
-            <Avatar name={t.creatorNickname} size={40} />
+            <Avatar name={t.creatorNickname} size={40} userId={t.creatorId} />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-body leading-snug">
                 <Link href={`/u/${t.creatorId}`} className="font-bold">

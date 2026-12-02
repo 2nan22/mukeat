@@ -75,7 +75,7 @@ export function CommentThread({
               {comments.map((c) => (
                 <li key={c.id} className="flex items-start gap-2.5 py-3">
                   <Link href={`/u/${c.authorId}`} aria-label={`${c.nickname} 프로필`} className="shrink-0 pt-0.5">
-                    <Avatar name={c.nickname} size={32} />
+                    <Avatar name={c.nickname} size={32} userId={c.authorId} />
                   </Link>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-center gap-1.5 text-meta">

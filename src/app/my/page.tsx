@@ -14,6 +14,9 @@ import { GrowthCard } from "@/features/growth/GrowthCard";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { sharePath } from "@/features/share/shareLinks";
+import { after } from "next/server";
+import { growthSnapOf } from "@/features/growth/growth";
+import { publishGrowth } from "@/features/growth/publish";
 
 export const metadata = { title: "내 정보" };
 
@@ -67,6 +70,9 @@ async function MyContent() {
     countMyTiers(supabase, me),
     getMyGrowth(supabase),
   ]);
+  // 프로필에 보이는 레벨을 지금 값으로 — 화면을 그린 뒤 (134)
+  const snap = growthSnapOf(growth);
+  if (snap) after(() => publishGrowth(me, snap).catch(() => {}));
   const saved = Object.values(tiers).reduce((a, b) => a + b, 0);
   const rated = (tiers.three ?? 0) + (tiers.two ?? 0) + (tiers.one ?? 0) + (tiers.not_recommended ?? 0);
   const nickname = person?.nickname ?? "";
@@ -75,7 +81,7 @@ async function MyContent() {
     <>
       <section className="flex flex-col gap-4 border-b-8 border-surface px-5 pt-2 pb-5">
         <div className="flex items-center gap-4">
-          <Avatar name={nickname} size={56} />
+          <Avatar name={nickname} size={56} userId={me} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate text-section font-bold">{nickname}</span>
             {/* 숫자를 누르면 팔로워 · 팔로잉 목록 (74) */}

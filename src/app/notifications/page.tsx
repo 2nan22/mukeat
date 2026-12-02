@@ -141,7 +141,7 @@ function Row({ n, followBack }: { n: GroupedNotification; followBack: boolean })
                 <BrandSymbol height={22} />
               </span>
             ) : (
-              <Avatar name={n.actorNickname} size={40} />
+              <Avatar name={n.actorNickname} size={40} userId={n.actorId} />
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-body leading-snug text-pretty text-ink">{message(n)}</span>

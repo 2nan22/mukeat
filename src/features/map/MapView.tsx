@@ -537,7 +537,7 @@ export function MapView({
                 return (
                   <li key={r.userId}>
                     <button type="button" aria-pressed={on} onClick={() => setPeople(toggle(people, r.userId))} className="flex h-12 w-full items-center gap-3 text-left">
-                      <Avatar name={r.nickname} size={32} />
+                      <Avatar name={r.nickname} size={32} userId={r.userId} />
                       <span className={`min-w-0 flex-1 truncate text-body ${on ? "font-bold" : ""}`}>{r.nickname}</span>
                       <span className="text-meta text-muted">{r.count}곳</span>
                       <span aria-hidden="true" className={`flex size-6 items-center justify-center rounded-full ${on ? "bg-ink text-white" : "border border-line-strong"}`}>
@@ -923,7 +923,7 @@ function FollowingCard({ place, onClose }: { place: MapPlace; onClose: () => voi
         {(all ? raters : raters.slice(0, SHOW)).map((r) => (
           <li key={r.userId}>
             <Link href={`/p/${place.placeId}/r/${r.userId}`} aria-label={`${r.nickname} ${TIER_LABEL[r.tier]} 평가 보기`} className="flex h-11 items-center gap-2.5">
-              <Avatar name={r.nickname} size={24} />
+              <Avatar name={r.nickname} size={24} userId={r.userId} />
               <span className="min-w-0 flex-1 truncate text-body">{r.nickname}</span>
               <TierBadge tier={r.tier} />
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-subtle">

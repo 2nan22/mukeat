@@ -52,7 +52,7 @@ async function People({ searchParams }: { searchParams: Promise<{ q?: string | s
         {people.map((p) => (
           <li key={p.id}>
             <Link href={`/u/${p.id}`} className="flex min-h-14 items-center gap-3 border-b border-line">
-              <Avatar name={p.nickname} size={40} />
+              <Avatar name={p.nickname} size={40} userId={p.id} />
               <span className="flex-1 truncate text-body font-semibold">{p.nickname}</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="text-subtle" aria-hidden="true">
                 <path d="M9 5l7 7-7 7" />

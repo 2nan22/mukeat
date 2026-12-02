@@ -19,7 +19,7 @@ export function BlockedList({ people }: { people: BlockedPerson[] }) {
         <ul className="flex flex-col">
           {people.map((p) => (
             <li key={p.id} className="flex min-h-14 items-center gap-3 border-b border-line">
-              <Avatar name={p.nickname} size={40} />
+              <Avatar name={p.nickname} size={40} userId={p.id} />
               <span className="flex-1 truncate text-body font-semibold">{p.nickname}</span>
               <button
                 type="button"

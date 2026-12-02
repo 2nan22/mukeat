@@ -50,7 +50,7 @@ export function RatingCard({
       <div className="flex h-8 items-center gap-2">
         {showOwner && (
           <Link href={`/u/${rating.ownerId}`} className="flex min-w-0 items-center gap-2">
-            <Avatar name={rating.ownerNickname} size={32} />
+            <Avatar name={rating.ownerNickname} size={32} userId={rating.ownerId} />
             <span className="truncate text-[14px] font-semibold tracking-[-0.01em]">{rating.ownerNickname}</span>
           </Link>
         )}

@@ -57,7 +57,7 @@ export function CompanionPicker({ visits }: { visits: MyVisit[] }) {
         <ul className="flex flex-col">
           {picked.map((p) => (
             <li key={p.userId ?? `g-${p.nickname}`} className="flex min-h-12 items-center gap-2.5">
-              <Avatar name={p.nickname} size={40} />
+              <Avatar name={p.nickname} size={40} userId={p.userId} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-body font-medium">{p.userId ? honor(p.nickname) : p.nickname}</span>
                 {(p.userId ? STATUS_TEXT[p.status] : "나만 보는 이름") && <span className="text-caption text-muted">{p.userId ? STATUS_TEXT[p.status] : "나만 보는 이름"}</span>}
@@ -95,7 +95,7 @@ export function CompanionPicker({ visits }: { visits: MyVisit[] }) {
               .map((r) => (
                 <li key={r.id}>
                   <button type="button" onClick={() => add({ userId: r.id, nickname: r.nickname, status: "new" })} className="flex h-14 w-full items-center gap-2.5 px-2 text-left">
-                    <Avatar name={r.nickname} size={40} />
+                    <Avatar name={r.nickname} size={40} userId={r.id} />
                     <span className="flex-1 truncate text-body">{r.nickname}</span>
                     {r.following && <span className="text-caption text-muted">팔로잉</span>}
                   </button>
