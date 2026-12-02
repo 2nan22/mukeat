@@ -30,14 +30,16 @@ import { navStart } from "@/lib/nav/navStart";
 const TIER_FILTERS: Tier[] = ["three", "two", "one", "notRecommended", "wantToGo", "unrated"];
 // 팔로잉 지도는 평가한 곳만이라 평가 등급만
 const RATED_FILTERS: Tier[] = ["three", "two", "one", "notRecommended"];
-const BY_LIST_KEY = "mukkit-map-by-list";
-const BY_LIST_EVENT = "mukkit-map-by-list";
+const BY_LIST_KEY = "mukeat-map-by-list";
+const BY_LIST_EVENT = "mukeat-map-by-list";
+// MUKEAT 으로 바꾸기 전 키 — 기억해 둔 보기 기준을 한 번 이어 받는다 (127)
+const OLD_BY_LIST_KEY = "mukkit-map-by-list";
 // 저장소가 막힌 브라우저에서도 이번 화면 동안은 바꾼 기준을 쓴다
 let byListNow: boolean | null = null;
 function readByList(): boolean {
   if (byListNow !== null) return byListNow;
   try {
-    return localStorage.getItem(BY_LIST_KEY) === "on";
+    return (localStorage.getItem(BY_LIST_KEY) ?? localStorage.getItem(OLD_BY_LIST_KEY)) === "on";
   } catch {
     return false;
   }
@@ -46,6 +48,7 @@ function setByList(on: boolean) {
   byListNow = on;
   try {
     localStorage.setItem(BY_LIST_KEY, on ? "on" : "off");
+    localStorage.removeItem(OLD_BY_LIST_KEY);
   } catch {}
   window.dispatchEvent(new Event(BY_LIST_EVENT));
 }

@@ -110,7 +110,7 @@ function drawSymbol(ctx: CanvasRenderingContext2D, x: number, y: number, height:
 export async function saveShareImage(canvas: HTMLCanvasElement, year: number): Promise<"shared" | "downloaded" | "cancelled"> {
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
   if (!blob) throw new Error("이미지를 만들지 못했어요");
-  const file = new File([blob], `mukkit-${year}.png`, { type: "image/png" });
+  const file = new File([blob], `mukeat-${year}.png`, { type: "image/png" });
   if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
