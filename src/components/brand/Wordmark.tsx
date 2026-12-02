@@ -3,8 +3,8 @@
 export const BRAND_NAME = "먹킷";
 // 영문 표기 — 먹 + eat
 export const BRAND_NAME_EN = "MUKEAT";
-// 태그라인 — 실행 화면 · 시작 화면 · 미리보기 카드 · 결산 이미지
-export const TAGLINE = { ko: "먹고 싶던 곳, 먹어 본 사람", en: "EAT WHAT FRIENDS EAT." } as const;
+// 태그라인 — 실행 화면 · 시작 화면 · 미리보기 카드 · 결산 이미지 (121, 사용자 결정 2026-12-02 · 상용 레퍼런스 뒤 1번 안)
+export const TAGLINE = { ko: "같이 채우는 음식 버킷리스트", en: "EAT THE LIST." } as const;
 // 한 줄 소개 — 검색 결과 · 미리보기 설명 · 홈 화면 앱 설명
 export const ONE_LINER = "광고도 별점 평균도 없이, 먹고 싶던 곳과 먹어 본 곳을 아는 사람과 나눠요";
 
