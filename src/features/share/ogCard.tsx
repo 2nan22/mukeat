@@ -5,7 +5,8 @@ import { BRAND_NAME, BRAND_NAME_EN, CHOPSTICKS, SPOON_HEAD, SPOON_STICK, SYMBOL_
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
-const STATIC = join(process.cwd(), "node_modules/pretendard/dist/public/static");
+// 저장소 안 복사본 — node_modules/pretendard 는 pnpm 바로가기라 운영 함수 묶음에서 못 읽어 500 이었음 (125)
+const STATIC = join(process.cwd(), "assets/fonts");
 
 // 카드 색 — 브랜드 주황을 아주 옅게 깐 따뜻한 바탕, 주황은 수저 심볼 한 곳만
 const C = { bg: "#fbf6f0", arc: "#f8e9dc", plate: "#ffffff", line: "#ecdcce", ink: "#17181c", sub: "#5b5f69", faint: "#9a9ea7", brand: "#c8410b" };
