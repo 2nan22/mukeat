@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TierIcon, TierSpoons } from "@/components/ui/TierIcon";
 import { densestFocus, nearMeFocus, type MapFocus } from "@/domain/mapFocus";
 import { PlaceMap, regionName, type MapViewport, type MyLocation, type Pin } from "@/features/map/PlaceMap";
@@ -17,7 +17,8 @@ const noop = () => {};
 // 처음 보이는 곳: 위치 권한을 이미 줬고 둘레 3km 에 내 장소가 있으면 지금 위치, 아니면 장소가 가장 많이 모인 동네 (50)
 // 홈 데이터가 새로 오면(새로 고침 · 오가기) 핀 배열이 바뀌어도 전체로 다시 맞추지 않는다 — refit hidden (96-3)
 // 지도 위에 보이는 동네 이름(좁으면 구 · 동, 넓으면 구), 아래 숫자는 지도에 보이는 범위 기준 — 그 전엔 전체 (65)
-export function HomeMapCard({ points, total }: { points: HomePoint[]; total: ViewCounts }) {
+// footer: 카드 아래 붙는 줄(평가 전 › 빠르게 평가, 128) — 카드를 덮은 링크 위에 따로 눌린다
+export function HomeMapCard({ points, total, footer }: { points: HomePoint[]; total: ViewCounts; footer?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const [focus, setFocus] = useState<MapFocus | null>(null);
@@ -111,6 +112,7 @@ export function HomeMapCard({ points, total }: { points: HomePoint[]; total: Vie
       </div>
       {/* 지도 · 숫자 위를 덮는 링크 — 지도 안 핀 버튼과 겹치지 않게 형제로 */}
       <Link href="/map" aria-label={label} className="absolute inset-0" />
+      {footer && <div className="relative z-10 border-t border-line bg-white">{footer}</div>}
     </div>
   );
 }

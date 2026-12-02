@@ -236,6 +236,14 @@ html[data-splash="out"] .launch-splash {
   .meet-rise { animation: none; }
 }
 
+/* 홈 결산 배너 (128) — 홈을 연 뒤 잠깐 있다가 탭바 위로 올라온다 */
+.recap-float {
+  animation: meet-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .recap-float { animation: none; }
+}
+
 /* 불러오는 중 — 젓가락이 오므려 밥알을 집고, 들어 올렸다 내려놓는다 (1.2초 반복) · SYMBOL_VIEWBOX 의 젓가락 도형 */
 .eating-loader {
   opacity: 0;
