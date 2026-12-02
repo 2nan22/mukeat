@@ -10,6 +10,15 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: APP_VERSION, NEXT_PUBLIC_APP_BUILD: APP_BUILD },
   cacheComponents: true,
   devIndicators: false,
+  // 공유 미리보기 그림(opengraph-image)이 서버에서 읽는 글꼴 · 업종 그림 — 운영 함수 묶음에 넣지 않으면 500 (125)
+  // 글꼴은 assets/fonts 에 복사본(pnpm 의 node_modules 바로가기는 운영 묶음에서 안 풀림, OFL)
+  outputFileTracingIncludes: {
+    "/**/opengraph-image*": [
+      "./assets/fonts/*.otf",
+      "./public/food/flat/*.svg",
+      "./public/food/3d/*.png",
+    ],
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
