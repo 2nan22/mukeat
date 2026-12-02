@@ -30,6 +30,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MapAppLink } from "@/components/ui/MapAppLink";
 import { RouteButton } from "@/features/place/RouteButton";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { sharePath } from "@/features/share/shareLinks";
 
 export const metadata = { title: "장소" };
 
@@ -137,37 +139,41 @@ async function PlaceDetail({ params }: { params: Promise<{ placeId: string }> })
         <h1 className="text-title font-bold tracking-tight">{place.name}</h1>
         <span className="text-body text-ink-2">{place.address}</span>
         {!place.available && <span className="text-meta text-danger">지도에 정보가 없어요. 폐업했을 수 있어요.</span>}
-        {/* 지도 앱은 동그란 마크만 오른쪽에 — 왼쪽은 근처 추천 (78, 사용자 제안) · 폰에선 앱, 없으면 웹 · 길찾기는 앱 고르기 */}
-        <div className="flex items-center justify-between gap-3 pt-3">
-          {/* 이 가게를 기준으로 근처 추천(1차 뒤 2차 · 이 동네 다른 곳) — 지도 앱들이 쓰는 '주변 맛집'으로, 버튼 모양 (78-2, 사용자 '뭔지 모르겠다') */}
+        {/* 버튼 줄 A안 (116, 사용자 '길찾기를 공유로 오해') — 아이콘 아래 글자 세 칸, 길찾기만 검정 · 지도 앱 로고는 따로 한 줄 */}
+        <div className="grid grid-cols-3 gap-2 pt-4">
+          <RouteButton links={links.directions} label="길찾기" className="flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-ink text-meta font-semibold text-white">
+            {/* 위치 화살표 — 공유 화살표(상자 위)와 모양이 겹치지 않게 */}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 11l16-7-7 16-2-7z" />
+            </svg>
+            길찾기
+          </RouteButton>
+          {/* 이 가게를 기준으로 근처 추천(1차 뒤 2차 · 이 동네 다른 곳) (78-2) */}
           <Link
             href={`/eat?at=${place.lat.toFixed(5)},${place.lng.toFixed(5)}&label=${encodeURIComponent(place.name)}`}
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-meta font-semibold whitespace-nowrap text-ink min-[360px]:pl-3"
+            className="flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-surface text-meta font-semibold text-ink"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="hidden shrink-0 min-[360px]:block" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
               <circle cx="12" cy="10" r="2.3" />
             </svg>
             주변 맛집
           </Link>
-          <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2">
-            {/* 원 자체를 앱 색으로 — 원 안에 네모 타일이 또 들어가지 않게 (78 디자인 검토) */}
-            <MapAppLink link={links.naver} label="네이버 지도에서 보기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full bg-[#03C75A]">
-              <NaverN size={15} />
+          <ShareButton variant="tile" path={sharePath.place(place.id)} title={place.name} />
+        </div>
+        {/* 그 앱에서 보기 — 길찾기와 섞이지 않게 글자 한 줄로 내림 · 누르는 칸은 44px, 원은 작게 */}
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-meta text-muted">다른 지도에서 보기</span>
+          <div className="-mr-1.5 flex items-center">
+            <MapAppLink link={links.naver} label="네이버 지도에서 보기" className="flex size-11 items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#03C75A]"><NaverN size={11} /></span>
             </MapAppLink>
-            <MapAppLink link={links.kakao} label="카카오맵에서 보기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full bg-[#FEE500]">
-              <KakaoSymbol size={20} />
+            <MapAppLink link={links.kakao} label="카카오맵에서 보기" className="flex size-11 items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#FEE500]"><KakaoSymbol size={15} /></span>
             </MapAppLink>
-            <MapAppLink link={links.google} label="구글 지도에서 보기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full border border-line bg-white">
-              <GoogleG size={20} />
+            <MapAppLink link={links.google} label="구글 지도에서 보기" className="flex size-11 items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full border border-line bg-white"><GoogleG size={15} /></span>
             </MapAppLink>
-            {/* 길찾기 표준 마크 — 마름모 안 꺾인 화살표(종이비행기는 '보내기'로 읽힘) */}
-            <RouteButton links={links.directions} label="길찾기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full bg-ink text-white">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z" />
-                <path d="M9 15v-2.5a1.5 1.5 0 0 1 1.5-1.5H15M13 9l2 2-2 2" />
-              </svg>
-            </RouteButton>
           </div>
         </div>
       </section>
