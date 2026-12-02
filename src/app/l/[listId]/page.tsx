@@ -18,7 +18,9 @@ export async function generateMetadata({ params }: PageProps<"/l/[listId]">): Pr
   const { listId } = await params;
   const list = await loadPublicList(listId);
   if (!list) return { title: "볼 수 없는 리스트", robots: { index: false } };
-  const description = `${list.ownerNickname}님의 리스트, ${list.places.length}곳${list.description ? `, ${list.description}` : ""}`;
+  const n = list.places.length;
+  const lead = n > 0 ? `${list.ownerNickname}님이 모은 ${n}곳` : `${list.ownerNickname}님의 리스트예요`;
+  const description = list.description ? `${lead}, ${list.description}` : n > 0 ? `${lead}, 먹킷에서 같이 봐요` : lead;
   return {
     title: list.name,
     description,

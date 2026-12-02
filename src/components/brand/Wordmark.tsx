@@ -3,8 +3,10 @@
 export const BRAND_NAME = "먹킷";
 // 영문 표기 — 먹 + eat
 export const BRAND_NAME_EN = "MUKEAT";
-// 태그라인 (결정 기록 34) — 실행 화면 · 시작 화면
-export const TAGLINE = { ko: "아는 사람의 맛집 지도", en: "NO SCORES. JUST PEOPLE." } as const;
+// 태그라인 — 실행 화면 · 시작 화면 · 미리보기 카드 · 결산 이미지
+export const TAGLINE = { ko: "먹고 싶던 곳, 먹어 본 사람", en: "EAT WHAT FRIENDS EAT." } as const;
+// 한 줄 소개 — 검색 결과 · 미리보기 설명 · 홈 화면 앱 설명
+export const ONE_LINER = "광고도 별점 평균도 없이, 먹고 싶던 곳과 먹어 본 곳을 아는 사람과 나눠요";
 
 // 심볼 도형 — 실행 애니메이션도 이 도형을 숟가락 · 젓가락으로 나눠 움직인다 (components/brand/LaunchSplash)
 export const SYMBOL_VIEWBOX = "220 120 548 780";
