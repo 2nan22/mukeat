@@ -82,7 +82,7 @@ function OtherRow({ r, placeId, reaction, anon = false }: { r: OtherRating; plac
     <div className="flex flex-col gap-2 border-b border-line pt-3 pb-1">
       <div className="flex items-center gap-2.5">
         <Link href={`/u/${r.userId}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-          <Avatar name={r.nickname} size={40} />
+          <Avatar name={r.nickname} size={40} userId={r.userId} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-body font-bold">{r.nickname}</span>
             <MetaLine items={[`평가 ${r.ratedCount}곳`, `3숟가락 ${r.threeRatio}%`]} />
@@ -176,7 +176,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
         </div>
         {/* 그 앱에서 보기 — 길찾기와 섞이지 않게 글자 한 줄로 내림 · 누르는 칸은 44px, 원은 작게 */}
         <div className="mt-2 flex items-center justify-between">
-          <span className="text-meta text-muted">다른 지도에서 보기</span>
+          <span className="text-meta text-muted">다른 지도 앱으로 보기</span>
           <div className="-mr-1.5 flex items-center">
             <MapAppLink link={links.naver} label="네이버 지도에서 보기" className="flex size-11 items-center justify-center">
               <span className="flex size-8 items-center justify-center rounded-full bg-[#03C75A]"><NaverN size={11} /></span>
@@ -259,7 +259,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
           {others.map((r) => (
             <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon />
           ))}
-          <p className="pt-4 text-meta text-muted">로그인하면 팔로우하는 사람들의 평가도 보여요</p>
+          <p className="pt-4 text-meta text-muted">로그인하고 팔로우한 사람의 평가도 확인하세요</p>
         </section>
       )}
 

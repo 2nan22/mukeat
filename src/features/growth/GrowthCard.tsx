@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Character, CHARACTER_INFO, isCharacterId } from "@/components/growth/Character";
 import { branchOf, growthTotal, levelOf, nextHint, type GrowthCounts } from "@/domain/growth";
 import { CharacterPicker } from "./CharacterPicker";
+import { RememberGrowth } from "./RememberGrowth";
 
 // 내 정보 맨 위 — 고른 캐릭터 · 레벨 · 다음 레벨까지 한 줄. 아직 안 골랐으면 고르기부터. 나만 본다
 export function GrowthCard({ counts }: { counts: GrowthCounts }) {
@@ -22,7 +23,8 @@ export function GrowthCard({ counts }: { counts: GrowthCounts }) {
   const ratio = lv.max ? 1 : lv.into / lv.need;
   return (
     <Link href="/my/growth" className="flex items-center gap-4 rounded-[16px] border border-line px-4 py-3.5">
-      <Character id={id} stage={lv.stage} branch={branch} size={64} />
+      <RememberGrowth snap={{ character: id, total: growthTotal(counts), level: lv.level, stage: lv.stage, into: lv.into, need: lv.need, max: lv.max, branch }} />
+      <Character id={id} stage={lv.stage} branch={branch} size={64} motion celebrate />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline gap-1.5">
           <span className="text-body font-bold">{CHARACTER_INFO[id].name}</span>

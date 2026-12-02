@@ -76,7 +76,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub ?? null;
   // 사람 · 평가 · 숫자를 한 번에 — 프로필 id 만 있으면 된다 (닉네임은 아래에서 채움)
-  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked] = await Promise.all([
+  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, look] = await Promise.all([
     getPerson(supabase, userId),
     getFollowCounts(supabase, userId),
     me ? isFollowing(supabase, me, userId) : Promise.resolve(false),
@@ -96,6 +96,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     me && me !== userId
       ? supabase.from("blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", userId).maybeSingle().then((r) => Boolean(r.data))
       : Promise.resolve(false),
+    supabase.from("growth_public").select("level").eq("user_id", userId).eq("shown", true).maybeSingle().then((r) => r.data as { level: number } | null),
   ]);
   // 상대가 나를 차단했으면 프로필이 조회되지 않아 없는 계정과 같은 화면 — 차단 사실이 드러나지 않게 (profiles 정책, 103)
   if (!person) notFound();
@@ -126,10 +127,14 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     <div className="flex flex-col">
       <section className="flex flex-col gap-4 border-b-8 border-surface px-5 pb-5">
         <div className="flex items-center gap-4">
-          <Avatar name={person.nickname} size={56} />
+          <Avatar name={person.nickname} size={56} userId={person.id} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center justify-between gap-2">
-              <span className="truncate text-section font-bold">{person.nickname}</span>
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="truncate text-section font-bold">{person.nickname}</span>
+                {/* 레벨 공개 (134, 사용자 '열심히 한 사람이란 것도 보일 수 있고') — 본인이 캐릭터 보이기를 껐으면 없음 */}
+                {look && <span className="shrink-0 text-meta font-semibold text-ink-2">Lv.{look.level}</span>}
+              </span>
               {me && me !== person.id && <SafetyMenu userId={person.id} nickname={person.nickname} />}
             </span>
             {/* 숫자를 누르면 팔로워 · 팔로잉 목록 (74) */}

@@ -8,10 +8,12 @@ import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { getReactions, reactionKey } from "@/features/reactions/reactions";
 import { RatingCard } from "@/features/social/RatingCard";
 import { FeedDivider } from "@/features/social/FeedDivider";
+import { FeedCaughtUp } from "@/features/social/FeedCaughtUp";
 import { FeedMore } from "@/features/social/FeedMore";
 import { dividerIndex, nothingNew } from "@/features/social/feedSeen";
 import { FEED_PAGE, getFeed, getFollowCounts } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { MyCharacter } from "@/features/growth/MyCharacter";
 
 export const metadata = { title: "피드" };
 
@@ -43,6 +45,7 @@ async function Feed() {
   if (feed.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 pb-16 text-center">
+        {counts.following === 0 && <MyCharacter size={88} calm />}
         <span className="text-body font-semibold">{counts.following > 0 ? "팔로잉의 새 평가가 아직 없어요" : "아직 팔로우한 사람이 없어요"}</span>
         <span className="text-meta leading-normal text-muted">
           {counts.following > 0 ? "팔로우한 사람이 평가를 공개하면 여기에 보여요." : "취향이 비슷한 사람을 팔로우하면 그 사람의 평가가 여기에 모여요."}
@@ -56,8 +59,11 @@ async function Feed() {
   const reactions = await getReactions(supabase, feed);
   const last = feed[feed.length - 1];
   const divider = dividerIndex(feed, seenAt);
+  // 지난번 뒤로 남의 새 평가가 없으면 구분선을 붙여 두지 않고 잠깐 안내만 (131)
+  const caughtUp = divider !== -1 && nothingNew(feed, divider, me);
   return (
     <div className="px-5 pb-6">
+      {caughtUp && <FeedCaughtUp />}
       {/* 내 평가만 있을 때 — 빈 화면 안내 대신 맨 위 한 줄 (68-9) */}
       {counts.following === 0 && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-btn-s bg-surface px-3.5 py-3">
@@ -69,7 +75,7 @@ async function Feed() {
       )}
       {feed.map((r, i) => (
         <Fragment key={`${r.ownerId}:${r.placeId}`}>
-          {i === divider && <FeedDivider none={nothingNew(feed, i, me)} />}
+          {i === divider && !caughtUp && <FeedDivider />}
           <RatingCard rating={r} showOwner viewerId={me} reaction={reactions.get(reactionKey(r.ownerId, r.placeId)) ?? null} />
         </Fragment>
       ))}

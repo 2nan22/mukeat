@@ -1,3 +1,10 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import { characterSrc, isCharacterId } from "@/components/growth/Character";
+import type { Branch } from "@/domain/growth";
+import { avatarLooks, type AvatarLook } from "@/features/growth/actions";
+
 // 닉네임마다 정해진 파스텔 색 — 회색 원보다 사람을 구분하기 쉽다
 const PALETTE = [
   "bg-[#ffe8d9] text-[#9a3b0b]",
@@ -21,9 +28,64 @@ function hash(text: string): number {
   return h;
 }
 
-export function Avatar({ name, size = 40 }: { name: string; size?: keyof typeof SIZE }) {
+// 프로필 캐릭터 모습 (134, 사용자 '개인 프로필 이미지에 캐릭터') — 화면에 나온 사람들을 한 번에 묶어 부르고 이 탭 동안 기억
+// 모습을 받기 전 · 캐릭터를 숨긴 사람은 지금처럼 첫 글자
+const looks = new Map<string, AvatarLook | null>();
+const waiting = new Set<string>();
+const listeners = new Set<() => void>();
+let timer: number | null = null;
+
+function flush() {
+  timer = null;
+  const ids = [...waiting];
+  waiting.clear();
+  avatarLooks(ids)
+    .then((got) => {
+      for (const id of ids) looks.set(id, got[id] ?? null);
+    })
+    .catch(() => {
+      for (const id of ids) looks.set(id, null);
+    })
+    .finally(() => listeners.forEach((l) => l()));
+}
+
+function want(id: string) {
+  if (looks.has(id) || waiting.has(id)) return;
+  waiting.add(id);
+  timer ??= window.setTimeout(flush, 30);
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+// 내 모습이 바뀌면(캐릭터 고르기 · 보이기 끄기) 이 탭의 기억을 지운다
+export function forgetAvatarLook(id: string) {
+  looks.delete(id);
+  listeners.forEach((l) => l());
+}
+
+export function Avatar({ name, size = 40, userId }: { name: string; size?: keyof typeof SIZE; userId?: string | null }) {
+  const look = useSyncExternalStore(subscribe, () => (userId ? looks.get(userId) : null) ?? null, () => null);
+  useEffect(() => {
+    if (userId) want(userId);
+  }, [userId, look]);
+  const tone = PALETTE[hash(name) % PALETTE.length];
+  if (look && isCharacterId(look.character)) {
+    const src = characterSrc(look.character, look.stage, (look.branch as Branch | null) ?? null);
+    return (
+      // 그림 둘레 여백이 커서 조금 키우고 아래로 — 작은 원에서도 얼굴이 보이게
+      <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${SIZE[size]} ${tone}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- 작은 SVG */}
+        <img src={src} alt="" className="absolute inset-0 size-full translate-y-[6%] scale-[1.28] object-contain" />
+      </span>
+    );
+  }
   return (
-    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${SIZE[size]} ${PALETTE[hash(name) % PALETTE.length]}`}>
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${SIZE[size]} ${tone}`}>
       {name.slice(0, 1)}
     </span>
   );

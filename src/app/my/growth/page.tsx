@@ -8,6 +8,7 @@ import { BRANCH_LABEL, branchOf, growthItems, growthTotal, ITEM_LABEL, levelOf, 
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { getMyGrowth } from "@/features/growth/growth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { ShowCharacterToggle } from "@/features/growth/ShowCharacterToggle";
 
 export const metadata = { title: "레벨" };
 
@@ -40,8 +41,12 @@ const HOW: [string, string][] = [
 async function Growth() {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims?.sub) redirect(SIGNED_OUT_HOME);
-  const counts = await getMyGrowth(supabase);
+  const me = data?.claims?.sub;
+  if (!me) redirect(SIGNED_OUT_HOME);
+  const [counts, shownRow] = await Promise.all([
+    getMyGrowth(supabase),
+    supabase.from("growth_public").select("shown").eq("user_id", me).maybeSingle(),
+  ]);
   const total = growthTotal(counts);
   const lv = levelOf(total);
   const branch = branchOf(counts.topKind, lv.stage);
@@ -49,7 +54,7 @@ async function Growth() {
   return (
     <>
       <section className="flex flex-col items-center gap-2 pt-4 text-center">
-        {id && <Character id={id} stage={lv.stage} branch={branch} size={128} />}
+        {id && <Character id={id} stage={lv.stage} branch={branch} size={128} motion celebrate />}
         <span className="text-title font-bold">
           {id ? CHARACTER_INFO[id].name : "내 레벨"} <span className="text-ink-2">Lv.{lv.level}</span>
         </span>
@@ -76,6 +81,7 @@ async function Growth() {
         <h2 className="text-body font-bold">{id ? "캐릭터 바꾸기" : "키울 캐릭터 고르기"}</h2>
         <CharacterPicker current={id} stage={lv.stage} />
         {id && <p className="text-caption text-muted">바꿔도 레벨과 점수는 그대로예요.</p>}
+        {id && <ShowCharacterToggle me={me} initial={(shownRow.data as { shown: boolean } | null)?.shown ?? true} />}
       </section>
 
       <section className="flex flex-col gap-1 rounded-[16px] bg-surface p-4">
@@ -86,7 +92,7 @@ async function Growth() {
             <span className="shrink-0 text-ink">{pts}</span>
           </p>
         ))}
-        <p className="pt-2 text-caption leading-normal text-muted">협찬 표시 평가와 신고로 가려진 평가는 세지 않아요. 레벨은 나만 봐요.</p>
+        <p className="pt-2 text-caption leading-normal text-muted">협찬 표시 평가와 신고로 가려진 평가는 세지 않아요. 캐릭터 보이기를 켜 두면 다른 사람도 내 캐릭터와 레벨을 봐요.</p>
       </section>
     </>
   );

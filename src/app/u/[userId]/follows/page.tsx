@@ -119,7 +119,7 @@ async function Follows({
                 href={`/u/${p.id}`}
                 className="flex min-w-0 flex-1 items-center gap-3"
               >
-                <Avatar name={p.nickname} size={40} />
+                <Avatar name={p.nickname} size={40} userId={p.id} />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-body font-semibold">
                     {p.nickname}

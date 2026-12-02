@@ -22,6 +22,7 @@ import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from 
 import { ImportModeSheet, isRatedMode, type RowChoice } from "./ImportModeSheet";
 import { NoteVisibilityPicker } from "@/features/rating/NoteVisibilityPicker";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { MyCharacter } from "@/features/growth/MyCharacter";
 
 const VISIBILITY_LABEL: Record<RatingVisibility, string> = { private: "비공개", followers: "팔로워 공개", public: "전체 공개" };
 
@@ -570,12 +571,8 @@ function ImportDone({ rows, status, onRestart }: { rows: Row[]; status: Record<s
   return (
     <div className="flex flex-1 flex-col">
       <section className="flex flex-col items-start gap-3 px-5 pt-6 pb-7">
-        {!allFailed && (
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="11" fill="var(--color-ink)" />
-            <path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        )}
+        {/* 가져오기를 끝낸 화면 — 체크 대신 내 캐릭터 (133) */}
+        {!allFailed && <MyCharacter size={80} />}
         <h2 className="mt-2 text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 가져왔어요` : rated > 0 ? `${rated}곳에 등급을 매겼어요` : "새로 가져올 곳이 없어요"}</h2>
         {already > 0 && <p className="text-body leading-normal text-ink-2">{rated > 0 ? `이미 있는 ${already}곳 중 ${rated}곳에 등급을 매겼어요.` : `이미 있는 ${already}곳은 건너뛰었어요.`}</p>}
       </section>
