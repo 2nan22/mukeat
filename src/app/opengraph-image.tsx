@@ -16,7 +16,6 @@ export default async function Image() {
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 64, padding: 96, background: "#ffffff", color: "#17181c", fontFamily: "Pretendard" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- 이미지 응답 안에서는 img 만 쓴다 */}
         <img src={`data:image/png;base64,${icon.toString("base64")}`} width={260} height={260} alt="" style={{ borderRadius: 58 }} />
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 112, lineHeight: 1, letterSpacing: -3 }}>{BRAND_NAME}</div>
