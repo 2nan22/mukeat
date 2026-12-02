@@ -2,7 +2,8 @@
 const PROTECTED_PREFIXES = ["/home", "/onboarding", "/settings", "/import", "/rate", "/map", "/lists", "/people", "/my", "/feed", "/p", "/eat", "/meet", "/rank", "/notifications", "/visits", "/search"];
 
 // 로그인 없이도 보는 화면 — 가게 상세(117, 공유 링크). 보는 건 열고 저장 · 평가는 로그인 시트로
-const PUBLIC_VIEW = /^\/p\/[0-9a-f-]{36}$/;
+// 미리보기 그림(opengraph-image)도 — 카카오톡 수집기는 로그인하지 않는다 (119)
+const PUBLIC_VIEW = /^\/p\/[0-9a-f-]{36}(\/opengraph-image)?$/;
 export function isPublicView(pathname: string): boolean {
   return PUBLIC_VIEW.test(pathname);
 }
