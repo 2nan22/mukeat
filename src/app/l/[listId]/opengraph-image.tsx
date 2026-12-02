@@ -17,5 +17,5 @@ export default async function Image({ params }: { params: Promise<{ listId: stri
   for (const p of list.places) count.set(p.cuisine, (count.get(p.cuisine) ?? 0) + 1);
   const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   const art = top && top !== "other" ? foodArtSrc(null, top as (typeof list.places)[number]["cuisine"]) : undefined;
-  return ogCard({ title: list.name, chips: [`${list.ownerNickname}님의 리스트`, `${list.places.length}곳`], art });
+  return ogCard({ title: list.name, meta: [`${list.ownerNickname}님의 리스트`, `${list.places.length}곳`], art });
 }
