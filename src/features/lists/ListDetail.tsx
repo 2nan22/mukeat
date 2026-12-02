@@ -3,9 +3,11 @@
 import { useLeave } from "@/lib/nav/useLeave";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { PlaceRow } from "@/components/ui/PlaceRow";
+import { ShareButton } from "@/components/ui/ShareButton";
 import { Toast } from "@/components/ui/Toast";
+import { sharePath } from "@/features/share/shareLinks";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { addPlacesToList, loadPickablePlaces, removeList, removePlacesFromList, restorePlacesToList, saveListInfo, setListColor, setListVisibility } from "./actions";
 import { LIST_COLOR_KEYS, LIST_COLORS } from "@/domain/listColor";
@@ -20,13 +22,13 @@ import type { MapPlace } from "@/features/map/myPlaces";
 import { loadPlaceCovers } from "@/features/place/coverActions";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 
-type Props = { list: ListSummary & { placeIds: string[] }; places: MapPlace[]; origin: string; covers?: Record<string, string>; saves?: number; imported?: ImportStatus | null };
+type Props = { list: ListSummary & { placeIds: string[] }; places: MapPlace[]; covers?: Record<string, string>; saves?: number; imported?: ImportStatus | null };
 
 // 서버는 앞 300곳의 대표 사진만 준다 — 나머지는 화면이 뜬 뒤 30곳씩 받는다
 const SERVER_COVERS = 300;
 const COVER_BATCH = 30;
 
-export function ListDetail({ list, places, origin, covers: firstCovers = {}, saves = 0, imported = null }: Props) {
+export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, imported = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +224,15 @@ export function ListDetail({ list, places, origin, covers: firstCovers = {}, sav
       </section>
 
       {imported && list.source && <RefreshImportButton listId={list.id} source={list.source} status={imported.status} lastSyncedAt={imported.lastSyncedAt} />}
-      {list.visibility !== "private" && <ShareBox url={`${origin}/l/${list.id}`} name={list.name} />}
+      {/* 받는 사람이 볼 화면은 옆 미리보기로 */}
+      {list.visibility !== "private" && (
+        <div className="flex items-center gap-2">
+          <ShareButton variant="bar" path={sharePath.list(list.id)} title={list.name} />
+          <a href={sharePath.list(list.id)} target="_blank" rel="noreferrer" className="flex h-btn-m shrink-0 items-center px-3 text-meta font-medium text-muted">
+            미리보기
+          </a>
+        </div>
+      )}
       {/* 누가 저장했는지는 보이지 않는다 — 숫자만 */}
       {list.visibility !== "private" && saves > 0 && <p className="px-5 pt-2 text-meta text-muted">{saves}명이 이 리스트를 저장했어요</p>}
 
@@ -330,48 +340,4 @@ const VISIBILITY_HINT: Record<(typeof VISIBILITIES)[number], string> = {
   private: "나만 볼 수 있어요",
   link: "링크를 받은 사람만 볼 수 있어요",
   public: "누구나 볼 수 있어요. 메모는 나만 봐요",
-};
-
-// 공유 하나로 — 휴대폰이면 시스템 공유 창, 아니면 링크 복사. 미리보기는 옆에 작게
-function ShareBox({ url, name }: { url: string; name: string }) {
-  const [message, setMessage] = useState<string | null>(null);
-  const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === "function", () => false);
-
-  async function share() {
-    if (canShare) return navigator.share({ title: name, url }).catch(() => undefined);
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage("링크를 복사했어요");
-    } catch {
-      setMessage("복사하지 못했어요. 미리보기에서 주소를 복사해 주세요.");
-    }
-    setTimeout(() => setMessage(null), 2500);
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={share} className="flex h-btn-m flex-1 items-center justify-center gap-1.5 rounded-btn-m bg-surface text-body font-semibold text-ink">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" />
-          </svg>
-          {canShare ? "공유하기" : "링크 복사"}
-        </button>
-        <a href={url} target="_blank" rel="noreferrer" className="flex h-btn-m shrink-0 items-center px-3 text-meta font-medium text-muted">
-          미리보기
-        </a>
-      </div>
-      {message && (
-        <p role="status" className="text-meta text-muted">
-          {message}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// 하이드레이션 뒤 한 번 다시 읽게 — 서버에는 주소가 없다
-const noSubscribe = (onChange: () => void) => {
-  queueMicrotask(onChange);
-  return () => undefined;
 };

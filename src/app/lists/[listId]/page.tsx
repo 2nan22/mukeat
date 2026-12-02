@@ -1,6 +1,5 @@
 import { getPlaceCovers } from "@/features/place/covers";
 import { AppHeader } from "@/components/AppHeader";
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/Skeleton";
@@ -34,15 +33,12 @@ async function ListLoader({ params }: { params: Promise<{ listId: string }> }) {
   if (!userId) redirect(SIGNED_OUT_HOME);
   const list = /^[0-9a-f-]{36}$/.test(listId) ? await getMyList(supabase, userId, listId) : null;
   if (!list) notFound();
-  const [places, h, covers, meta, imported] = await Promise.all([
+  const [places, covers, meta, imported] = await Promise.all([
     // 담긴 곳만 — 담기 시트용 내 장소 전부는 시트를 열 때 받는다
     getMyPlacesByIds(supabase, userId, list.placeIds),
-    headers(),
     getPlaceCovers(supabase, list.placeIds),
     getListMeta(supabase, list.id).catch(() => null),
     list.source ? getImportStatus(supabase, userId, list.id) : Promise.resolve(null),
   ]);
-  // 공유 링크는 지금 접속한 주소 기준 — 배포하면 그 도메인이 된다
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  return <ListDetail list={list} places={places} origin={origin} saves={meta?.saves ?? 0} imported={imported} covers={Object.fromEntries([...covers].map(([id, c]) => [id, c.url]))} />;
+  return <ListDetail list={list} places={places} saves={meta?.saves ?? 0} imported={imported} covers={Object.fromEntries([...covers].map(([id, c]) => [id, c.url]))} />;
 }

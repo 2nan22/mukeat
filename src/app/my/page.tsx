@@ -12,6 +12,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMyGrowth } from "@/features/growth/growth";
 import { GrowthCard } from "@/features/growth/GrowthCard";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { sharePath } from "@/features/share/shareLinks";
 
 export const metadata = { title: "내 정보" };
 
@@ -20,12 +22,17 @@ export default function MyPage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <AppHeader kind="tab" title="내 정보" right={
+        <>
+          <Suspense fallback={null}>
+            <MyShare />
+          </Suspense>
           <Link href="/settings" aria-label="설정" className="flex size-11 items-center justify-center">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
             </svg>
           </Link>
+        </>
         } />
       <main className="flex flex-1 flex-col">
         <Suspense fallback={<ListSkeleton rows={4} />}>
@@ -37,6 +44,14 @@ export default function MyPage() {
       </div>
     </div>
   );
+}
+
+// 내 프로필 주소 보내기 — 받은 사람은 로그인 없이 본다
+async function MyShare() {
+  const { data } = await (await createSupabaseServerClient()).auth.getClaims();
+  const me = data?.claims?.sub;
+  if (!me) return null;
+  return <ShareButton path={sharePath.profile(me)} title="먹킷 프로필" label="내 프로필 공유" />;
 }
 
 // 세션을 읽는 부분만 요청 시점에 그린다

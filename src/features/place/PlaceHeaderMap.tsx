@@ -6,6 +6,8 @@ import type { Tier } from "@/domain/tier";
 import { honor } from "@/domain/honor";
 import { PlaceMap } from "@/features/map/PlaceMap";
 import type { PlaceCover } from "./covers";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { sharePath } from "@/features/share/shareLinks";
 
 // 장소 상세 위쪽 — 대표 사진(사용자가 올린 평가 사진)이 있으면 사진, '지도 보기'로 바꿔 보기. 없으면 지도
 export function PlaceHeaderMap({ id, name, lat, lng, tier, cover = null }: { id: string; name: string; lat: number; lng: number; tier: Tier; cover?: PlaceCover | null }) {
@@ -35,6 +37,7 @@ export function PlaceHeaderMap({ id, name, lat, lng, tier, cover = null }: { id:
           <path d="M15 5l-7 7 7 7" />
         </svg>
       </button>
+      <ShareButton variant="float" path={sharePath.place(id)} title={name} label={`${name} 공유`} className="absolute top-3 right-3 z-10" />
       {cover && (
         <div className="absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-2">
           {!showMap ? (

@@ -4,6 +4,21 @@ import { LoginButtons } from "@/features/onboarding/LoginButtons";
 import { LoginErrorNotice } from "@/features/onboarding/LoginErrorNotice";
 import { IntroSlides } from "@/features/onboarding/IntroSlides";
 import { safeNextPath } from "@/features/auth/paths";
+import type { Metadata } from "next";
+import { CUISINE_LABEL } from "@/domain/cuisine";
+import { regionOf } from "@/domain/region";
+import { getPlace } from "@/features/place/place";
+import { createSupabaseAnonClient } from "@/lib/supabase/anon";
+
+// 가게 공유 링크로 온 비로그인 방문 · 메신저 미리보기 — 가게 이름과 동네만 (평가 · 사진은 싣지 않는다)
+export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
+  const { next } = await searchParams;
+  const placeId = typeof next === "string" ? /^\/p\/([0-9a-f-]{36})$/.exec(next)?.[1] : undefined;
+  const place = placeId ? await getPlace(createSupabaseAnonClient(), placeId) : null;
+  if (!place) return {};
+  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 먹킷에서 아는 사람들의 평가를 확인해 보세요`;
+  return { title: place.name, description, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
+}
 
 export default function StartPage({ searchParams }: PageProps<"/">) {
   return (

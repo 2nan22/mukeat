@@ -5,7 +5,11 @@ import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
 import { AppHeader } from "@/components/AppHeader";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import type { Metadata } from "next";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { sharePath } from "@/features/share/shareLinks";
+import { honor } from "@/domain/honor";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { FollowButton } from "@/features/social/FollowButton";
 import { getReactions, reactionKey, type Reaction } from "@/features/reactions/reactions";
@@ -23,12 +27,40 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 
-export const metadata = { title: "프로필" };
+// 머리말 · 공유 버튼이 같은 요청 안에서 한 번만 읽게
+const loadPerson = cache(async (userId: string) => getPerson(await createSupabaseServerClient(), userId));
+
+// 메신저 미리보기 — 별명과 소개만 (평가 내용은 싣지 않는다)
+export async function generateMetadata({ params }: PageProps<"/u/[userId]">): Promise<Metadata> {
+  const { userId } = await params;
+  const person = await loadPerson(userId);
+  if (!person) return { title: "프로필" };
+  const title = `${honor(person.nickname)}의 맛집 지도`;
+  const description = "먹킷에서 평가와 리스트를 확인해 보세요";
+  return { title, description, openGraph: { title, description, type: "profile" } };
+}
+
+// 없는 계정 화면에는 공유를 두지 않는다
+async function ProfileShare({ params }: { params: Promise<{ userId: string }> }) {
+  const { userId } = await params;
+  const person = await loadPerson(userId);
+  if (!person) return null;
+  return <ShareButton path={sharePath.profile(person.id)} title={`${honor(person.nickname)}의 맛집 지도`} label="프로필 공유" />;
+}
 
 export default function ProfilePage({ params, searchParams }: PageProps<"/u/[userId]">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <AppHeader kind="back" fallback="/home" title="프로필" />
+      <AppHeader
+        kind="back"
+        fallback="/home"
+        title="프로필"
+        right={
+          <Suspense fallback={null}>
+            <ProfileShare params={params} />
+          </Suspense>
+        }
+      />
       <Suspense fallback={<ListSkeleton />}>
         <Profile params={params} searchParams={searchParams} />
       </Suspense>
