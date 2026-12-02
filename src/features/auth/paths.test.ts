@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isProtectedPath, safeNextPath } from "./paths";
+import { isProtectedPath, isPublicView, placeIntent, safeNextPath } from "./paths";
 
 describe("isProtectedPath", () => {
   it("보호 경로와 그 하위만 막는다", () => {
@@ -42,5 +42,22 @@ describe("safeNextPath — 풀면 '//' 가 되는 경로 (97 R01)", () => {
   });
   it("보통 경로는 그대로", () => {
     expect(safeNextPath("/meet/abc?x=1")).toBe("/meet/abc?x=1");
+  });
+});
+
+// 117 — 가게 상세만 로그인 없이, 그 아래 화면(댓글)은 그대로 막음
+describe("isPublicView · placeIntent", () => {
+  it("가게 상세 주소만 공개", () => {
+    expect(isPublicView("/p/378f7634-7f46-4023-b0cc-58d22926b61b")).toBe(true);
+    expect(isPublicView("/p/378f7634-7f46-4023-b0cc-58d22926b61b/r/378f7634-7f46-4023-b0cc-58d22926b61b")).toBe(false);
+    expect(isPublicView("/p/abc")).toBe(false);
+    expect(isPublicView("/map")).toBe(false);
+  });
+  it("정한 이어 하기만 받음", () => {
+    expect(placeIntent("save")).toBe("save");
+    expect(placeIntent("list")).toBe("list");
+    expect(placeIntent("rate")).toBe("rate");
+    expect(placeIntent("delete")).toBeNull();
+    expect(placeIntent(["save"])).toBeNull();
   });
 });
