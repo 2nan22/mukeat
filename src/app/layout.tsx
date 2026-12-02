@@ -3,6 +3,7 @@ import "./globals.css";
 import { Suspense } from "react";
 import { NavTracker } from "@/lib/nav/NavTracker";
 import { NavLoading } from "@/lib/nav/NavLoading";
+import { GrowthWatcher } from "@/features/growth/GrowthWatcher";
 import { LaunchSplash, SPLASH_SCRIPT } from "@/components/brand/LaunchSplash";
 import { ONE_LINER } from "@/components/brand/Wordmark";
 
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <NavTracker />
           <NavLoading />
+          {/* 저장 직후 경험치 줄 · 단계 오름 시트 (133) */}
+          <GrowthWatcher />
         </Suspense>
         {children}
       </body>

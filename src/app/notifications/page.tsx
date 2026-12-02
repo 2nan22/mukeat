@@ -14,6 +14,7 @@ import { MarkRead } from "@/features/notifications/MarkRead";
 import { FollowButton } from "@/features/social/FollowButton";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { MyCharacter } from "@/features/growth/MyCharacter";
 
 export const metadata = { title: "알림" };
 
@@ -94,6 +95,7 @@ async function List() {
   if (items.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-8 pb-24 text-center">
+        <MyCharacter size={88} calm />
         <span className="text-body font-semibold">아직 알림이 없어요</span>
         <span className="text-meta text-muted">댓글, 좋아요, 팔로우, 약속, 함께 방문 소식이 여기에 모여요</span>
         <MarkRead />

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { requestGrowthCheck } from "@/features/growth/growthClient";
+import { MyCharacter } from "@/features/growth/MyCharacter";
 import { CUISINE_LABEL, type Cuisine } from "@/domain/cuisine";
 import { TIER_MEANING, type Tier } from "@/domain/tier";
 import { TierBadge } from "@/components/ui/TierBadge";
@@ -34,6 +36,11 @@ export function QuickRate({ initial, total, defaultVisibility = null }: { initia
   // 이 장소 메모 공개 범위 — 장소가 바뀌면 그 장소 값으로
   const [noteChoice, setNoteChoice] = useState<{ placeId: string; vis: NoteVisibility } | null>(null);
   const leave = useLeave("/my");
+  // 다 끝냈을 때 한 번 — 이번에 매긴 평가로 오른 경험치를 위 줄로 (133)
+  const finished = !place && done.length > 0;
+  useEffect(() => {
+    if (finished) requestGrowthCheck();
+  }, [finished]);
 
   function loadNext(after: UnratedCursor | null) {
     return loadNextUnrated(after).then((res) => {
@@ -191,10 +198,9 @@ export function QuickRate({ initial, total, defaultVisibility = null }: { initia
         <section className="flex flex-1 flex-col gap-3 px-5 pt-16 text-center">
           {/* 처음부터 비었으면 다 끝낸 것처럼 보이지 않게 체크를 빼고 가져오기로 잇는다 */}
           {!nothing && (
-            <span aria-hidden="true" className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-soft text-brand">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12l5 5 9-10" />
-              </svg>
+            // 끝낸 화면은 체크 대신 내 캐릭터 — 다른 볼 것이 없어 캐릭터 움직임을 그대로 (133)
+            <span className="mx-auto">
+              <MyCharacter size={96} />
             </span>
           )}
           <h2 className="text-title font-bold tracking-tight">

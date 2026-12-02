@@ -13,6 +13,7 @@ import { FeedMore } from "@/features/social/FeedMore";
 import { dividerIndex, nothingNew } from "@/features/social/feedSeen";
 import { FEED_PAGE, getFeed, getFollowCounts } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { MyCharacter } from "@/features/growth/MyCharacter";
 
 export const metadata = { title: "피드" };
 
@@ -44,6 +45,7 @@ async function Feed() {
   if (feed.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 pb-16 text-center">
+        {counts.following === 0 && <MyCharacter size={88} calm />}
         <span className="text-body font-semibold">{counts.following > 0 ? "팔로잉의 새 평가가 아직 없어요" : "아직 팔로우한 사람이 없어요"}</span>
         <span className="text-meta leading-normal text-muted">
           {counts.following > 0 ? "팔로우한 사람이 평가를 공개하면 여기에 보여요." : "취향이 비슷한 사람을 팔로우하면 그 사람의 평가가 여기에 모여요."}

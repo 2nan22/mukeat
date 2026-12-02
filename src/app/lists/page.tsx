@@ -13,6 +13,7 @@ import { countMyTiers, getImportedLists, getMyListThumbs, getMyLists, VISIBILITY
 import { getMySavedLists } from "@/features/share/savedLists";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { MyCharacter } from "@/features/growth/MyCharacter";
 
 export const metadata = { title: "리스트" };
 
@@ -148,6 +149,8 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
           )}
           {lists.length === 0 && saved.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
+              {/* 빈 화면에 내 캐릭터 — 눈 깜빡임만 (133) */}
+              <MyCharacter size={88} calm />
               <span className="text-body font-semibold">아직 만든 리스트가 없어요</span>
               <span className="text-meta text-muted">지역, 음식 종류, 테마로 저장한 곳을 묶어 보세요</span>
               <div className="flex gap-2">

@@ -20,10 +20,11 @@ export function characterSrc(id: CharacterId, stage: number, branch: Branch | nu
 }
 
 // motion: 숨쉬기 · 눈 깜빡임 (129) · celebrate: 단계가 오른 뒤 처음 볼 때 한 번 통 튀기 — 내 캐릭터를 크게 보여 주는 곳만
-export function Character({ id, stage, branch, size = 64, motion = false, celebrate = false }: { id: CharacterId; stage: number; branch: Branch | null; size?: number; motion?: boolean; celebrate?: boolean }) {
+// calm: 눈 깜빡임만 — 빈 화면 · 오류처럼 읽을 것이 있는 자리 (133)
+export function Character({ id, stage, branch, size = 64, motion = false, celebrate = false, calm = false }: { id: CharacterId; stage: number; branch: Branch | null; size?: number; motion?: boolean; celebrate?: boolean; calm?: boolean }) {
   const src = characterSrc(id, stage, branch);
   // 빵 갈래는 김 없음 — 따뜻한 밥 · 국 · 만두 · 상차림만 (130)
-  if (motion) return <CharacterMotion src={src} size={size} character={id} seenKey={`${id}:${stage}`} celebrate={celebrate} hot={!(branch === "bread" && stage >= 4)} />;
+  if (motion || calm) return <CharacterMotion src={src} size={size} character={id} seenKey={`${id}:${stage}`} celebrate={celebrate} hot={!calm && !(branch === "bread" && stage >= 4)} calm={calm} />;
   // eslint-disable-next-line @next/next/no-img-element -- 작은 SVG 라 이미지 최적화가 필요 없다
   return <img src={src} width={size} height={size} alt="" aria-hidden="true" className="shrink-0" />;
 }
