@@ -50,6 +50,7 @@ describe("isPublicView · placeIntent", () => {
   it("가게 상세 주소만 공개", () => {
     expect(isPublicView("/p/378f7634-7f46-4023-b0cc-58d22926b61b")).toBe(true);
     expect(isPublicView("/p/378f7634-7f46-4023-b0cc-58d22926b61b/r/378f7634-7f46-4023-b0cc-58d22926b61b")).toBe(false);
+    expect(isPublicView("/p/378f7634-7f46-4023-b0cc-58d22926b61b/opengraph-image")).toBe(true);
     expect(isPublicView("/p/abc")).toBe(false);
     expect(isPublicView("/map")).toBe(false);
   });
