@@ -71,22 +71,27 @@ export async function ogCard({ title, meta = [], art, initial }: { title?: strin
   const shown = title ? clip(title) : "";
   const size = titleSize(shown);
   const plate = initial || artSrc;
+  // 제목이 두 줄이 될 만큼 길면 접시를 줄여 아래 글자 로고와 겹치지 않게 (122)
+  const long = [...shown].reduce((sum, ch) => sum + unit(ch), 0) * size > SAFE * 1.05;
+  const ring = long ? 196 : 252;
+  const dish = long ? 156 : 200;
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: C.bg, color: C.ink, fontFamily: "Pretendard" }}>
-        {/* 위쪽 큰 원호 — 좌우가 잘려도 되는 장식 */}
-        <div style={{ position: "absolute", left: 150, top: title ? -640 : -780, width: 900, height: 900, borderRadius: 999, background: C.arc, display: "flex" }} />
         {title ? (
           <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", width: "100%", height: "100%", padding: "48px 0 60px" }}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1 }}>
               {plate && (
-                <div style={{ width: 200, height: 200, marginBottom: 24, borderRadius: 999, background: C.plate, border: `2px solid ${C.line}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                // 접시 둘레 옅은 원 — 위로 걸친 큰 원호는 작게 보면 그림이 잘린 것처럼 보여 없앰 (122)
+                <div style={{ width: ring, height: ring, marginBottom: long ? 10 : 18, borderRadius: 999, background: C.arc, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ width: dish, height: dish, borderRadius: 999, background: C.plate, border: `2px solid ${C.line}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   {initial ? (
-                    <div style={{ display: "flex", fontSize: 104, fontWeight: 800 }}>{initial}</div>
+                    <div style={{ display: "flex", fontSize: long ? 80 : 104, fontWeight: 800 }}>{initial}</div>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element -- 이미지 응답 안에서는 img 만 쓴다
-                    <img src={artSrc ?? ""} width={140} height={140} alt="" />
+                    <img src={artSrc ?? ""} width={long ? 110 : 140} height={long ? 110 : 140} alt="" />
                   )}
+                </div>
                 </div>
               )}
               <div style={{ display: "flex", justifyContent: "center", textAlign: "center", width: SAFE, fontSize: size, fontWeight: 800, lineHeight: 1.16, letterSpacing: size * -0.02, wordBreak: "keep-all" }}>{shown}</div>
