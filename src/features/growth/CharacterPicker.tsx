@@ -36,7 +36,7 @@ export function CharacterPicker({ current = null, stage = 1, done }: { current?:
               onClick={() => pick(id)}
               className={`flex flex-col items-center gap-1 rounded-[14px] border px-2 pt-2 pb-2.5 disabled:opacity-60 ${on ? "border-ink" : "border-line"}`}
             >
-              <Character id={id} stage={stage} branch={null} size={64} />
+              <Character id={id} stage={stage} branch={null} size={64} motion={on} />
               <span className="text-body font-bold">{CHARACTER_INFO[id].name}</span>
               <span className="text-caption leading-snug text-muted">{CHARACTER_INFO[id].line}</span>
             </button>

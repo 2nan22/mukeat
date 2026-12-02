@@ -22,7 +22,7 @@ export function GrowthCard({ counts }: { counts: GrowthCounts }) {
   const ratio = lv.max ? 1 : lv.into / lv.need;
   return (
     <Link href="/my/growth" className="flex items-center gap-4 rounded-[16px] border border-line px-4 py-3.5">
-      <Character id={id} stage={lv.stage} branch={branch} size={64} />
+      <Character id={id} stage={lv.stage} branch={branch} size={64} motion celebrate />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline gap-1.5">
           <span className="text-body font-bold">{CHARACTER_INFO[id].name}</span>

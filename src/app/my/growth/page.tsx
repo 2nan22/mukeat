@@ -49,7 +49,7 @@ async function Growth() {
   return (
     <>
       <section className="flex flex-col items-center gap-2 pt-4 text-center">
-        {id && <Character id={id} stage={lv.stage} branch={branch} size={128} />}
+        {id && <Character id={id} stage={lv.stage} branch={branch} size={128} motion celebrate />}
         <span className="text-title font-bold">
           {id ? CHARACTER_INFO[id].name : "내 레벨"} <span className="text-ink-2">Lv.{lv.level}</span>
         </span>
