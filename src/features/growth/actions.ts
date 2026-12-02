@@ -40,7 +40,7 @@ export async function growthSnapshot(): Promise<GrowthSnap | null> {
   return snap;
 }
 
-// '프로필에 캐릭터 보이기' (134) — 끄면 프로필 이미지 · 레벨 모두 숨김
+// '프로필에 캐릭터 표시' (134) — 끄면 프로필 이미지 · 레벨 모두 숨김
 export async function setShowCharacter(shown: boolean): Promise<{ error?: string }> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();

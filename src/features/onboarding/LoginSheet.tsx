@@ -30,7 +30,7 @@ export function LoginSheet({ title, next, onClose }: { title: string; next: stri
         </button>
         <span className="flex flex-col gap-1 pt-3">
           <h2 id="login-sheet-title" className="text-[20px] font-bold tracking-[-0.02em]">{title}</h2>
-          <span className="text-meta text-muted">처음이면 가입까지 한 번에 돼요</span>
+          <span className="text-meta text-muted">처음이면 자동으로 가입돼요</span>
         </span>
         <div className="flex flex-col gap-2.5 pt-2">
           <LoginButtons next={next} />
