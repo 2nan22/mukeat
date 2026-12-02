@@ -9,6 +9,8 @@ import { regionOf } from "@/domain/region";
 import { PlaceMap } from "@/features/map/PlaceMap";
 import { addToWantToGo, setListSaved } from "./actions";
 import type { PublicList } from "./publicList";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { sharePath } from "./shareLinks";
 
 // save: 로그인한 남의 리스트일 때 — 리스트 저장 · 가게를 가고 싶은 곳으로 담기
 // seenAt: 저장해 둔 리스트를 마지막으로 본 때 — 그 뒤 담긴 곳에 '새로 추가'
@@ -60,6 +62,8 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
           <PlaceMap pins={pins} selectedId={selectedId} onSelect={setSelectedId} padding={SHARE_MAP_PADDING} />
         </div>
         <BackButton fallback="/" className="absolute top-3 left-3 z-10 rounded-full bg-white shadow-float" />
+        {/* 링크 공유 리스트는 받은 사람만 보는 약속이라 다시 보내는 버튼을 두지 않는다 */}
+        {list.visibility === "public" && <ShareButton variant="float" path={sharePath.list(list.id)} title={list.name} label="리스트 공유" className="absolute top-3 right-3 z-10" />}
       </div>
       {save && remaining.length > 0 && (
         <div className="flex items-center justify-between px-5 pt-3">

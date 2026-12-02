@@ -8,7 +8,7 @@ import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from 
 export const VISIBILITY: Record<RatingVisibility, { label: string; desc: string }> = {
   private: { label: "비공개", desc: "등급, 한 줄 평가, 사진, 메모 모두 나만" },
   followers: { label: "팔로워 공개", desc: "나를 팔로우하는 사람 피드에" },
-  public: { label: "전체 공개", desc: "프로필과 공유 리스트에서 누구나" },
+  public: { label: "전체 공개", desc: "프로필, 가게 화면, 공유 리스트에서 누구나" },
 };
 
 // 누가 볼 수 있어요? — 저장 버튼 위 한 줄에서 여는 시트 · noteVis: 메모가 있으면 메모 공개 범위

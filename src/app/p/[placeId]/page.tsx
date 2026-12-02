@@ -1,3 +1,6 @@
+import { PublicPlaceBar } from "@/features/place/PublicPlaceBar";
+import { createSupabaseAnonClient } from "@/lib/supabase/anon";
+import type { Metadata } from "next";
 import { SafetyMenu } from "@/features/safety/SafetyMenu";
 import { Memo } from "@/components/ui/Memo";
 import { ReactionBar } from "@/features/reactions/ReactionBar";
@@ -9,12 +12,13 @@ import { AteMenus } from "@/components/ui/AteMenus";
 import { Companions } from "@/components/ui/Companions";
 import { getMyVisits } from "@/features/visit/visit";
 import { Avatar } from "@/components/ui/Avatar";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { GoogleG, KakaoSymbol, NaverN } from "@/components/brand/BrandLogo";
 import { TierBadge } from "@/components/ui/TierBadge";
 import { CUISINE_LABEL } from "@/domain/cuisine";
-import { SIGNED_OUT_HOME } from "@/features/auth/paths";
+import { placeIntent } from "@/features/auth/paths";
+import { regionOf } from "@/domain/region";
 import { getMyLists } from "@/features/lists/lists";
 import { getMyMedia, getOtherRatings, getPlace, sourceLinks, type OtherRating } from "@/features/place/place";
 import { PlaceBottomBar } from "@/features/place/PlaceBottomBar";
@@ -30,14 +34,24 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MapAppLink } from "@/components/ui/MapAppLink";
 import { RouteButton } from "@/features/place/RouteButton";
+import { ShareButton } from "@/components/ui/ShareButton";
+import { sharePath } from "@/features/share/shareLinks";
 
-export const metadata = { title: "장소" };
+// 공유 링크 미리보기 · 탭 제목 — 가게 이름 · 동네 · 업종만 (평가 · 사진은 싣지 않는다, 115)
+export async function generateMetadata({ params }: PageProps<"/p/[placeId]">): Promise<Metadata> {
+  const { placeId } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(placeId)) return { title: "장소" };
+  const place = await getPlace(createSupabaseAnonClient(), placeId).catch(() => null);
+  if (!place) return { title: "장소" };
+  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 먹킷에서 아는 사람들의 평가를 확인해 보세요`;
+  return { title: place.name, description, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
+}
 
-export default function PlacePage({ params }: PageProps<"/p/[placeId]">) {
+export default function PlacePage({ params, searchParams }: PageProps<"/p/[placeId]">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <Suspense fallback={<div className="h-[200px] bg-map-land" />}>
-        <PlaceDetail params={params} />
+        <PlaceDetail params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -63,7 +77,7 @@ function MediaStrip({ media }: { media: MediaRef[] }) {
   );
 }
 
-function OtherRow({ r, placeId, reaction }: { r: OtherRating; placeId: string; reaction: Reaction | null }) {
+function OtherRow({ r, placeId, reaction, anon = false }: { r: OtherRating; placeId: string; reaction: Reaction | null; anon?: boolean }) {
   return (
     <div className="flex flex-col gap-2 border-b border-line pt-3 pb-1">
       <div className="flex items-center gap-2.5">
@@ -76,7 +90,7 @@ function OtherRow({ r, placeId, reaction }: { r: OtherRating; placeId: string; r
         </Link>
         {r.sponsored && <span className="rounded border border-line-strong px-1.5 text-caption text-muted">협찬</span>}
         <TierBadge tier={r.tier} />
-        <SafetyMenu userId={r.userId} nickname={r.nickname} placeId={placeId} />
+        {!anon && <SafetyMenu userId={r.userId} nickname={r.nickname} placeId={placeId} />}
       </div>
       {r.review && <p className="text-body leading-normal text-ink-2">{r.review}</p>}
       {(r.note || r.alias) && <Memo text={r.note} alias={r.alias} source={r.noteSource} />}
@@ -90,29 +104,30 @@ function OtherRow({ r, placeId, reaction }: { r: OtherRating; placeId: string; r
 }
 
 // 세션을 읽는 부분만 요청 시점에 그린다
-async function PlaceDetail({ params }: { params: Promise<{ placeId: string }> }) {
-  const { placeId } = await params;
+async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ placeId }, query] = await Promise.all([params, searchParams]);
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
-  const me = data?.claims?.sub;
-  if (!me) redirect(SIGNED_OUT_HOME);
+  // 로그인 안 했으면 보기만 — 전체 공개 평가 · 사진만 오고(place_ratings · 저장소 정책), 저장 · 평가는 로그인 시트 (117)
+  const me = data?.claims?.sub ?? null;
   if (!/^[0-9a-f-]{36}$/.test(placeId)) notFound();
+  const intent = me ? placeIntent(query.intent) : null;
   // 장소 id 만 있으면 되는 조회는 한 번에 — 차례로 기다리지 않게
   const [place, mine, myMedia, others, lists, myVisits, covers, listed] = await Promise.all([
     getPlace(supabase, placeId),
-    getSavedPlace(supabase, me, placeId),
-    getMyMedia(supabase, me, placeId),
+    me ? getSavedPlace(supabase, me, placeId) : null,
+    me ? getMyMedia(supabase, me, placeId) : [],
     getOtherRatings(supabase, placeId),
-    getMyLists(supabase, me),
-    getMyVisits(supabase, placeId),
+    me ? getMyLists(supabase, me) : [],
+    me ? getMyVisits(supabase, placeId) : [],
     getPlaceCovers(supabase, [placeId]),
-    supabase.from("list_items").select("list_id, lists!inner(owner_id)").eq("place_id", placeId).eq("lists.owner_id", me),
+    me ? supabase.from("list_items").select("list_id, lists!inner(owner_id)").eq("place_id", placeId).eq("lists.owner_id", me) : { data: [] },
   ]);
   if (!place) notFound();
   // 담기 시트에 '담김' 표시 — 내 리스트 것만
   const inLists = (listed.data ?? []).map((r) => r.list_id as string);
   const myRated = Boolean(mine && ["three", "two", "one", "notRecommended"].includes(mine.tier));
-  const reactions = await getReactions(supabase, [...others.map((o) => ({ ownerId: o.userId, placeId })), ...(myRated ? [{ ownerId: me, placeId }] : [])]);
+  const reactions = me ? await getReactions(supabase, [...others.map((o) => ({ ownerId: o.userId, placeId })), ...(myRated ? [{ ownerId: me, placeId }] : [])]) : new Map<string, Reaction>();
   const reactionOf = (owner: string) => reactions.get(reactionKey(owner, placeId)) ?? null;
   const seen = new Set<string>();
   const myCompanions = myVisits
@@ -137,37 +152,41 @@ async function PlaceDetail({ params }: { params: Promise<{ placeId: string }> })
         <h1 className="text-title font-bold tracking-tight">{place.name}</h1>
         <span className="text-body text-ink-2">{place.address}</span>
         {!place.available && <span className="text-meta text-danger">지도에 정보가 없어요. 폐업했을 수 있어요.</span>}
-        {/* 지도 앱은 동그란 마크만 오른쪽에 — 왼쪽은 근처 추천 (78, 사용자 제안) · 폰에선 앱, 없으면 웹 · 길찾기는 앱 고르기 */}
-        <div className="flex items-center justify-between gap-3 pt-3">
-          {/* 이 가게를 기준으로 근처 추천(1차 뒤 2차 · 이 동네 다른 곳) — 지도 앱들이 쓰는 '주변 맛집'으로, 버튼 모양 (78-2, 사용자 '뭔지 모르겠다') */}
+        {/* 버튼 줄 A안 (116, 사용자 '길찾기를 공유로 오해') — 아이콘 아래 글자 세 칸, 길찾기만 검정 · 지도 앱 로고는 따로 한 줄 */}
+        <div className="grid grid-cols-3 gap-2 pt-4">
+          <RouteButton links={links.directions} label="길찾기" className="flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-ink text-meta font-semibold text-white">
+            {/* 위치 화살표 — 공유 화살표(상자 위)와 모양이 겹치지 않게 */}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 11l16-7-7 16-2-7z" />
+            </svg>
+            길찾기
+          </RouteButton>
+          {/* 이 가게를 기준으로 근처 추천(1차 뒤 2차 · 이 동네 다른 곳) (78-2) */}
           <Link
             href={`/eat?at=${place.lat.toFixed(5)},${place.lng.toFixed(5)}&label=${encodeURIComponent(place.name)}`}
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-meta font-semibold whitespace-nowrap text-ink min-[360px]:pl-3"
+            className="flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-surface text-meta font-semibold text-ink"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="hidden shrink-0 min-[360px]:block" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
               <circle cx="12" cy="10" r="2.3" />
             </svg>
             주변 맛집
           </Link>
-          <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2">
-            {/* 원 자체를 앱 색으로 — 원 안에 네모 타일이 또 들어가지 않게 (78 디자인 검토) */}
-            <MapAppLink link={links.naver} label="네이버 지도에서 보기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full bg-[#03C75A]">
-              <NaverN size={15} />
+          <ShareButton variant="tile" path={sharePath.place(place.id)} title={place.name} />
+        </div>
+        {/* 그 앱에서 보기 — 길찾기와 섞이지 않게 글자 한 줄로 내림 · 누르는 칸은 44px, 원은 작게 */}
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-meta text-muted">다른 지도에서 보기</span>
+          <div className="-mr-1.5 flex items-center">
+            <MapAppLink link={links.naver} label="네이버 지도에서 보기" className="flex size-11 items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#03C75A]"><NaverN size={11} /></span>
             </MapAppLink>
-            <MapAppLink link={links.kakao} label="카카오맵에서 보기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full bg-[#FEE500]">
-              <KakaoSymbol size={20} />
+            <MapAppLink link={links.kakao} label="카카오맵에서 보기" className="flex size-11 items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#FEE500]"><KakaoSymbol size={15} /></span>
             </MapAppLink>
-            <MapAppLink link={links.google} label="구글 지도에서 보기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full border border-line bg-white">
-              <GoogleG size={20} />
+            <MapAppLink link={links.google} label="구글 지도에서 보기" className="flex size-11 items-center justify-center">
+              <span className="flex size-8 items-center justify-center rounded-full border border-line bg-white"><GoogleG size={15} /></span>
             </MapAppLink>
-            {/* 길찾기 표준 마크 — 마름모 안 꺾인 화살표(종이비행기는 '보내기'로 읽힘) */}
-            <RouteButton links={links.directions} label="길찾기" className="flex size-10 min-[360px]:size-11 items-center justify-center rounded-full bg-ink text-white">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z" />
-                <path d="M9 15v-2.5a1.5 1.5 0 0 1 1.5-1.5H15M13 9l2 2-2 2" />
-              </svg>
-            </RouteButton>
           </div>
         </div>
       </section>
@@ -177,6 +196,7 @@ async function PlaceDetail({ params }: { params: Promise<{ placeId: string }> })
         <PlaceMenu name={place.name} lat={place.lat} lng={place.lng} kakaoPlaceId={kakaoSource?.sourcePlaceId ?? null} naverPlaceId={place.sources.find((s) => s.source === "naver")?.sourcePlaceId ?? null} />
       </Suspense>
 
+      {me && (
       <section className="flex flex-col gap-2 border-b-8 border-surface px-5 pt-4 pb-5">
         <div className="flex items-center justify-between">
           <h2 className="text-section font-bold">내 평가</h2>
@@ -200,7 +220,7 @@ async function PlaceDetail({ params }: { params: Promise<{ placeId: string }> })
             <Companions people={myCompanions} />
             <MediaStrip media={myMedia} />
             {(mine.note || mine.alias) && <Memo tone="white" text={mine.note} alias={mine.alias} source={mine.noteSource} audience={effectiveNote(mine.visibility, mine.noteVisibility)} />}
-            {reactionOf(me) && <ReactionBar ownerId={me} placeId={place.id} reaction={reactionOf(me)!} mine />}
+            {reactionOf(me!) && <ReactionBar ownerId={me!} placeId={place.id} reaction={reactionOf(me!)!} mine />}
           </div>
         ) : mine ? (
           <div className="flex flex-col gap-2">
@@ -213,24 +233,41 @@ async function PlaceDetail({ params }: { params: Promise<{ placeId: string }> })
           <p className="text-meta text-muted">아직 저장하지 않은 곳이에요</p>
         )}
       </section>
+      )}
 
-      <section className="flex flex-1 flex-col px-5 pt-4 pb-4">
-        <h2 className="text-section font-bold">팔로잉 평가</h2>
-        {following.length === 0 && <p className="py-3 text-meta text-muted">팔로잉 중에는 아직 평가한 사람이 없어요</p>}
-        {following.map((r) => (
-          <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
-        ))}
-        {rest.length > 0 && (
-          <>
-            <h2 className="pt-5 text-section font-bold">다른 사람 평가</h2>
-            {rest.map((r) => (
-              <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
-            ))}
-          </>
-        )}
-      </section>
+      {me ? (
+        <section className="flex flex-1 flex-col px-5 pt-4 pb-4">
+          <h2 className="text-section font-bold">팔로잉 평가</h2>
+          {following.length === 0 && <p className="py-3 text-meta text-muted">팔로잉 중에는 아직 평가한 사람이 없어요</p>}
+          {following.map((r) => (
+            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
+          ))}
+          {rest.length > 0 && (
+            <>
+              <h2 className="pt-5 text-section font-bold">다른 사람 평가</h2>
+              {rest.map((r) => (
+                <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
+              ))}
+            </>
+          )}
+        </section>
+      ) : (
+        // 로그인 안 한 사람 — 전체 공개 평가만 한 묶음 · 팔로잉 평가는 막지 않고 알려만 준다
+        <section className="flex flex-1 flex-col px-5 pt-4 pb-4">
+          <h2 className="text-section font-bold">평가</h2>
+          {others.length === 0 && <p className="py-3 text-meta text-muted">아직 전체 공개된 평가가 없어요</p>}
+          {others.map((r) => (
+            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon />
+          ))}
+          <p className="pt-4 text-meta text-muted">로그인하면 팔로우하는 사람들의 평가도 보여요</p>
+        </section>
+      )}
 
-      <PlaceBottomBar placeId={place.id} saved={Boolean(mine)} rated={Boolean(mine && ["three", "two", "one", "notRecommended"].includes(mine.tier))} lists={lists.map((l) => ({ id: l.id, name: l.name }))} inLists={inLists} />
+      {me ? (
+        <PlaceBottomBar placeId={place.id} saved={Boolean(mine)} rated={myRated} lists={lists.map((l) => ({ id: l.id, name: l.name }))} inLists={inLists} intent={intent} />
+      ) : (
+        <PublicPlaceBar placeId={place.id} />
+      )}
     </>
   );
 }
