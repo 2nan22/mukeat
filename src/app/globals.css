@@ -308,8 +308,9 @@ html[data-ios] select {
 .ch-sangu .ch-leg-r { animation-delay: 0.18s; }
 .ch-sobok .ch-body { animation: ch-hop 3.2s ease-in-out infinite; }
 .ch-sobok .ch-shadow { animation: ch-hop-shadow 3.2s ease-in-out infinite; }
-.ch-dudu .ch-body { animation: ch-jelly 4.2s ease-in-out infinite; }
-.ch-dudu .ch-shadow { animation: ch-jelly-shadow 4.2s ease-in-out infinite; }
+/* 두두는 뽀잉뽀잉 — 크게 한 번 튀고 작게 한 번 더, 내려앉으며 말랑 (131, 사용자 '만두면 뽀잉뽀잉') */
+.ch-dudu .ch-body { animation: ch-boing 3.4s ease-in-out infinite; }
+.ch-dudu .ch-shadow { animation: ch-boing-shadow 3.4s ease-in-out infinite; }
 
 .ch.ch-grow .ch-body { animation: ch-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .ch-spark { position: absolute; left: 50%; top: 45%; width: 7%; aspect-ratio: 1; border-radius: 999px; opacity: 0; pointer-events: none; }
@@ -329,18 +330,19 @@ html[data-ios] select {
   90% { transform: translateY(0) scale(0.97, 1.03); }
 }
 @keyframes ch-hop-shadow { 0%, 58%, 100% { transform: scaleX(1); opacity: 1; } 64% { transform: scaleX(1.08); } 74% { transform: scaleX(0.7); opacity: 0.45; } 84% { transform: scaleX(1.1); opacity: 1; } }
-@keyframes ch-jelly {
-  0%, 100% { transform: scale(1, 1); }
-  10% { transform: scale(1.07, 0.93); }
-  20% { transform: scale(0.95, 1.06); }
-  30% { transform: scale(1.03, 0.97); }
-  40% { transform: scale(1, 1); }
-  66% { transform: translateY(0) scale(1.06, 0.92); }
-  74% { transform: translateY(-12%) scale(0.96, 1.05); }
-  82% { transform: translateY(0) scale(1.07, 0.93); }
-  90% { transform: scale(1, 1); }
+@keyframes ch-boing {
+  0%, 56%, 100% { transform: translateY(0) scale(1, 1); }
+  6% { transform: translateY(0) scale(1.14, 0.84); }
+  16% { transform: translateY(-22%) scale(0.9, 1.12); }
+  26% { transform: translateY(0) scale(1.16, 0.82); }
+  32% { transform: translateY(-9%) scale(0.95, 1.06); }
+  38% { transform: translateY(0) scale(1.08, 0.92); }
+  44% { transform: translateY(0) scale(0.97, 1.03); }
+  50% { transform: translateY(0) scale(1.02, 0.98); }
+  78% { transform: translateY(0) scale(1.04, 0.96); }
+  84% { transform: translateY(0) scale(0.99, 1.01); }
 }
-@keyframes ch-jelly-shadow { 0%, 66%, 100% { transform: scaleX(1); opacity: 1; } 74% { transform: scaleX(0.75); opacity: 0.5; } 82% { transform: scaleX(1.08); opacity: 1; } }
+@keyframes ch-boing-shadow { 0%, 56%, 100% { transform: scaleX(1); opacity: 1; } 6% { transform: scaleX(1.1); } 16% { transform: scaleX(0.62); opacity: 0.4; } 26% { transform: scaleX(1.14); opacity: 1; } 32% { transform: scaleX(0.84); opacity: 0.7; } 38% { transform: scaleX(1.06); opacity: 1; } }
 @keyframes ch-pop { 0% { transform: scale(0.6) translateY(6%); } 55% { transform: scale(1.12, 1.08); } 78% { transform: scale(0.97, 1.01); } 100% { transform: scale(1); } }
 @keyframes ch-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.4), calc(-50% + var(--dy) * 1.4)) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
