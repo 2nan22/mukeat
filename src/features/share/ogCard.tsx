@@ -55,6 +55,12 @@ function Mark({ h }: { h: number }) {
   );
 }
 
+// 양옆 옅은 패턴 자리 — 가운데 630 바깥(정사각으로 자르면 잘려 나가는 곳)에만. [x, y, 크기, 기울기]
+const PATTERN: [number, number, number, number][] = [
+  [56, 52, 120, -12], [196, 236, 92, 10], [64, 420, 108, 6],
+  [1024, 60, 112, 12], [930, 250, 88, -8], [1030, 430, 116, -6],
+];
+
 // 메신저 미리보기 카드 — 가운데 한 덩어리(접시 위 그림 › 제목 › 보조 줄 › 로고와 태그라인)라 정사각 · 가로 어느 쪽으로 잘려도 읽힌다
 // title 이 없으면 브랜드만 · art: public/ 아래 그림 경로 · initial: 별명 첫 글자 · meta: 보조 줄 최대 두 칸
 export async function ogCard({ title, meta = [], art, initial }: { title?: string; meta?: string[]; art?: string; initial?: string }) {
@@ -73,43 +79,50 @@ export async function ogCard({ title, meta = [], art, initial }: { title?: strin
   const plate = initial || artSrc;
   // 제목이 두 줄이 될 만큼 길면 접시를 줄여 아래 글자 로고와 겹치지 않게 (122)
   const long = [...shown].reduce((sum, ch) => sum + unit(ch), 0) * size > SAFE * 1.05;
-  const ring = long ? 176 : 232;
-  const dish = long ? 140 : 184;
+  // 크기는 디자인팀 검토 (124) — 채팅방에선 약 0.22배로 줄어 보여 정보 줄 34 · 태그라인 28 · 영문 16 · 로고 64
+  const ring = long ? 168 : 212;
+  const dish = long ? 134 : 170;
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: C.bg, color: C.ink, fontFamily: "Pretendard" }}>
+        {/* 양옆에 같은 그림을 옅게 — 다른 음식을 섞으면 그 가게 메뉴로 오해해 같은 업종 그림만 (124, 사용자 선택 A2 + 패턴) */}
+        {title &&
+          PATTERN.map(([x, y, w, r], i) => (
+            // eslint-disable-next-line @next/next/no-img-element -- 이미지 응답 안에서는 img 만 쓴다
+            <img key={i} src={artSrc ?? SYMBOL_SRC} width={artSrc ? w : w * 0.5} height={w} alt="" style={{ position: "absolute", left: x, top: y, opacity: artSrc ? 0.16 : 0.1, transform: `rotate(${r}deg)` }} />
+          ))}
         {title ? (
-          <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", width: "100%", height: "100%", padding: "30px 0 44px" }}>
+          <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", width: "100%", height: "100%", padding: "28px 0 40px" }}>
             {/* 아래 글자 로고 줄과 띄움 — 정보 줄과 붙어 보였던 것 (123) */}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, marginBottom: 36 }}>
               {plate && (
                 // 접시 둘레 옅은 원 — 위로 걸친 큰 원호는 작게 보면 그림이 잘린 것처럼 보여 없앰 (122)
-                <div style={{ width: ring, height: ring, marginBottom: long ? 10 : 18, borderRadius: 999, background: C.arc, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div style={{ width: ring, height: ring, marginBottom: long ? 10 : 16, borderRadius: 999, background: C.arc, display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ width: dish, height: dish, borderRadius: 999, background: C.plate, border: `2px solid ${C.line}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   {initial ? (
-                    <div style={{ display: "flex", fontSize: long ? 72 : 96, fontWeight: 800 }}>{initial}</div>
+                    <div style={{ display: "flex", fontSize: long ? 68 : 88, fontWeight: 800 }}>{initial}</div>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element -- 이미지 응답 안에서는 img 만 쓴다
-                    <img src={artSrc ?? ""} width={long ? 100 : 128} height={long ? 100 : 128} alt="" />
+                    <img src={artSrc ?? ""} width={long ? 96 : 120} height={long ? 96 : 120} alt="" />
                   )}
                 </div>
                 </div>
               )}
               <div style={{ display: "flex", justifyContent: "center", textAlign: "center", width: SAFE, fontSize: size, fontWeight: 800, lineHeight: 1.16, letterSpacing: size * -0.02, wordBreak: "keep-all" }}>{shown}</div>
               {meta.length > 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 14, fontSize: 28, fontWeight: 600, color: C.sub }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 14, fontSize: 34, fontWeight: 600, color: C.sub }}>
                   <div style={{ display: "flex" }}>{meta[0]}</div>
-                  {meta[1] && <div style={{ display: "flex", width: 2, height: 22, background: C.line }} />}
+                  {meta[1] && <div style={{ display: "flex", width: 2, height: 26, background: C.line }} />}
                   {meta[1] && <div style={{ display: "flex" }}>{meta[1]}</div>}
                 </div>
               )}
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 22, height: 56 }}>
-              <Mark h={56} />
-              <div style={{ display: "flex", width: 2, height: 36, background: C.line }} />
-              <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-                <div style={{ display: "flex", fontSize: 24, fontWeight: 600, color: C.sub }}>{TAGLINE.ko}</div>
-                <div style={{ display: "flex", fontSize: 13, fontWeight: 600, letterSpacing: 1.56, color: C.faint }}>{TAGLINE.en}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 24, height: 64 }}>
+              <Mark h={64} />
+              <div style={{ display: "flex", width: 2, height: 42, background: C.line }} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", fontSize: 28, fontWeight: 600, color: C.sub }}>{TAGLINE.ko}</div>
+                <div style={{ display: "flex", fontSize: 16, fontWeight: 600, letterSpacing: 1.9, color: C.faint }}>{TAGLINE.en}</div>
               </div>
             </div>
           </div>
