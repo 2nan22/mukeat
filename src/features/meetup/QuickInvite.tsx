@@ -62,7 +62,7 @@ export function QuickInvite({ meetupId, invited, memberIds }: { meetupId: string
       <ul className="flex max-h-72 flex-col overflow-y-auto">
         {(people ?? []).map((p) => (
           <li key={p.id} className="flex min-h-14 items-center gap-3 border-b border-line">
-            <Avatar name={p.nickname} size={32} />
+            <Avatar name={p.nickname} size={32} userId={p.id} />
             <span className="flex-1 truncate text-body">{p.nickname}</span>
             {joined.has(p.id) ? (
               <span className="shrink-0 text-meta text-muted">참여 중</span>

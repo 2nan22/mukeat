@@ -65,7 +65,7 @@ export function FollowButton({
               {/* 누구인지 먼저 — 프로필 동그라미 · 닉네임 가운데 (인스타그램 형식, 77) */}
               {nickname && (
                 <div className="flex justify-center pt-4">
-                  <Avatar name={nickname} size={56} />
+                  <Avatar name={nickname} size={56} userId={targetId} />
                 </div>
               )}
               <h2 id="unfollow-title" className={`pt-3 pb-2 text-section font-bold ${nickname ? "text-center" : ""}`}>

@@ -22,7 +22,7 @@ export function TasteMatches({ matches: all, title = "취향이 비슷한 사람
           {matches.map((m) => (
             <li key={m.userId} className="flex items-center gap-3 border-b border-line py-2.5 last:border-b-0">
               <Link href={`/u/${m.userId}`} className="flex min-w-0 flex-1 items-center gap-3">
-                <Avatar name={m.nickname} size={40} />
+                <Avatar name={m.nickname} size={40} userId={m.userId} />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate text-body font-bold">{m.nickname}</span>
                   <MetaLine items={[m.bothThree > 0 ? `둘 다 3숟가락 ${m.bothThree}곳` : `같이 평가한 곳 ${m.overlap}곳`, `취향 일치 ${Math.round(m.similarity * 100)}%`]} />

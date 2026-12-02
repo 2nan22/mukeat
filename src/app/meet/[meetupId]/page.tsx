@@ -103,7 +103,7 @@ function Members({ members, invitees, done = false }: { members: MeetupMember[];
             <span className="flex -space-x-2">
               {members.slice(0, 4).map((m) => (
                 <span key={m.id} className="rounded-full ring-2 ring-white">
-                  <Avatar name={m.nickname} size={24} />
+                  <Avatar name={m.nickname} size={24} userId={m.id} />
                 </span>
               ))}
             </span>
@@ -113,14 +113,14 @@ function Members({ members, invitees, done = false }: { members: MeetupMember[];
         <ul className="flex flex-col">
           {members.map((m) => (
             <li key={m.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-b-0">
-              <Avatar name={m.nickname} size={32} />
+              <Avatar name={m.nickname} size={32} userId={m.id} />
               <span className="flex-1 truncate text-body">{m.isMe ? `${m.nickname} (나)` : m.nickname}</span>
               {!done && <span className={`shrink-0 text-meta ${m.ready ? "font-semibold text-[#1f7a4d]" : "text-muted"}`}>{m.ready ? "출발지 넣음" : "출발지 아직"}</span>}
             </li>
           ))}
           {invitees.map((i) => (
             <li key={i.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-b-0">
-              <Avatar name={i.nickname} size={32} />
+              <Avatar name={i.nickname} size={32} userId={i.id} />
               <span className="flex-1 truncate text-body text-ink-2">{i.nickname}</span>
               <span className="shrink-0 text-meta text-muted">수락 기다리는 중</span>
             </li>
@@ -131,14 +131,14 @@ function Members({ members, invitees, done = false }: { members: MeetupMember[];
         <ul className="flex flex-col">
           {members.map((m) => (
             <li key={m.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-b-0">
-              <Avatar name={m.nickname} size={32} />
+              <Avatar name={m.nickname} size={32} userId={m.id} />
               <span className="flex-1 truncate text-body">{m.isMe ? `${m.nickname} (나)` : m.nickname}</span>
               {!done && <span className={`shrink-0 text-meta ${m.ready ? "font-semibold text-[#1f7a4d]" : "text-muted"}`}>{m.ready ? "출발지 넣음" : "출발지 아직"}</span>}
             </li>
           ))}
           {invitees.map((i) => (
             <li key={i.id} className="flex min-h-12 items-center gap-3 border-b border-line last:border-b-0">
-              <Avatar name={i.nickname} size={32} />
+              <Avatar name={i.nickname} size={32} userId={i.id} />
               <span className="flex-1 truncate text-body text-ink-2">{i.nickname}</span>
               <span className="shrink-0 text-meta text-muted">수락 기다리는 중</span>
             </li>

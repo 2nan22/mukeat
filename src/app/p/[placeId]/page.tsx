@@ -82,7 +82,7 @@ function OtherRow({ r, placeId, reaction, anon = false }: { r: OtherRating; plac
     <div className="flex flex-col gap-2 border-b border-line pt-3 pb-1">
       <div className="flex items-center gap-2.5">
         <Link href={`/u/${r.userId}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-          <Avatar name={r.nickname} size={40} />
+          <Avatar name={r.nickname} size={40} userId={r.userId} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-body font-bold">{r.nickname}</span>
             <MetaLine items={[`평가 ${r.ratedCount}곳`, `3숟가락 ${r.threeRatio}%`]} />

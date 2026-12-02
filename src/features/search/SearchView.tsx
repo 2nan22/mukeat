@@ -114,7 +114,7 @@ export function SearchView({ initialQuery }: { initialQuery: string }) {
         <Section title="사람">
           {result.people.map((p) => (
             <Link key={p.id} href={`/u/${p.id}`} className="flex min-h-14 items-center gap-3">
-              <Avatar name={p.nickname} size={40} />
+              <Avatar name={p.nickname} size={40} userId={p.id} />
               <span className="truncate text-body font-semibold">{p.nickname}</span>
             </Link>
           ))}

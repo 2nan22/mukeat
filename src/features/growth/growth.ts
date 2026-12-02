@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { GrowthCounts } from "@/domain/growth";
+import { branchOf, growthTotal, levelOf, type GrowthCounts } from "@/domain/growth";
+import { isCharacterId } from "@/components/growth/Character";
+import type { GrowthSnap } from "./growthClient";
 
 type Row = { ratings: number; reviews: number; media: number; areas: number; kinds: number; ranked: number; likes_points: number; list_saves: number; visits: number; imported: boolean; top_kind: string | null; growth_character: string | null };
 
@@ -21,4 +23,12 @@ export async function getMyGrowth(supabase: SupabaseClient): Promise<GrowthCount
     topKind: data.top_kind,
     character: data.growth_character,
   };
+}
+
+// 개수 › 지금 성장 값 한 덩어리 (133 · 134) — 캐릭터를 안 골랐으면 null
+export function growthSnapOf(c: GrowthCounts): GrowthSnap | null {
+  if (!isCharacterId(c.character)) return null;
+  const total = growthTotal(c);
+  const lv = levelOf(total);
+  return { character: c.character, total, level: lv.level, stage: lv.stage, into: lv.into, need: lv.need, max: lv.max, branch: branchOf(c.topKind, lv.stage) };
 }
