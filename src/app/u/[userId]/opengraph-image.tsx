@@ -11,5 +11,6 @@ export const contentType = "image/png";
 export default async function Image({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const person = await getPerson(createSupabaseAnonClient(), userId);
-  return ogCard({ title: person ? `${honor(person.nickname)}의 맛집 지도` : "먹킷", sub: "먹킷에서 평가와 리스트 보기" });
+  if (!person) return ogCard({});
+  return ogCard({ title: `${honor(person.nickname)}의 맛집 지도`, meta: ["평가와 리스트"], initial: [...person.nickname][0] });
 }

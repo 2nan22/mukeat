@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/">): Promis
   const placeId = typeof next === "string" ? /^\/p\/([0-9a-f-]{36})$/.exec(next)?.[1] : undefined;
   const place = placeId ? await getPlace(createSupabaseAnonClient(), placeId) : null;
   if (!place) return {};
-  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 먹킷에서 아는 사람들의 평가를 확인해 보세요`;
+  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 아는 사람이 먹어 봤는지 먹킷에서 봐요`;
   return { title: place.name, description, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
 }
 

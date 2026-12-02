@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[userId]">): Pr
   const person = await loadPerson(userId);
   if (!person) return { title: "프로필" };
   const title = `${honor(person.nickname)}의 맛집 지도`;
-  const description = "먹킷에서 평가와 리스트를 확인해 보세요";
+  const description = `${honor(person.nickname)}이 먹어 본 곳을 먹킷에서 같이 봐요`;
   return { title, description, openGraph: { title, description, type: "profile" } };
 }
 

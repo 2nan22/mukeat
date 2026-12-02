@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { TAGLINE, Wordmark } from "@/components/brand/Wordmark";
 import { ImportArt, RateArt, TrustArt } from "./IntroArt";
 
 // 시작하기 화면 소개 3장 — 가져오기 → 내 기준으로 평가 → 믿는 사람의 평가. 옆으로 넘긴다 (자동 넘김 없음)
@@ -60,7 +60,7 @@ export function IntroSlides() {
     <section aria-roledescription="캐러셀" aria-label="서비스 소개" onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2.5 px-6 pt-5 [@media(max-height:700px)]:pt-3">
         <Wordmark size="sm" />
-        <span className="text-caption text-muted">아는 사람의 맛집 지도</span>
+        <span className="text-caption text-muted">{TAGLINE.ko}</span>
       </div>
       <div
         ref={track}

@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { ONE_LINER } from "@/components/brand/Wordmark";
 
 // 홈 화면에 추가 — iPhone 은 홈 화면 앱에서만 웹 푸시를 받는다
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "먹킷",
     short_name: "먹킷",
-    description: "광고도 별점 평균도 없는, 아는 사람들의 맛집 지도",
+    description: ONE_LINER,
     start_url: "/home",
     scope: "/",
     display: "standalone",
