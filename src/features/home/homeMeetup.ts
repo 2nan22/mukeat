@@ -49,40 +49,39 @@ export async function getHomeMeetup(supabase: SupabaseClient, me: string, now = 
   };
 }
 
-export type ActionTile = { href: string; icon: "eat" | "people" | "mail" | "calendar"; title: string; sub: string; primary: boolean };
+// 도구 네 칸 (128, A안) — 주황은 하나: 기본은 뭐 먹지, 저장 0곳이면 가져오기 카드가 주황이라 네 칸 모두 회색
+export type ToolTile = { href: string; icon: "eat" | "people" | "list" | "import"; title: string; primary: boolean };
 
-// 두 칸 (96, E2) — 주황은 하나: 답하지 않은 초대가 있으면 약속 칸, 아니면 뭐 먹지 · 저장 0곳이면 가져오기 카드가 주황이라 둘 다 테두리
-export function homeTiles({ meetup, wantToGo, empty, now = Date.now() }: { meetup: HomeMeetup; wantToGo: number; empty: boolean; now?: number }): [ActionTile, ActionTile] {
-  const invited = meetup.invites.count > 0;
-  const eat: ActionTile = {
-    href: "/eat",
-    icon: "eat",
-    title: "여기서 뭐 먹지",
-    sub: wantToGo > 0 ? "가고 싶은 곳에서 골라요" : "아는 사람 평가에서 골라요",
-    primary: !empty && !invited,
-  };
-  let meet: ActionTile;
-  if (invited) {
-    meet = {
-      href: meetup.invites.count === 1 && meetup.invites.meetupId ? `/meet/${meetup.invites.meetupId}` : "/meet",
+export function homeTools({ empty }: { empty: boolean }): ToolTile[] {
+  return [
+    { href: "/eat", icon: "eat", title: "뭐 먹지", primary: !empty },
+    { href: "/meet/new", icon: "people", title: "약속 잡기", primary: false },
+    { href: "/lists/new", icon: "list", title: "새 리스트", primary: false },
+    { href: "/import", icon: "import", title: "가져오기", primary: false },
+  ];
+}
+
+// 네 칸 아래 알림 줄 (128) — 답할 것(초대 · 함께 방문 요청)은 '보기' 알약, 다음 약속은 안내 줄 · 없으면 아무것도
+export type HomeNotice = { href: string; icon: "mail" | "people" | "calendar"; text: string; answer: boolean };
+
+export function homeNotices({ meetup, visitTags, now = Date.now() }: { meetup: HomeMeetup; visitTags: number; now?: number }): HomeNotice[] {
+  const out: HomeNotice[] = [];
+  const { invites, next } = meetup;
+  if (invites.count > 0) {
+    const one = invites.count === 1;
+    out.push({
+      href: one && invites.meetupId ? `/meet/${invites.meetupId}` : "/meet",
       icon: "mail",
-      title: "약속 초대 보기",
-      sub: meetup.invites.count > 1 ? `받은 초대 ${meetup.invites.count}개` : meetup.invites.host ? `${meetup.invites.host}님이 보냈어요` : "받은 초대 1개",
-      primary: !empty,
-    };
-  } else if (meetup.next) {
-    const n = meetup.next;
-    const when = meetShort(n.startsAt, now);
-    meet = {
-      href: `/meet/${n.id}`,
-      icon: "calendar",
-      // 이름이 없으면 상세 · 목록과 같은 자동 이름
-      title: n.title ?? autoMeetupTitle(PURPOSE_LABEL[n.purpose], n.others),
-      sub: `${when ? `${when.day} ${when.part} ${when.clock}` : "시간 미정"}, ${n.others.length > 0 ? `${n.others.length}명과 함께` : "아직 혼자예요"}`,
-      primary: false,
-    };
-  } else {
-    meet = { href: "/meet/new", icon: "people", title: "약속 잡기", sub: "만날 곳 함께 정하기", primary: false };
+      text: one && invites.host ? `${invites.host}님이 약속에 초대했어요` : `받은 약속 초대 ${invites.count}개`,
+      answer: true,
+    });
   }
-  return [eat, meet];
+  if (visitTags > 0) out.push({ href: "/visits", icon: "people", text: `함께 방문 요청 ${visitTags}개`, answer: true });
+  if (next) {
+    const when = meetShort(next.startsAt, now);
+    // 이름이 없으면 상세 · 목록과 같은 자동 이름
+    const title = next.title ?? autoMeetupTitle(PURPOSE_LABEL[next.purpose], next.others);
+    out.push({ href: `/meet/${next.id}`, icon: "calendar", text: `${when ? `${when.day} ${when.part} ${when.clock}` : "시간 미정"}, ${title}`, answer: false });
+  }
+  return out;
 }

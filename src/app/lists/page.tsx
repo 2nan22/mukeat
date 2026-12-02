@@ -21,13 +21,7 @@ export const metadata = { title: "리스트" };
 export default function ListsPage({ searchParams }: PageProps<"/lists">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <AppHeader kind="tab" title="리스트" right={
-          <Link href="/lists/new" aria-label="새 리스트 만들기" className="flex size-11 items-center justify-center">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </Link>
-        } />
+      <AppHeader kind="tab" title="리스트" />
       <Suspense fallback={<ListSkeleton />}>
         <ListsContent searchParams={searchParams} />
       </Suspense>
@@ -121,6 +115,15 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
         <>
         <section className="flex flex-col">
           <h2 className="mb-1 text-[16px] font-bold">내 리스트</h2>
+          {/* 만들기는 머리 + 아이콘 대신 글자 줄로 맨 위에 (128, 카카오맵 · 네이버 지도 저장 탭처럼) */}
+          <Link href="/lists/new" className="flex min-h-16 items-center gap-3.5 border-b border-line py-2 text-body font-semibold">
+            <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-line-strong text-ink-2">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            새 리스트 만들기
+          </Link>
           {lists.map((l) => (
             <Link key={l.id} href={`/lists/${l.id}`} className="flex min-h-20 items-center gap-3.5 border-b border-line py-3 last:border-b-0">
               {thumbs.get(l.id) ? (
@@ -141,26 +144,15 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
               </svg>
             </Link>
           ))}
-          {/* 저장한 리스트가 있으면 빈 안내는 한 줄로 — 아래 칸을 밀어내지 않게 */}
-          {lists.length === 0 && saved.length > 0 && (
-            <Link href="/lists/new" className="flex h-11 items-center text-meta text-muted">
-              아직 만든 리스트가 없어요<span className="ml-2 font-semibold text-ink">새 리스트 만들기</span>
-            </Link>
-          )}
           {lists.length === 0 && saved.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               {/* 빈 화면에 내 캐릭터 — 눈 깜빡임만 (133) */}
               <MyCharacter size={88} calm />
               <span className="text-body font-semibold">아직 만든 리스트가 없어요</span>
               <span className="text-meta text-muted">지역, 음식 종류, 테마로 저장한 곳을 묶어 보세요</span>
-              <div className="flex gap-2">
-                <Link href="/lists/new" className="flex h-11 items-center rounded-btn-m bg-brand-soft px-4 text-body font-bold text-brand">
-                  새 리스트 만들기
-                </Link>
-                <Link href="/import" className="flex h-11 items-center rounded-btn-m bg-surface px-4 text-body font-bold text-ink">
-                  리스트 가져오기
-                </Link>
-              </div>
+              <Link href="/import" className="flex h-11 items-center rounded-btn-m bg-surface px-4 text-body font-bold text-ink">
+                리스트 가져오기
+              </Link>
             </div>
           )}
         </section>

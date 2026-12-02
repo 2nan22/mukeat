@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { ListThumb, topCuisines } from "@/components/ui/ListThumb";
+import { MetaLine } from "@/components/ui/MetaLine";
+import type { Cuisine } from "@/domain/cuisine";
+import { VISIBILITY_LABEL, type ListSummary, type ListThumb as Thumb } from "@/features/lists/lists";
+import type { SavedList } from "@/features/share/savedLists";
+import type { RecentList } from "@/features/social/social";
+import { SectionHead } from "./HomeSections";
+
+const MAX = 10;
+
+// 홈 리스트 카드 — 내 리스트 · 저장한 리스트 · 많이 저장된 리스트 같은 모양
+export function ListCard({ href, name, photos, cuisines, meta, fresh = 0 }: { href: string; name: string; photos: string[]; cuisines: Cuisine[]; meta: (string | null | undefined)[]; fresh?: number }) {
+  return (
+    <Link href={href} className="flex w-32 flex-col gap-1">
+      <ListThumb size="card" photos={photos} cuisines={cuisines} />
+      <span className="mt-1 truncate text-body font-bold tracking-[-0.015em]">{name}</span>
+      <MetaLine items={meta} />
+      {fresh > 0 && (
+        <span className="flex items-center gap-1 text-caption font-bold text-ink">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
+          새로 추가된 곳 {fresh}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+// 내 리스트 (128) — 만든 리스트와 저장한 리스트를 한 줄에. 저장한 리스트에 새로 담긴 곳이 있으면 맨 앞
+// 하나도 없으면 만들기 안내 한 줄 — 위 '새 리스트' 칸과 같은 곳으로
+export function MyListsRow({ lists, thumbs, saved }: { lists: ListSummary[]; thumbs: Map<string, Thumb>; saved: SavedList[] }) {
+  const fresh = saved.filter((l) => l.newCount > 0);
+  const rest = saved.filter((l) => l.newCount === 0);
+  const cards = [
+    ...fresh.map((l) => savedCard(l)),
+    ...lists.map((l) => (
+      <ListCard
+        key={l.id}
+        href={`/lists/${l.id}`}
+        name={l.name}
+        photos={thumbs.get(l.id)?.photos ?? []}
+        cuisines={thumbs.get(l.id)?.cuisines ?? []}
+        meta={[`${l.count}곳`, VISIBILITY_LABEL[l.visibility]]}
+      />
+    )),
+    ...rest.map((l) => savedCard(l)),
+  ].slice(0, MAX);
+  return (
+    <section className="flex flex-col gap-2.5">
+      <SectionHead title="내 리스트" more="/lists" />
+      {cards.length > 0 ? (
+        <ul className="relative flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+          {cards.map((c) => (
+            <li key={c.key} className="shrink-0">
+              {c}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Link href="/lists/new" className="mx-5 flex min-h-14 items-center justify-between gap-3 rounded-[14px] bg-surface px-4 text-body">
+          <span className="text-muted">지역, 음식 종류, 테마로 묶어 보세요</span>
+          <span className="shrink-0 font-bold">새 리스트 만들기</span>
+        </Link>
+      )}
+    </section>
+  );
+}
+
+function savedCard(l: SavedList) {
+  return <ListCard key={`s:${l.id}`} href={`/l/${l.id}`} name={l.name} photos={[]} cuisines={l.cuisines} meta={[l.ownerNickname, "저장함"]} fresh={l.newCount} />;
+}
+
+// 저장된 리스트가 하나라도 있으면 '요즘 많이 저장된', 아직 없으면 '새로 올라온' — 제목이 사실과 맞게
+export function RecentLists({ lists, covers = {} }: { lists: RecentList[]; covers?: Record<string, string> }) {
+  if (lists.length === 0) return null;
+  const popular = lists.some((l) => (l.saves ?? 0) > 0);
+  return (
+    <section className="flex flex-col gap-2.5">
+      <SectionHead title={popular ? "요즘 많이 저장된 리스트" : "새로 올라온 리스트"} more="/lists/popular" />
+      <ul className="relative flex gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+        {lists.slice(0, 6).map((l) => (
+          <li key={l.id} className="shrink-0">
+            <ListCard
+              href={`/l/${l.id}`}
+              name={l.name}
+              photos={l.points.flatMap((p) => (covers[p.placeId] ? [covers[p.placeId]] : [])).slice(0, 4)}
+              cuisines={topCuisines(l.points)}
+              meta={[l.ownerNickname, l.saves ? `${l.saves}명 저장` : null]}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
