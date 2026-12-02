@@ -293,21 +293,57 @@ html[data-ios] select {
   font-size: max(16px, 1em);
 }
 
-/* 움직이는 캐릭터 (129) — components/growth/CharacterMotion · 동작 줄이기면 멈춤 */
+/* 움직이는 캐릭터 (129 · 130) — components/growth/CharacterMotion · 동작 줄이기면 멈춤
+   상구 흔들흔들 · 다리 콩콩 / 소복이 통통 점프 / 두두 말랑 흔들 · 가끔 점프 / 따뜻한 음식은 김 */
 .ch { position: relative; display: inline-block; flex-shrink: 0; }
 .ch-art, .ch-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.ch .ch-body { transform-box: fill-box; transform-origin: 50% 100%; animation: ch-breathe 3.4s ease-in-out infinite; }
-.ch .ch-shadow { transform-box: fill-box; transform-origin: 50% 50%; animation: ch-shadow 3.4s ease-in-out infinite; }
-.ch .ch-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: ch-blink 5.2s ease-in-out infinite 1.2s; }
-.ch.ch-grow .ch-body { animation: ch-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1), ch-breathe 3.4s ease-in-out 0.9s infinite; }
+.ch .ch-body, .ch .ch-shadow, .ch .ch-eyes, .ch .ch-wisp, .ch [class^="ch-leg"] { transform-box: fill-box; }
+.ch .ch-body { transform-origin: 50% 100%; animation: ch-breathe 3.4s ease-in-out infinite; }
+.ch .ch-shadow { transform-origin: 50% 50%; animation: ch-shadow 3.4s ease-in-out infinite; }
+.ch .ch-eyes { transform-origin: 50% 50%; animation: ch-blink 5.2s ease-in-out 1.2s infinite; }
+.ch .ch-wisp { transform-origin: 50% 100%; animation: ch-steam 2.4s ease-in-out infinite; }
+
+.ch-sangu .ch-body { animation: ch-sway 3s ease-in-out infinite; }
+.ch-sangu .ch-leg-l, .ch-sangu .ch-leg-r { transform-origin: 50% 0%; animation: ch-step 3s ease-in-out infinite; }
+.ch-sangu .ch-leg-r { animation-delay: 0.18s; }
+.ch-sobok .ch-body { animation: ch-hop 3.2s ease-in-out infinite; }
+.ch-sobok .ch-shadow { animation: ch-hop-shadow 3.2s ease-in-out infinite; }
+.ch-dudu .ch-body { animation: ch-jelly 4.2s ease-in-out infinite; }
+.ch-dudu .ch-shadow { animation: ch-jelly-shadow 4.2s ease-in-out infinite; }
+
+.ch.ch-grow .ch-body { animation: ch-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .ch-spark { position: absolute; left: 50%; top: 45%; width: 7%; aspect-ratio: 1; border-radius: 999px; opacity: 0; pointer-events: none; }
 .ch.ch-grow .ch-spark { animation: ch-spark 0.85s ease-out both; }
+
 @keyframes ch-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.035) translateY(-1%); } }
 @keyframes ch-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(0.94); opacity: 0.8; } }
 @keyframes ch-blink { 0%, 88%, 100% { transform: scaleY(1); } 92% { transform: scaleY(0.12); } 96% { transform: scaleY(1); } }
+@keyframes ch-steam { 0% { opacity: 0; transform: translateY(2px) scaleY(0.6); } 30% { opacity: 0.9; } 70% { opacity: 0.6; } 100% { opacity: 0; transform: translateY(-5px) scaleY(1.15) translateX(0.6px); } }
+@keyframes ch-sway { 0%, 100% { transform: rotate(0deg); } 12% { transform: rotate(-3deg) translateY(-2%); } 24% { transform: rotate(3deg); } 36% { transform: rotate(-2deg) translateY(-2%); } 48%, 90% { transform: rotate(0deg); } }
+@keyframes ch-step { 0%, 48%, 100% { transform: rotate(0deg); } 12% { transform: rotate(-10deg); } 24% { transform: rotate(8deg); } 36% { transform: rotate(-6deg); } }
+@keyframes ch-hop {
+  0%, 58%, 100% { transform: translateY(0) scale(1, 1); }
+  64% { transform: translateY(0) scale(1.08, 0.88); }
+  74% { transform: translateY(-18%) scale(0.95, 1.07); }
+  84% { transform: translateY(0) scale(1.1, 0.9); }
+  90% { transform: translateY(0) scale(0.97, 1.03); }
+}
+@keyframes ch-hop-shadow { 0%, 58%, 100% { transform: scaleX(1); opacity: 1; } 64% { transform: scaleX(1.08); } 74% { transform: scaleX(0.7); opacity: 0.45; } 84% { transform: scaleX(1.1); opacity: 1; } }
+@keyframes ch-jelly {
+  0%, 100% { transform: scale(1, 1); }
+  10% { transform: scale(1.07, 0.93); }
+  20% { transform: scale(0.95, 1.06); }
+  30% { transform: scale(1.03, 0.97); }
+  40% { transform: scale(1, 1); }
+  66% { transform: translateY(0) scale(1.06, 0.92); }
+  74% { transform: translateY(-12%) scale(0.96, 1.05); }
+  82% { transform: translateY(0) scale(1.07, 0.93); }
+  90% { transform: scale(1, 1); }
+}
+@keyframes ch-jelly-shadow { 0%, 66%, 100% { transform: scaleX(1); opacity: 1; } 74% { transform: scaleX(0.75); opacity: 0.5; } 82% { transform: scaleX(1.08); opacity: 1; } }
 @keyframes ch-pop { 0% { transform: scale(0.6) translateY(6%); } 55% { transform: scale(1.12, 1.08); } 78% { transform: scale(0.97, 1.01); } 100% { transform: scale(1); } }
 @keyframes ch-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.4), calc(-50% + var(--dy) * 1.4)) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .ch .ch-body, .ch .ch-shadow, .ch .ch-eyes { animation: none !important; }
+  .ch .ch-body, .ch .ch-shadow, .ch .ch-eyes, .ch .ch-wisp, .ch [class^="ch-leg"] { animation: none !important; }
   .ch-spark { display: none; }
 }
