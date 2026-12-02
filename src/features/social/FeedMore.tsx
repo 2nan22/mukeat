@@ -60,7 +60,7 @@ export function FeedMore({ first, shown, seenAt, viewerId, pageSize }: { first: 
     <>
       {visible.map(({ rating, reaction }, i) => (
         <Fragment key={`${rating.ownerId}:${rating.placeId}`}>
-          {i === divider && <FeedDivider none={false} />}
+          {i === divider && <FeedDivider />}
           <RatingCard rating={rating} showOwner viewerId={viewerId} reaction={reaction} />
         </Fragment>
       ))}
