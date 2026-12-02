@@ -6,7 +6,7 @@ export type RouteApp = "kakao" | "naver" | "google";
 const KAKAO_PACKAGE = "net.daum.android.map";
 const NAVER_PACKAGE = "com.nhn.android.nmap";
 // 네이버 지도 앱 주소는 부른 쪽 이름(appname)이 필요 — 웹 주소를 쓴다
-const NAVER_APPNAME = "https://mukkit-app.vercel.app";
+const NAVER_APPNAME = "https://mukeat.com";
 
 function intent(path: string, scheme: string, pkg: string, web: string): string {
   return `intent://${path}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${encodeURIComponent(web)};end`;

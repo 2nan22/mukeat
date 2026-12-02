@@ -33,7 +33,7 @@ export function isProtectedPath(pathname: string): boolean {
 export function safeNextPath(next: string | null): string {
   // 제어 문자 · 역슬래시는 브라우저가 지우거나 바꿔 다른 사이트 주소로 풀 수 있어 통째로 거절
   if (!next || !next.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(next)) return SIGNED_IN_HOME;
-  const base = "http://mukkit.invalid";
+  const base = "http://mukeat.invalid";
   let url: URL;
   try {
     url = new URL(next, base);

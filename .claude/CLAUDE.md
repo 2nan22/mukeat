@@ -1,4 +1,4 @@
-# CLAUDE.md — 먹킷 (구 마이슐랭 · GitHub 2nan22/mukkit · 로컬 폴더 2026_mukkit)
+# CLAUDE.md — 먹킷 MUKEAT (구 마이슐랭 · GitHub 2nan22/mukeat · 운영 https://mukeat.com · 로컬 폴더 2026_mukkit)
 
 ## 공통 지침 — Vault 정본 참조
 
@@ -104,7 +104,7 @@
 ✓ 약속 화면 두 단계 — 담는 시트(추천 · 검색) · 만날 동네 접기 · 코스 기준 시간 · 동네 비교 · 약속 뒤 다녀온 곳 (112 ~ 114) — 운영 배포 2026-11-29 https://claude.ai/artifact/C1M6NjmfqBJxAfJxHBe4ph
 ✓ 공유 버튼 — 가게 상세 · 프로필 · 내 정보 · 공유 리스트 · 링크 미리보기 (115) — 운영 배포 2026-12-02
 ✓ 가게 상세 버튼 줄 A안 (116) · 가게 상세 로그인 없이 보기 · 로그인 시트 · 이어 하기 (117) · 약관 제6조 전체 공개는 비회원도 봄 TERMS_VERSION 2026-12-02 (118) — 운영 배포 2026-12-02 https://claude.ai/artifact/37b6bW3Ma46vy4dNpuEMDw (시안 · 조사)
-✓ 가게 미리보기 그림 누락 고침 · 미리보기 카드 다시 디자인 · 영문 MUKEAT · 한 줄 소개 · 태그라인 '같이 채우는 음식 버킷리스트' (119 ~ 121) — dev, 운영 배포 전 https://claude.ai/artifact/8QuTPuizsQmG8sR8YjEUDj
+✓ 가게 미리보기 그림 누락 고침 · 미리보기 카드 다시 디자인 · 영문 MUKEAT · 한 줄 소개 · 태그라인 '같이 채우는 음식 버킷리스트' (119 ~ 121) · 카드 A2 + 패턴 (122 ~ 124) · 운영 그림 500 고침 (125) — 운영 배포 2026-12-02 https://claude.ai/artifact/8QuTPuizsQmG8sR8YjEUDj
 ~ 다음: 출시 준비 때 R09 나머지 · R12 · 예전 사진 작은 판 변환(scripts/make-thumbs.mjs) · pgTAP qa_security 고치기 (.claude/prompts/97_full_qa.md)
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
@@ -116,6 +116,7 @@
     - 로컬 폴더 2026_mychelin → 2026_mukkit (2026-11-24, 사용자 요청) · 옛 이름은 바로가기(심볼릭 링크)로 남김 — 열려 있던 편집기 · 세션이 끊기지 않게, 다 닫은 뒤 지워도 됨 · 로컬 Supabase 는 config.toml project_id(mychelin) 그대로라 컨테이너 · 데이터 유지
     - 외부 이름 (2026-11-23): GitHub 2nan22/mukkit · Vercel 프로젝트 mukkit · 운영 주소 https://mukkit-app.vercel.app (mukkit.vercel.app 은 남이 씀 'Eater 먹킷리스트') · 옛 주소 mychelin-bice.vercel.app 은 Vercel · Supabase Redirect URLs 에서 삭제(2026-11-23, 상표 연상 정리) · 카카오 사이트 도메인의 옛 주소는 사용자가 삭제 · Supabase 프로젝트 '먹킷 MUKKIT'(3자 이상 규칙) · Supabase Site URL · Redirect URLs 새 주소만
     - 상표(KIPRIS) · 구글플레이는 확인 못 함 — 출시 전 변리사 확인. 비슷한 기능의 경쟁 앱 '냠(NYAM)' 있음 · 앱스토어에 '맛슐랭(MatChelin)' 있음
+- 도메인 mukeat.com (127, 사용자 2026-12-03 Cloudflare 구매) — Vercel 연결(@ CNAME vercel-dns · www › mukeat.com 리다이렉트, DNS only) · 옛 주소 mukkit-app.vercel.app 은 이미 보낸 링크 때문에 유지 · GitHub 저장소 2nan22/mukkit › 2nan22/mukeat (127) · 코드 안 mukkit 이름도 mukeat(기기 저장 키는 옛 키를 한 번 이어 받음) · 남은 것: Vercel 프로젝트 이름 · 카카오 · 네이버 앱 이름 · 로컬 폴더(세션 끝난 뒤) · 구글 OAuth 앱 프로덕션 게시(테스트 상태라 테스트 사용자만 구글 로그인 되던 것) · Search Console 도메인 확인(Cloudflare TXT, 지우지 말 것) · 브랜드 인증 뒤 구글 로그인 화면 '먹킷(mukeat)'(2026-12-03 확인)
 - 영문 표기 MUKEAT (120, 사용자 2026-12-02 'Mukkit -> mukeat', 도메인 mukeat.com 후보 · 아직 안 삼) — 교체 지점 Wordmark.tsx BRAND_NAME_EN · TAGLINE · ONE_LINER. 운영 주소 · GitHub · Vercel · 기기 저장 키(mukkit-*) · 결산 파일 이름은 그대로
 - 브랜드 표기 — 주황 수저 심볼 + 한글 '먹킷' 크게 · 영문(지금 MUKEAT) 작게 두 줄 (44, 사용자 결정 2026-11-23 B안 — 영문만이면 '무킷'으로 읽힘). 두 줄 묶음의 위 · 아래를 심볼 높이에 맞추고 두 줄 너비를 같게 · 앱 아이콘은 입체 그대로(1안). 입체 앱 아이콘은 홈 화면 아이콘에만, 실행 화면은 흰 바탕 + 투명 바탕 심볼(manifest any 아이콘)
 - 네이버 가져오기 — 공개 범위 '일부 공개' · '전체 공개' 리스트의 공유 링크로 로그인 없이 수집 (비공식 내부 API)
@@ -249,6 +250,7 @@
     - 코스가 있으면 1단계(만날 동네) 한 줄로 접힘 · 시간 카드는 만날 곳(없으면 1차)까지 meetup_point_times(transit_legs 캐시, 지점 칸 0.001°) · '다른 동네와 비교하기' 시트 · '코스 동네' 칩은 따로 안 둠
     - 끝난 약속은 1 · 2단계 숨김 · '다녀온 곳' 카드 맨 위(평가하기 · 고치기, 기록 없으면 기록하기 한 줄) · 코스는 '코스였던 곳 보기' 접은 줄
 - 공유 미리보기 카드 (120) — 가운데 정렬 한 틀(카카오톡 정사각 자름 대비) · 접시 위 업종 그림 · 프로필은 별명 첫 글자 · 아래 글자 로고 + 태그라인 · 장소 사진 · 평가 없음 · 그림 주소도 로그인 없이(/p/[id]/opengraph-image)
+    - 서버에서 읽는 글꼴은 assets/fonts 복사본(ExtraBold · SemiBold, OFL) — node_modules/pretendard 는 pnpm 바로가기라 운영 함수 묶음에서 못 읽어 500 · next.config outputFileTracingIncludes 로 글꼴 · public/food 포함 (125)
     - 124 (사용자 선택, 디자인팀 시안 5개 https://claude.ai/artifact/BepTmhZwG3fHdbP2gfMUwZ) — 접시 둘레 옅은 원(위로 걸친 원호는 잘린 그림처럼 보여 없앰) · 양옆에 같은 업종 그림만 옅게(다른 음식은 메뉴 오해, 가운데 630 바깥) · 채팅방 크기 약 0.22배 기준 글자 정보 줄 34 · 태그라인 28 · 영문 16 · 로고 64 · 제목 두 줄이면 접시 줄임
 - 공유 (115, 사용자 요청 2026-12-02 · Fable 팀장) — components/ui/ShareButton 하나(모양 icon · float · bar) · 아이콘은 상자 위 화살표 · 폰은 시스템 공유 창, 아니면 링크 복사 + 위쪽 알림
     - 가게 상세(머리 오른쪽 위 흰 원) · 프로필 · 내 정보 · 전체 공개 /l 에만 · 약속 · 댓글 · 피드 카드는 뺌(초대가 대신 · 공개 범위로 못 보는 링크)

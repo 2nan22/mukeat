@@ -36,7 +36,7 @@ Vercel(앱) + Supabase 호스팅(DB · 인증 · 사진). 둘 다 **서울** —
 
 ## 3. Vercel
 
-1. vercel.com › Add New › Project › GitHub `2nan22/mukkit` 가져오기 (2026-11-23 mychelin 에서 이름 변경)
+1. vercel.com › Add New › Project › GitHub `2nan22/mukeat` 가져오기 (2026-11-23 mychelin › mukkit, 2026-12-03 mukkit › mukeat 이름 변경) · 운영 도메인 mukeat.com (Cloudflare)
 2. Production Branch: `main` (Settings › Git)
 3. Environment Variables (Production)
 
