@@ -1,6 +1,6 @@
-import { CHOPSTICKS, MARK, SPOON_HEAD, SPOON_STICK, SYMBOL_VIEWBOX, TAGLINE } from "./Wordmark";
+import { BRAND_NAME_EN, CHOPSTICKS, MARK, SPOON_HEAD, SPOON_STICK, SYMBOL_VIEWBOX, TAGLINE } from "./Wordmark";
 
-// 처음 들어올 때 한 번 — 가운데에 수저가 놓이고, 심볼이 비켜서며 '먹킷 / MUKKIT' 이 펼쳐지고, 아래에 태그라인이 떠오른다 (약 2.7초 · 누르면 바로 넘어감)
+// 처음 들어올 때 한 번 — 가운데에 수저가 놓이고, 심볼이 비켜서며 '먹킷 / MUKEAT' 이 펼쳐지고, 아래에 태그라인이 떠오른다 (약 2.7초 · 누르면 바로 넘어감)
 // 2.3초에 화면이 아직 불러오는 중([data-loading])이면 다 그려질 때까지 남는다(최대 5초) — 실행 화면 뒤에 회색 틀 · 로딩이 한 번 더 나오지 않게 (65)
 // 보일지는 그리기 전에 아래 스크립트가 정한다: 홈 화면 앱으로 열었거나 시작 · 홈 화면으로 들어온 세션의 첫 화면만
 // 휴대폰 실행 화면은 빈 흰 화면(public/splash-512.png 투명) — 심볼은 이 애니메이션에서 처음 나온다
@@ -30,7 +30,7 @@ export function LaunchSplash() {
             먹킷
           </span>
           <span className="launch-en" style={{ fontSize: m.en }}>
-            MUKKIT
+            {BRAND_NAME_EN}
           </span>
         </span>
       </div>
