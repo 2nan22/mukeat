@@ -62,7 +62,7 @@ const SPARKS: [number, number, string][] = [
   [-46, -30, "#f5b72e"], [44, -36, "#c8410b"], [-52, 10, "#c8410b"], [50, 6, "#f5b72e"], [-20, -52, "#6aa84f"], [24, -54, "#f5b72e"],
 ];
 
-export function CharacterMotion({ src, size, character, seenKey, celebrate, hot }: { src: string; size: number; character: string; seenKey: string; celebrate: boolean; hot: boolean }) {
+export function CharacterMotion({ src, size, character, seenKey, celebrate, hot, calm = false }: { src: string; size: number; character: string; seenKey: string; celebrate: boolean; hot: boolean; calm?: boolean }) {
   const [svg, setSvg] = useState<string | null>(null);
   const box = useRef<HTMLSpanElement>(null);
 
@@ -102,7 +102,7 @@ export function CharacterMotion({ src, size, character, seenKey, celebrate, hot 
   }, [celebrate, svg, seenKey]);
 
   return (
-    <span ref={box} className={`ch ch-${character}`} style={{ width: size, height: size }} aria-hidden="true">
+    <span ref={box} className={`ch ch-${character}${calm ? " ch-calm" : ""}`} style={{ width: size, height: size }} aria-hidden="true">
       {svg ? (
         <span className="ch-art" dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (

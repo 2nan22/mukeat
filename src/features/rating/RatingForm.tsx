@@ -1,5 +1,6 @@
 "use client";
 
+import { requestGrowthCheck } from "@/features/growth/growthClient";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useLeave } from "@/lib/nav/useLeave";
@@ -68,6 +69,8 @@ export function RatingForm({ place, next, userId, visits, menuOptions, defaultVi
   const [compare, setCompare] = useState<ReturnType<typeof compareScope> | null>(null);
   useEffect(() => {
     if (!state.saved) return;
+    // 저장 직후 경험치 줄 — 화면을 옮긴 뒤 GrowthWatcher 가 확인 (133)
+    requestGrowthCheck();
     // 다녀온 등급으로 저장했을 때만 기억 (가고 싶은 곳 저장은 공개 범위를 고른 게 아님)
     if (RATED.includes(tier)) {
       try {

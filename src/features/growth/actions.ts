@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isCharacterId } from "@/components/growth/Character";
+import { branchOf, growthTotal, levelOf } from "@/domain/growth";
+import { getMyGrowth } from "./growth";
+import type { GrowthSnap } from "./growthClient";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -18,4 +21,16 @@ export async function chooseCharacter(id: string): Promise<{ error?: string }> {
   revalidatePath("/my");
   revalidatePath("/my/growth");
   return {};
+}
+
+// 지금 성장 값 한 번 — 저장 직후 경험치 줄 · 단계 오름 시트용 (133). 로그인 안 했거나 캐릭터를 안 골랐으면 null
+export async function growthSnapshot(): Promise<GrowthSnap | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims?.sub) return null;
+  const c = await getMyGrowth(supabase).catch(() => null);
+  if (!c || !isCharacterId(c.character)) return null;
+  const total = growthTotal(c);
+  const lv = levelOf(total);
+  return { character: c.character, total, level: lv.level, stage: lv.stage, into: lv.into, need: lv.need, max: lv.max, branch: branchOf(c.topKind, lv.stage) };
 }
