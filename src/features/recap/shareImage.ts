@@ -1,5 +1,5 @@
 import { CUISINE_LABEL } from "@/domain/cuisine";
-import { CHOPSTICKS, SPOON_HEAD, SPOON_STICK } from "@/components/brand/Wordmark";
+import { BRAND_NAME, BRAND_NAME_EN, CHOPSTICKS, SPOON_HEAD, SPOON_STICK, TAGLINE } from "@/components/brand/Wordmark";
 import type { Recap } from "./recap";
 
 // 결산 공유 이미지 (94) — 세로 9:16 한 장을 기기에서 그린다 (서버에 올리지 않음)
@@ -39,7 +39,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
 
 export async function drawShareImage(canvas: HTMLCanvasElement, r: Recap, o: ShareOptions): Promise<void> {
   const sections = shareSections(r, o);
-  const sample = [`${r.year} 먹킷 결산`, "올해 등급을 매긴 곳", `${r.rated}곳`, "먹킷 MUKKIT 아는 사람의 맛집 지도", ...sections.flatMap((s) => [s.label, ...s.items])].join("");
+  const sample = [`${r.year} 먹킷 결산`, "올해 등급을 매긴 곳", `${r.rated}곳`, `${BRAND_NAME} ${BRAND_NAME_EN} ${TAGLINE.ko}`, ...sections.flatMap((s) => [s.label, ...s.items])].join("");
   // 글꼴은 글자 묶음별로 받아 오므로 그리기 전에 쓸 글자를 불러 둔다
   try {
     await Promise.all([document.fonts.load(`700 48px ${FONT}`, sample), document.fonts.load(`500 48px ${FONT}`, sample)]);
@@ -73,14 +73,14 @@ export async function drawShareImage(canvas: HTMLCanvasElement, r: Recap, o: Sha
     y += dense ? 26 : 44;
   }
 
-  // 아래 — 주황 수저 심볼 + 먹킷 · MUKKIT + 태그라인
+  // 아래 — 주황 수저 심볼 + 먹킷 · MUKEAT + 태그라인
   drawSymbol(ctx, PAD, H - 236, 112);
   const lx = PAD + 100;
   text(ctx, "먹킷", lx, H - 168, 60, 800, "#ffffff");
   ctx.font = `800 60px ${FONT}`;
   const brandW = ctx.measureText("먹킷").width;
-  text(ctx, "MUKKIT", lx + brandW + 16, H - 170, 30, 700, SOFT);
-  text(ctx, "아는 사람의 맛집 지도", lx, H - 120, 34, 500, SOFT);
+  text(ctx, BRAND_NAME_EN, lx + brandW + 16, H - 170, 30, 700, SOFT);
+  text(ctx, TAGLINE.ko, lx, H - 120, 34, 500, SOFT);
 }
 
 // 글자 — 큰 글자는 자간을 좁힌다 (18px 이상 -0.02em 규칙, 지원하는 브라우저만)
