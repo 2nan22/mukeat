@@ -83,7 +83,7 @@ export function IntroSlides() {
               )}
               <p className="text-body leading-normal text-muted">{s.body}</p>
             </div>
-            <div aria-hidden="true" className={`relative mx-5 mt-5 min-h-[190px] flex-1 overflow-hidden rounded-[28px] [@media(max-height:700px)]:mt-3 ${s.tint}`}>
+            <div aria-hidden="true" data-nosnippet className={`relative mx-5 mt-5 min-h-[190px] flex-1 overflow-hidden rounded-[28px] [@media(max-height:700px)]:mt-3 ${s.tint}`}>
               {s.art}
             </div>
           </div>
