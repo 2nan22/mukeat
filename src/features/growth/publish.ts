@@ -1,7 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { DEFAULT_CHARACTER } from "@/components/growth/Character";
-import { countsOf, growthSnapOf, type GrowthRow } from "./growth";
+import { countsOf, publicSnapOf, type GrowthRow } from "./growth";
 import type { GrowthSnap } from "./growthClient";
 
 // 프로필에 보일 캐릭터 · 레벨 (134) — 서버가 계산한 값만 서비스 키로 쓴다(사용자가 레벨을 고쳐 올릴 수 없게)
@@ -30,17 +29,20 @@ export async function fillMissingGrowth(ids: string[]): Promise<Map<string, Grow
   const out = new Map<string, GrowthSnap>();
   const admin = createSupabaseAdminClient();
   if (!admin || ids.length === 0) return out;
-  const { data: have } = await admin.from("growth_public").select("user_id").in("user_id", ids);
+  // 있는 계정만 — 없는 id 를 보내도 계산이 되풀이되지 않게 (139, 12-04 검토 C)
+  const [{ data: people }, { data: have }] = await Promise.all([
+    admin.from("profiles").select("id").in("id", ids),
+    admin.from("growth_public").select("user_id").in("user_id", ids),
+  ]);
+  const exists = new Set((people ?? []).map((r) => r.id as string));
   const known = new Set((have ?? []).map((r) => r.user_id as string));
-  const missing = ids.filter((id) => !known.has(id)).slice(0, FILL_MAX);
+  const missing = ids.filter((id) => exists.has(id) && !known.has(id)).slice(0, FILL_MAX);
   for (let i = 0; i < missing.length; i += FILL_PARALLEL) {
     await Promise.all(
       missing.slice(i, i + FILL_PARALLEL).map(async (id) => {
         const { data, error } = await admin.rpc("growth_of", { p_user: id }).single<GrowthRow>();
         if (error || !data) return;
-        const counts = countsOf(data);
-        const snap = growthSnapOf({ ...counts, character: counts.character ?? DEFAULT_CHARACTER });
-        if (!snap) return;
+        const snap = publicSnapOf(countsOf(data));
         const { error: upsertError } = await admin
           .from("growth_public")
           .upsert({ user_id: id, character: snap.character, stage: snap.stage, branch: snap.branch, level: snap.level, updated_at: new Date().toISOString() }, { onConflict: "user_id", ignoreDuplicates: true });

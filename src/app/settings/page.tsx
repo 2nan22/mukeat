@@ -17,6 +17,8 @@ export default function SettingsPage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
       <AppHeader kind="back" fallback="/my" title="설정" />
       <Group title="계정">
+        {/* 캐릭터 · 내 사진 · 이름 글자 (139) — 프로필 수정 화면에서 고른다 */}
+        <Row href="/my/edit" label="프로필 이미지" />
         <Row href="/settings/accounts" label="로그인 연결" />
       </Group>
       <Group title="평가">

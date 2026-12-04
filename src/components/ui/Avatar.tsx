@@ -63,9 +63,11 @@ function subscribe(cb: () => void) {
   };
 }
 
-// 내 모습이 바뀌면(캐릭터 고르기 · 보이기 끄기) 이 탭의 기억을 지운다
+// 내 모습이 바뀌면(캐릭터 고르기 · 보이기 끄기 · 사진) 이 탭의 기억을 지운다
 export function forgetAvatarLook(id: string) {
   looks.delete(id);
+  // 이름 글자(null)였다가 지우면 화면 값이 그대로라 다시 부르지 않는다 — 여기서 바로 다시 받는다 (139)
+  want(id);
   listeners.forEach((l) => l());
 }
 
@@ -75,6 +77,15 @@ export function Avatar({ name, size = 40, userId }: { name: string; size?: keyof
     if (userId) want(userId);
   }, [userId, look]);
   const tone = PALETTE[hash(name) % PALETTE.length];
+  // 캐릭터를 끄고 올린 사진 (139)
+  if (look && "photo" in look) {
+    return (
+      <span aria-hidden="true" className={`relative flex shrink-0 overflow-hidden rounded-full bg-surface ${SIZE[size]}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- 320px 작은 사진 · 저장소 주소 그대로 */}
+        <img src={look.photo} alt="" className="size-full object-cover" />
+      </span>
+    );
+  }
   if (look && isCharacterId(look.character)) {
     const branch = (look.branch as Branch | null) ?? null;
     const src = characterSrc(look.character, look.stage, branch);
