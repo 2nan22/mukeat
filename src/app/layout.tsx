@@ -5,14 +5,16 @@ import { NavTracker } from "@/lib/nav/NavTracker";
 import { NavLoading } from "@/lib/nav/NavLoading";
 import { GrowthWatcher } from "@/features/growth/GrowthWatcher";
 import { LaunchSplash, SPLASH_SCRIPT } from "@/components/brand/LaunchSplash";
-import { ONE_LINER } from "@/components/brand/Wordmark";
+import { BRAND_NAME, ONE_LINER, SEARCH_DESCRIPTION, SEARCH_TITLE, SITE_URL } from "@/components/brand/Wordmark";
 
 // 아이패드 사파리는 맥처럼 알리므로 터치 수로 가른다
 const IOS_SCRIPT = `try{var n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||(/Macintosh/.test(n.userAgent)&&n.maxTouchPoints>1))document.documentElement.dataset.ios=""}catch(e){}`;
 
 export const metadata: Metadata = {
-  title: "먹킷",
-  description: ONE_LINER,
+  metadataBase: new URL(SITE_URL),
+  // 검색 결과 · 탭 제목 — 화면 제목 뒤에 '| 먹킷' (138)
+  title: { default: SEARCH_TITLE, template: `%s | ${BRAND_NAME}` },
+  description: SEARCH_DESCRIPTION,
   // 메신저 미리보기 — 그림은 app/opengraph-image
   openGraph: { title: "먹킷", description: ONE_LINER, siteName: "먹킷", type: "website", locale: "ko_KR" },
   // 홈 화면 앱 상태바는 default — 화면이 상태바 아래에서 시작한다. black-translucent 로 바꾸면 헤더가 상태바에 가리니

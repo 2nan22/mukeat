@@ -14,7 +14,7 @@ const symbolWidth = Math.round(m.h * 0.7);
 
 export function LaunchSplash() {
   return (
-    <div className="launch-splash" aria-hidden="true">
+    <div className="launch-splash" aria-hidden="true" data-nosnippet>
       {/* 글자 로고(Wordmark) 와 같은 비율 — 심볼 높이 56 */}
       <div className="launch-lockup" style={{ gap: m.gap }}>
         <svg className="launch-symbol" height={m.h} width={symbolWidth} viewBox={SYMBOL_VIEWBOX}>
