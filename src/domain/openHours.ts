@@ -10,7 +10,10 @@ export type OpenDay = {
   off: boolean;
 };
 
-export type OpenStatus = { label: string; info: string | null; open: boolean };
+export type OpenStatusKind = "open" | "break" | "before" | "closed" | "off";
+export type OpenStatus = { kind: OpenStatusKind; label: string; info: string | null; open: boolean };
+// 기본 영업시간(요일마다) — 카카오 '기본 영업시간'에 없는 요일은 정기 휴무
+export type WeeklyHours = { weekday: string; hours: string; breaks: string[] };
 
 const RANGE = /(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/;
 
@@ -54,19 +57,90 @@ export function openStatus(days: OpenDay[], now: Date): OpenStatus | null {
   // 어제 밤에 시작해 새벽까지 여는 곳
   const yesterday = find(days, yesterdayOf(now));
   const late = yesterday && !yesterday.off ? rangeOf(yesterday.hours) : null;
-  if (late && late[1] > 1440 && t.min < late[1] - 1440) return { label: "영업 중", info: `${hhmm(late[1])}까지`, open: true };
+  if (late && late[1] > 1440 && t.min < late[1] - 1440) return { kind: "open", label: "영업 중", info: `${hhmm(late[1])}까지`, open: true };
   if (!today) return null;
-  if (today.off) return { label: "오늘 휴무", info: null, open: false };
+  if (today.off) return { kind: "off", label: "오늘 휴무", info: null, open: false };
   const range = rangeOf(today.hours);
   if (!range) return null;
   const [start, end] = range;
-  if (t.min < start) return { label: "영업 전", info: `${hhmm(start)} 오픈`, open: false };
-  if (t.min >= end) return { label: "영업 끝", info: null, open: false };
+  if (t.min < start) return { kind: "before", label: "영업 전", info: `${hhmm(start)} 오픈`, open: false };
+  if (t.min >= end) return { kind: "closed", label: "영업 종료", info: nextOpen(days, now), open: false };
   for (const b of today.breaks) {
     const br = rangeOf(b);
-    if (br && t.min >= br[0] && t.min < br[1]) return { label: "브레이크타임", info: `${hhmm(br[1])} 오픈`, open: false };
+    if (br && t.min >= br[0] && t.min < br[1]) return { kind: "break", label: "브레이크타임", info: `${hhmm(br[1])} 오픈`, open: false };
   }
-  return { label: "영업 중", info: `${hhmm(end)}까지`, open: true };
+  return { kind: "open", label: "영업 중", info: `${hhmm(end)}까지`, open: true };
+}
+
+// 영업 종료 뒤 다음에 여는 때 — 7일 안 쉬지 않는 첫날 (145, 사용자 '영업 끝만 바꾸면')
+export function nextOpen(days: OpenDay[], now: Date): string | null {
+  const t = kst(now);
+  const i = days.findIndex((d) => d.month === t.month && d.day === t.day);
+  if (i < 0) return null;
+  for (let k = i + 1; k < days.length; k++) {
+    const range = days[k].off ? null : rangeOf(days[k].hours);
+    if (range) return `${k === i + 1 ? "내일" : `${days[k].weekday}요일`} ${hhmm(range[0])} 오픈`;
+  }
+  return null;
+}
+
+const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
+
+// '15:00 ~ 17:00 브레이크타임' › '브레이크타임 15:00 ~ 17:00' (못 읽으면 그대로)
+export function breakLabel(text: string): string {
+  const m = RANGE.exec(text);
+  if (!m) return text;
+  const rest = text.replace(m[0], "").trim() || "브레이크타임";
+  return `${rest} ${m[0].replace(/\s*~\s*/, " ~ ")}`;
+}
+
+// 요일 묶음 이름 — 붙은 요일은 '월 ~ 토', 떨어지면 쉼표, 7일 모두면 '매일'
+function weekdaysLabel(list: string[]): string {
+  if (list.length === 7) return "매일";
+  const idx = list.map((w) => WEEK.indexOf(w)).sort((a, b) => a - b);
+  const runs: number[][] = [];
+  for (const i of idx) {
+    const last = runs.at(-1);
+    if (last && i === last.at(-1)! + 1) last.push(i);
+    else runs.push([i]);
+  }
+  return runs.map((r) => (r.length >= 3 ? `${WEEK[r[0]]} ~ ${WEEK[r.at(-1)!]}` : r.map((i) => WEEK[i]).join(", "))).join(", ");
+}
+
+export type HoursGroup = { label: string; hours: string | null; breaks: string[]; today: boolean };
+export type DayOff = { label: string; today: boolean };
+
+// 펼친 표 (145 A안) — 같은 시간 · 브레이크타임인 요일끼리, 기본 영업시간에 없는 요일은 '정기 휴무'
+// 이번 주에 기본과 달리 쉬는 날은 날짜를 붙여 따로
+export function groupHours(weekly: WeeklyHours[], days: OpenDay[], today: { month: number; day: number }): { groups: HoursGroup[]; dayOffs: DayOff[] } {
+  const regular = new Set(weekly.map((w) => w.weekday));
+  const todayRow = days.find((d) => d.month === today.month && d.day === today.day);
+  // 오늘이 이번 주만 쉬는 날이면 '오늘'은 그 날짜 줄에
+  const todayWeekday = todayRow && !(todayRow.off && regular.has(todayRow.weekday)) ? todayRow.weekday : null;
+  const byKey = new Map<string, { weekdays: string[]; hours: string | null; breaks: string[] }>();
+  for (const w of WEEK) {
+    const row = weekly.find((x) => x.weekday === w);
+    const key = row ? `${row.hours}|${row.breaks.join(",")}` : "off";
+    const g = byKey.get(key) ?? { weekdays: [], hours: row?.hours ?? null, breaks: row?.breaks ?? [] };
+    g.weekdays.push(w);
+    byKey.set(key, g);
+  }
+  const groups = [...byKey.values()]
+    .sort((a, b) => (a.hours === null ? 1 : 0) - (b.hours === null ? 1 : 0) || WEEK.indexOf(a.weekdays[0]) - WEEK.indexOf(b.weekdays[0]))
+    .map((g) => ({ label: weekdaysLabel(g.weekdays), hours: g.hours, breaks: g.breaks.map(breakLabel), today: todayWeekday !== null && g.weekdays.includes(todayWeekday) }));
+  const dayOffs = days
+    .filter((d) => d.off && regular.has(d.weekday))
+    .map((d) => ({ label: `${d.month}/${d.day} (${d.weekday})`, today: d.month === today.month && d.day === today.day }));
+  return { groups, dayOffs };
+}
+
+// 정기 휴무 안내 글에서 '매주 …'(표의 정기 휴무 줄이 말함)을 뺀 나머지 — 공휴일 등
+export function extraOffs(offInfo: string | null): string[] {
+  if (!offInfo) return [];
+  return offInfo
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s && !s.startsWith("매주"));
 }
 
 // '금(12/4)' › 요일 · 월 · 일

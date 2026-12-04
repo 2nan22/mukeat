@@ -11,6 +11,8 @@
   --color-me: #2f6fde;
   --color-brand-soft: #fff1e8;
   --color-danger: #d92d20;
+  /* 영업 중 점 (145) — 점에만 쓰고 글자 · 버튼에는 쓰지 않는다 */
+  --color-open: #1f9254;
   --color-ink: #17181c;
   --color-ink-2: #33363d;
   --color-muted: #5b5f69;

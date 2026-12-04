@@ -294,5 +294,5 @@ async function PlaceHours(target: { name: string; lat: number; lng: number; kaka
   await connection();
   const now = new Date();
   const kst = new Date(now.getTime() + 9 * 3600_000);
-  return <HoursRow status={openStatus(hours.days, now)} days={hours.days} offInfo={hours.offInfo} url={hours.url} today={{ month: kst.getUTCMonth() + 1, day: kst.getUTCDate() }} />;
+  return <HoursRow status={openStatus(hours.days, now)} days={hours.days} weekly={hours.weekly} offInfo={hours.offInfo} url={hours.url} today={{ month: kst.getUTCMonth() + 1, day: kst.getUTCDate() }} />;
 }
