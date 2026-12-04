@@ -1,5 +1,6 @@
 "use client";
 
+import { locationGranted } from "@/lib/geo/permission";
 import { Memo } from "@/components/ui/Memo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -172,6 +173,8 @@ export function MapView({
   const tierMatch = (p: MapPlace, ts: Tier[]) => ts.length === 0 || (p.raters ? p.raters.some((r) => ts.includes(r.tier)) : ts.includes(p.tier));
   // 리스트 하나만 볼 때는 전체 맞춤, 아니면 위치 · 많이 저장한 지역에서 시작
   const [focus, setFocus] = useState<Focus | null>(() => (at ? { ...at, level: HERE_LEVEL } : ((remember ? readLastView(view) : null) ?? (places.length > 30 ? busiestArea(places) : null))));
+  // 이번에 새로 연 지도면(마지막 자리 없음) 위치를 허락한 사람은 내 위치에서 시작 — 화면 안에서 오가면 마지막 자리 그대로 (137)
+  const [startHere] = useState(() => !at && remember && readLastView(view) === null);
   const [locating, setLocating] = useState(false);
   const [me, setMe] = useState<MyLocation | null>(null);
   // 내 위치가 지도 가운데일 때만 버튼을 파랗게 — 지도를 손으로 옮기면 해제
@@ -210,6 +213,18 @@ export function MapView({
     setLocError(null);
     startWatch(true);
   }
+  // 위치를 이미 허락했으면 버튼을 누르지 않아도 내 위치 점을 띄운다 — 묻지는 않는다 (137)
+  useEffect(() => {
+    let alive = true;
+    void locationGranted().then((ok) => {
+      if (!alive || !ok || watchId.current !== null) return;
+      startWatch(startHere);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, []);
   // 지도 탭을 떠나거나 화면이 가려지면 위치 따라가기를 멈춘다 (배터리) — 돌아오면 다시
   const watching = me !== null;
   useEffect(() => {

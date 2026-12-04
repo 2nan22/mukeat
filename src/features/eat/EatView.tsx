@@ -2,7 +2,8 @@
 
 import { EatingLoader } from "@/components/ui/EatingLoader";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { locationGranted } from "@/lib/geo/permission";
 import { PlaceMap } from "@/features/map/PlaceMap";
 import type { Tier } from "@/domain/tier";
 import { PlaceRow } from "@/components/ui/PlaceRow";
@@ -77,7 +78,7 @@ export function EatView({ regions, initial = null }: { regions: Region[]; initia
     });
   }
 
-  function useHere() {
+  function searchHere() {
     if (!navigator.geolocation) return setError("이 브라우저에서는 위치를 쓸 수 없어요. 지역을 골라 주세요.");
     setError(null);
     navigator.geolocation.getCurrentPosition(
@@ -86,6 +87,19 @@ export function EatView({ regions, initial = null }: { regions: Region[]; initia
       { maximumAge: 5 * 60 * 1000, timeout: 10_000 },
     );
   }
+  // 위치를 이미 허락했고 아직 고른 곳이 없으면 지금 위치에서 바로 찾는다 — 묻지는 않는다 (137)
+  useEffect(() => {
+    if (initial) return;
+    let alive = true;
+    void locationGranted().then((ok) => {
+      if (alive && ok) searchHere();
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, []);
+
 
   const total = groups?.reduce((n, g) => n + g.places.length, 0) ?? 0;
 
@@ -103,7 +117,7 @@ export function EatView({ regions, initial = null }: { regions: Region[]; initia
         </section>
       )}
       <section className="flex flex-col gap-3">
-        <button type="button" onClick={useHere} disabled={pending} className="flex h-btn-l items-center justify-center gap-2 rounded-btn-l bg-brand text-[16px] font-bold text-white disabled:opacity-60 raised-brand">
+        <button type="button" onClick={searchHere} disabled={pending} className="flex h-btn-l items-center justify-center gap-2 rounded-btn-l bg-brand text-[16px] font-bold text-white disabled:opacity-60 raised-brand">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
