@@ -98,7 +98,6 @@ async function MyContent() {
           </div>
         </div>
         {bio && <p className="text-body leading-normal text-ink-2">{bio}</p>}
-        <GrowthCard counts={growth} />
         <div className="grid grid-cols-2 gap-2">
           <Link href="/my/edit" className="flex h-10 items-center justify-center rounded-btn-m bg-surface text-[14px] font-medium text-ink">
             프로필 수정
@@ -107,33 +106,37 @@ async function MyContent() {
             내 프로필 보기
           </Link>
         </div>
-        {/* 등급별 숫자는 리스트 탭 등급 보기로 — 여기는 한 줄 요약만 */}
-        <Link href="/lists?view=tier" className="flex h-12 items-center justify-between rounded-[14px] bg-surface px-4 text-body">
-          <MetaLine
-            className="text-body"
-            items={[
-              <>
-                저장 <b>{saved.toLocaleString("ko-KR")}</b>곳
-              </>,
-              <>
-                평가 <b>{rated.toLocaleString("ko-KR")}</b>곳
-              </>,
-            ]}
-          />
-          <span className="flex items-center gap-0.5 text-meta font-semibold">
-            등급별 보기
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </span>
-        </Link>
+        <GrowthCard counts={growth} />
+        {/* 내 기록 (148 A안 보완) — 숫자마다 그 화면으로, 통계는 오른쪽 위 */}
+        <section aria-label="내 기록" className="flex flex-col gap-2 rounded-[16px] bg-surface px-4 pt-3 pb-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-body font-bold">내 기록</h2>
+            <Link href="/my/stats" className="-mr-2 flex min-h-11 items-center gap-0.5 px-2 text-meta font-semibold text-ink-2">
+              통계 보기
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-line-strong">
+            {[
+              { href: "/map", n: saved, label: "저장" },
+              { href: "/lists?view=tier", n: rated, label: "평가" },
+              { href: "/rate", n: tiers.unrated ?? 0, label: "평가 전" },
+            ].map((c) => (
+              <Link key={c.label} href={c.href} className="flex flex-col items-center gap-0.5 py-1">
+                <b className="text-[19px] tracking-[-0.02em] tabular-nums">{c.n.toLocaleString("ko-KR")}</b>
+                <span className="text-meta font-semibold text-ink-2">{c.label} ›</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </section>
 
       <nav aria-label="내 정보 메뉴" className="flex flex-col px-5 pt-4 pb-6">
         {[
-          { href: "/meet", label: "약속", icon: "M7 3v3M17 3v3M4 9h16M5 5h14v15H5z" },
-          { href: "/my/stats", label: "내 기록 통계", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
           { href: "/rank", label: "나만의 맛집 순위", icon: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" },
+          { href: "/meet", label: "약속", icon: "M7 3v3M17 3v3M4 9h16M5 5h14v15H5z" },
           { href: "/people", label: "사람 찾기", icon: "M10 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM3 20c.8-3.5 3.6-5.5 7-5.5M15.5 15.5a3 3 0 1 0 4.2 4.2 3 3 0 0 0-4.2-4.2zM19.7 19.7L21 21" },
           { href: "/import", label: "저장한 장소 가져오기", icon: "M12 4v11M7 10l5 5 5-5M5 20h14" },
         ].map((l) => (

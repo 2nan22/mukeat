@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { SourceMark } from "@/components/brand/BrandLogo";
+import { countImportSources } from "@/features/import/importSources";
 import { ImportFlow } from "@/features/import/ImportFlow";
 import { getMyDefaultVisibility } from "@/features/profile/flags";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -41,7 +42,35 @@ export default function ImportPage({ searchParams }: PageProps<"/import">) {
           </svg>
         </Link>
       )}
+      {/* 가져온 원본 관리 (148) — 설정에서 옮김, 가져오는 화면에서 바로 */}
+      <Suspense fallback={null}>
+        <SourcesRowWithCount />
+      </Suspense>
     </main>
+  );
+}
+
+async function SourcesRowWithCount() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const me = data?.claims?.sub;
+  if (!me) return null;
+  const count = await countImportSources(supabase, me);
+  return count > 0 ? <SourcesRow count={count} /> : null;
+}
+
+function SourcesRow({ count }: { count?: number }) {
+  return (
+    <Link href="/import/sources" className="mx-5 mt-auto mb-[calc(1.5rem+env(safe-area-inset-bottom))] flex min-h-14 items-center gap-2 border-t border-line pt-1 text-body">
+      <span className="flex flex-1 flex-col gap-0.5">
+        <span>가져온 원본 관리</span>
+        <span className="text-meta text-muted">새로 고치기, 연결 끊기</span>
+      </span>
+      {count !== undefined && <span className="text-meta text-muted">{count}개</span>}
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="text-subtle" aria-hidden="true">
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
   );
 }
 

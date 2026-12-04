@@ -46,6 +46,17 @@ export function ProfileImagePicker({ me, nickname, initial, character, character
   const [photo, setPhoto] = useState(photoUrl);
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // 레벨 화면 '프로필 이미지' 줄에서 오면 시트를 바로 연다 (148) — 주소에서는 지움
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("pick") !== "image") return;
+    const t = setTimeout(() => {
+      url.searchParams.delete("pick");
+      history.replaceState(history.state, "", url.pathname + url.search);
+      setOpen(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
