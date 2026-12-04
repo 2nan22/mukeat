@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isCharacterId } from "@/components/growth/Character";
 import { getMyGrowth, growthSnapOf, publicSnapOf } from "./growth";
-import { fillMissingGrowth, publishGrowth, setGrowthShown } from "./publish";
+import { fillMissingGrowth, publishGrowth } from "./publish";
 import type { GrowthSnap } from "./growthClient";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -37,20 +37,6 @@ export async function growthSnapshot(): Promise<GrowthSnap | null> {
   if (!c) return null;
   await publishGrowth(me, publicSnapOf(c)).catch(() => {});
   return growthSnapOf(c);
-}
-
-// '프로필에 캐릭터 표시' (134) — 끄면 캐릭터 · 레벨 모두 숨기고 프로필 사진이나 이름 글자 (139, 안 고른 사람도 끔)
-export async function setShowCharacter(shown: boolean): Promise<{ error?: string }> {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.auth.getClaims();
-  const me = data?.claims?.sub;
-  if (!me) redirect(SIGNED_OUT_HOME);
-  // 줄이 없으면 숨기기를 못 적으니 먼저 쓴다
-  await publishGrowth(me, publicSnapOf(await getMyGrowth(supabase))).catch(() => {});
-  if (!(await setGrowthShown(me, shown))) return { error: "저장하지 못했어요. 다시 시도해 주세요." };
-  revalidatePath("/my/growth");
-  revalidatePath("/my/edit");
-  return {};
 }
 
 // 사람들의 프로필 이미지 한 번에 (134 · 139) — 화면마다 한 번 묶어 부른다

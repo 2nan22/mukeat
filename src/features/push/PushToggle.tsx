@@ -28,7 +28,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
-async function readState(): Promise<State> {
+export async function readPushState(): Promise<State> {
   if (!PUBLIC_KEY) return "hidden";
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!supported) return isIos() && !isStandalone() ? "ios-install" : "unsupported";
@@ -57,7 +57,7 @@ export function PushToggle({ variant, text, onState }: { variant: "strip" | "row
 
   useEffect(() => {
     let alive = true;
-    readState().then((s) => {
+    readPushState().then((s) => {
       if (!alive) return;
       setDismissed(readDismissed());
       setState(s);
@@ -209,4 +209,19 @@ export function PushToggle({ variant, text, onState }: { variant: "strip" | "row
       </div>
     </div>
   );
+}
+
+// 설정 첫 화면 알림 줄 오른쪽 값 (148) — 알림은 기기마다 달라 '이 기기' 기준
+export function PushStateValue() {
+  const [state, setState] = useState<State>("loading");
+  useEffect(() => {
+    let alive = true;
+    readPushState().then((s) => alive && setState(s));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (state === "on") return <span className="text-meta text-muted">이 기기 켜짐</span>;
+  if (state === "off" || state === "denied") return <span className="text-meta text-muted">이 기기 꺼짐</span>;
+  return null;
 }
