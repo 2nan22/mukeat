@@ -25,4 +25,15 @@ describe.skipIf(!hasLocalDb)("프로필 사진 (로컬)", () => {
     expect((await set(`${other.userId}/a.jpg`)).error).not.toBeNull();
     expect((await set(`${owner.userId}/../x.jpg`)).error).not.toBeNull();
   });
+
+  it("남겨 둔 사진 경로(photo_path)는 본인만 읽고 내 폴더 경로만 (144)", async () => {
+    const owner = await signUpTestUser();
+    const other = await signUpTestUser();
+    const path = `${owner.userId}/kept.jpg`;
+    expect((await owner.supabase.from("profiles").update({ photo_path: path, avatar_url: null }).eq("id", owner.userId)).error).toBeNull();
+    expect((await owner.supabase.rpc("my_photo_path")).data).toBe(path);
+    expect((await other.supabase.rpc("my_photo_path")).data).toBeNull();
+    expect((await other.supabase.from("profiles").select("photo_path").eq("id", owner.userId)).error).not.toBeNull();
+    expect((await owner.supabase.from("profiles").update({ photo_path: `${other.userId}/a.jpg` }).eq("id", owner.userId)).error).not.toBeNull();
+  });
 });

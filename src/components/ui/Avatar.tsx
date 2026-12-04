@@ -21,6 +21,8 @@ const SIZE = {
   32: "size-8 text-[13px]",
   40: "size-10 text-[15px]",
   56: "size-14 text-[20px]",
+  64: "size-16 text-[23px]",
+  96: "size-24 text-[34px]",
 } as const;
 
 function hash(text: string): number {
@@ -76,6 +78,11 @@ export function Avatar({ name, size = 40, userId }: { name: string; size?: keyof
   useEffect(() => {
     if (userId) want(userId);
   }, [userId, look]);
+  return <AvatarFace name={name} size={size} look={look} />;
+}
+
+// 정해 준 모습 그대로 — 프로필 이미지 고르기 미리보기(144)도 같은 그림
+export function AvatarFace({ name, size = 40, look }: { name: string; size?: keyof typeof SIZE; look: AvatarLook | null }) {
   const tone = PALETTE[hash(name) % PALETTE.length];
   // 캐릭터를 끄고 올린 사진 (139)
   if (look && "photo" in look) {
