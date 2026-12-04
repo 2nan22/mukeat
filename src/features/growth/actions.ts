@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isCharacterId } from "@/components/growth/Character";
 import { getMyGrowth, growthSnapOf } from "./growth";
-import { publishGrowth, setGrowthShown } from "./publish";
+import { fillMissingGrowth, publishGrowth, setGrowthShown } from "./publish";
 import type { GrowthSnap } from "./growthClient";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -64,5 +64,8 @@ export async function avatarLooks(ids: string[]): Promise<Record<string, AvatarL
   for (const r of (data ?? []) as { user_id: string; character: string; stage: number; branch: string | null; level: number; shown: boolean }[]) {
     if (r.shown) out[r.user_id] = { character: r.character, stage: r.stage, branch: r.branch, level: r.level };
   }
+  // 줄이 아직 없는 사람은 이 자리에서 채운다 (136) — 숨긴 줄은 RLS 로 안 보여도 fillMissingGrowth 가 걸러 낸다
+  const filled = await fillMissingGrowth(clean.filter((id) => !out[id])).catch(() => new Map<string, GrowthSnap>());
+  for (const [id, s] of filled) out[id] = { character: s.character, stage: s.stage, branch: s.branch, level: s.level };
   return out;
 }

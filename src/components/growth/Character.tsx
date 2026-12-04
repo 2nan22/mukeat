@@ -11,6 +11,9 @@ export const CHARACTER_INFO: Record<CharacterId, { name: string; line: string }>
   dudu: { name: "두두", line: "주름이 늘어요" },
 };
 
+// 아직 안 고른 사람의 모습 — 내 빈 화면 · 남의 프로필 이미지 모두
+export const DEFAULT_CHARACTER: CharacterId = "sangu";
+
 export function isCharacterId(v: string | null | undefined): v is CharacterId {
   return !!v && (CHARACTERS as readonly string[]).includes(v);
 }

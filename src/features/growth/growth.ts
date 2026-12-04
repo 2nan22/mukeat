@@ -3,12 +3,16 @@ import { branchOf, growthTotal, levelOf, type GrowthCounts } from "@/domain/grow
 import { isCharacterId } from "@/components/growth/Character";
 import type { GrowthSnap } from "./growthClient";
 
-type Row = { ratings: number; reviews: number; media: number; areas: number; kinds: number; ranked: number; likes_points: number; list_saves: number; visits: number; imported: boolean; top_kind: string | null; growth_character: string | null };
+export type GrowthRow = { ratings: number; reviews: number; media: number; areas: number; kinds: number; ranked: number; likes_points: number; list_saves: number; visits: number; imported: boolean; top_kind: string | null; growth_character: string | null };
 
 // 내 캐릭터가 자란 정도 — 개수만 DB 에서, 점수 · 레벨은 domain/growth 가 계산
 export async function getMyGrowth(supabase: SupabaseClient): Promise<GrowthCounts> {
-  const { data, error } = await supabase.rpc("my_growth").single<Row>();
+  const { data, error } = await supabase.rpc("my_growth").single<GrowthRow>();
   if (error) throw new Error(`성장 조회 실패: ${error.code}`);
+  return countsOf(data);
+}
+
+export function countsOf(data: GrowthRow): GrowthCounts {
   return {
     ratings: data.ratings,
     reviews: data.reviews,
