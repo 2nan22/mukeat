@@ -1,5 +1,6 @@
 "use client";
 
+import { locationGranted } from "@/lib/geo/permission";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TierIcon, TierSpoons } from "@/components/ui/TierIcon";
@@ -38,11 +39,9 @@ export function HomeMapCard({ points, total, footer }: { points: HomePoint[]; to
         setFocus(densestFocus(points, el.clientWidth));
         setSeen(true);
         // 권한을 묻지는 않는다 — 이미 허용한 경우만
-        navigator.permissions
-          ?.query({ name: "geolocation" })
-          .then((p) => {
-            if (p.state !== "granted") return;
-            navigator.geolocation.getCurrentPosition(
+        void locationGranted().then((ok) => {
+          if (!ok) return;
+          navigator.geolocation.getCurrentPosition(
               (pos) => {
                 const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                 const near = nearMeFocus(here, points, el.clientWidth);
@@ -53,8 +52,7 @@ export function HomeMapCard({ points, total, footer }: { points: HomePoint[]; to
               () => undefined,
               { maximumAge: 10 * 60 * 1000, timeout: 5000 },
             );
-          })
-          .catch(() => undefined);
+        });
       },
       { rootMargin: "200px" },
     );

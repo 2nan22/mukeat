@@ -1,5 +1,6 @@
 "use client";
 
+import { locationGranted } from "@/lib/geo/permission";
 import { EatingLoader } from "@/components/ui/EatingLoader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,15 +24,12 @@ export function SearchView({ initialQuery }: { initialQuery: string }) {
 
   // 위치를 이미 허락했으면 가까운 순으로 — 묻지는 않는다
   useEffect(() => {
-    navigator.permissions
-      ?.query({ name: "geolocation" })
-      .then((p) => {
-        if (p.state !== "granted") return;
-        navigator.geolocation.getCurrentPosition(({ coords }) => {
-          near.current = { lat: coords.latitude, lng: coords.longitude };
-        });
-      })
-      .catch(() => undefined);
+    void locationGranted().then((ok) => {
+      if (!ok) return;
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        near.current = { lat: coords.latitude, lng: coords.longitude };
+      });
+    });
   }, []);
 
   useEffect(() => {
