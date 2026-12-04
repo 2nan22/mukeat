@@ -28,7 +28,8 @@ export async function generateMetadata({ searchParams }: PageProps<"/">): Promis
   // 첫 화면은 ?next= 가 붙어도 한 주소로 — 검색에 여러 개로 잡히지 않게
   if (!place) return { alternates: { canonical: "/" } };
   const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 아는 사람이 먹어 봤는지 먹킷에서 봐요`;
-  return { title: place.name, description, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
+  // 검색에는 가게 화면이 따로 잡히지 않게 — 첫 화면 대표 주소로 (142)
+  return { title: place.name, description, alternates: { canonical: "/" }, robots: { index: false }, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
 }
 
 export default function StartPage({ searchParams }: PageProps<"/">) {
