@@ -1,8 +1,13 @@
 // 약관 · 처리방침 버전 — 내용이 바뀌면 올리고, 이전 버전에 동의한 사람은 다시 동의를 받는다
 // 2026-11-27: 제6조 메모 공개 범위 (68-5 메모 공개 범위에 맞춤) — 옛 값(2026-11-26)보다 뒤 날짜로
 // 2026-12-02: 제6조 전체 공개는 비회원도 봄 (117 가게 화면 로그인 없이 보기)
-export const TERMS_VERSION = "2026-12-02";
-export const EFFECTIVE_DATE = "2026년 12월 2일";
+// 2026-12-04: 처리방침 제2조 프로필 사진 · 제11조 지도 · 뭐 먹지를 열 때 위치 (139 · 137, 사용자 결정 B 다시 동의)
+export const TERMS_VERSION = "2026-12-04";
+export const EFFECTIVE_DATE = "2026년 12월 4일";
+
+// 이번 개정이 어느 문서인지 — 다시 동의 화면 제목 · 받을 동의 항목
+export const REVISED_DOC = "개인정보 처리방침";
+export const REVISED_ITEMS: ("terms" | "privacy")[] = ["privacy"];
 
 // 운영자 · 문의처 — 공개 출시 전에 실제 값을 넣는다 (비어 있으면 해당 줄을 숨김)
 export const OPERATOR_NAME = process.env.NEXT_PUBLIC_OPERATOR_NAME ?? "";
