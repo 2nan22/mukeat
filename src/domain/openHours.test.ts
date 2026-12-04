@@ -19,7 +19,8 @@ describe("openStatus", () => {
   it("새벽까지 여는 곳은 다음 날 새벽에도 영업 중", () => {
     const late = [day(4, "17:00 ~ 02:00"), day(5, null, [], true)];
     expect(openStatus(late, at(23))).toEqual({ kind: "open", label: "영업 중", info: "02:00까지", open: true });
-    expect(openStatus(late, at(1, 0, 5))).toEqual({ kind: "open", label: "영업 중", info: "02:00까지", open: true });
+    expect(openStatus(late, at(0, 30, 5))).toEqual({ kind: "open", label: "영업 중", info: "02:00까지", open: true });
+    expect(openStatus(late, at(1, 0, 5))).toEqual({ kind: "closing", label: "곧 영업 종료", info: "02:00까지", open: true });
     expect(openStatus(late, at(3, 0, 5))).toEqual({ kind: "off", label: "오늘 휴무", info: null, open: false });
   });
   it("오늘 정보가 없거나 읽을 수 없으면 상태 없음", () => {
@@ -51,8 +52,8 @@ describe("groupHours", () => {
   it("같은 시간 요일 묶기 · 정기 휴무 · 이날만 휴무", () => {
     const { groups, dayOffs } = groupHours(six, week, { month: 12, day: 4 });
     expect(groups).toEqual([
-      { label: "월 ~ 토", hours: "11:00 ~ 22:00", breaks: ["브레이크타임 15:00 ~ 17:00"], today: true },
-      { label: "일", hours: null, breaks: [], today: false },
+      { label: "월 ~ 토", hours: "11:00 ~ 22:00", breaks: ["브레이크타임 15:00 ~ 17:00"], lastOrder: null, today: true },
+      { label: "일", hours: null, breaks: [], lastOrder: null, today: false },
     ]);
     expect(dayOffs).toEqual([{ label: "12/9 (수)", today: false }]);
   });
@@ -69,5 +70,34 @@ describe("extraOffs", () => {
     expect(extraOffs("매주 일요일, 1월1일, 설전날")).toEqual(["1월 1일", "설 전날"]);
     expect(extraOffs("매주 일요일, 1월1일, 설전날, 설당일, 설다음날, 추석전날, 추석당일, 추석다음날")).toEqual(["1월 1일", "설 연휴", "추석 연휴"]);
     expect(extraOffs(null)).toEqual([]);
+  });
+});
+
+describe("곧 영업 종료 · 라스트오더 (147)", () => {
+  const lo = (d: number, hours: string, breaks: string[], lastOrders: string[]): OpenDay => ({ ...day(d, hours, breaks), lastOrders });
+  const days = [lo(4, "11:00 ~ 22:00", ["15:00 ~ 17:00 브레이크타임"], ["14:30 라스트오더", "21:00 라스트오더"])];
+  it("라스트오더 30분 전부터 · 지나면 주문 마감", () => {
+    expect(openStatus(days, at(20, 0))).toEqual({ kind: "open", label: "영업 중", info: "22:00까지", open: true });
+    expect(openStatus(days, at(20, 40))).toEqual({ kind: "closing", label: "곧 영업 종료", info: "21:00 라스트오더", open: true });
+    expect(openStatus(days, at(21, 10))).toEqual({ kind: "closing", label: "곧 영업 종료", info: "주문 마감, 22:00까지", open: true });
+  });
+  it("브레이크타임 앞도 같은 규칙", () => {
+    expect(openStatus(days, at(14, 10))).toEqual({ kind: "closing", label: "곧 브레이크타임", info: "14:30 라스트오더", open: true });
+    expect(openStatus(days, at(14, 40))?.info).toBe("주문 마감, 15:00까지");
+    expect(openStatus(days, at(17, 30))?.kind).toBe("open");
+  });
+  it("라스트오더가 없으면 닫기 1시간 전부터", () => {
+    const plain = [day(4, "11:00 ~ 22:00")];
+    expect(openStatus(plain, at(20, 59))?.kind).toBe("open");
+    expect(openStatus(plain, at(21, 0))).toEqual({ kind: "closing", label: "곧 영업 종료", info: "22:00까지", open: true });
+  });
+  it("새벽까지 여는 곳의 새벽 라스트오더", () => {
+    const late = [lo(4, "17:00 ~ 02:00", [], ["01:30 라스트오더"]), day(5, null, [], true)];
+    expect(openStatus(late, at(23))?.kind).toBe("open");
+    expect(openStatus(late, at(1, 10, 5))).toEqual({ kind: "closing", label: "곧 영업 종료", info: "01:30 라스트오더", open: true });
+  });
+  it("표에는 라스트오더 줄", () => {
+    const w = ["월", "화"].map((weekday) => ({ weekday, hours: "11:00 ~ 22:00", breaks: [], lastOrders: ["21:00 라스트오더"] }));
+    expect(groupHours(w, [], { month: 1, day: 1 }).groups[0].lastOrder).toBe("라스트오더 21:00");
   });
 });
