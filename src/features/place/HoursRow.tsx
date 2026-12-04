@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { extraOffs, groupHours, type OpenDay, type OpenStatus, type WeeklyHours } from "@/domain/openHours";
+import { breakLabel, extraOffs, groupHours, lastOrderLabel, type OpenDay, type OpenStatus, type WeeklyHours } from "@/domain/openHours";
 
-const DOT: Record<OpenStatus["kind"], string> = { open: "bg-open", break: "bg-line-strong", before: "bg-line-strong", closed: "bg-line-strong", off: "bg-danger" };
+const DOT: Record<OpenStatus["kind"], string> = { open: "bg-open", closing: "bg-closing", break: "bg-line-strong", before: "bg-line-strong", closed: "bg-line-strong", off: "bg-danger" };
 
 // 가게 상세 주소 아래 영업시간 한 줄 (143 · 145 A안, Fable 팀장 시안 https://claude.ai/artifact/K2a8AfPjCaRxAvUtkTvfBC)
-// 글자는 검정, 상태 색은 앞의 작은 점에만(영업 중 초록 · 쉬는 중 회색 · 휴무 빨강) — 주황은 주 버튼 몫
+// 글자는 검정, 상태 색은 앞의 작은 점에만(영업 중 초록 · 곧 영업 종료 노랑(147) · 쉬는 중 회색 · 휴무 빨강) — 주황은 주 버튼 몫
 // 펼치면 같은 시간 요일끼리 묶은 표 · 정기 휴무 · 이번 주만 쉬는 날 · 그 밖의 휴무일(명절은 연휴로 묶음, 146) · 출처
 export function HoursRow({ status, days, weekly, offInfo, url, today }: { status: OpenStatus | null; days: OpenDay[]; weekly: WeeklyHours[]; offInfo: string | null; url: string; today: { month: number; day: number } }) {
   const [open, setOpen] = useState(false);
@@ -54,6 +54,7 @@ export function HoursRow({ status, days, weekly, offInfo, url, today }: { status
                             {b}
                           </span>
                         ))}
+                        {g.lastOrder && <span className="text-meta font-normal text-muted">{g.lastOrder}</span>}
                       </>
                     ) : (
                       <span className="text-danger">정기 휴무</span>
@@ -67,9 +68,10 @@ export function HoursRow({ status, days, weekly, offInfo, url, today }: { status
                     {!d.off &&
                       d.breaks.map((b) => (
                         <span key={b} className="text-meta font-normal text-muted">
-                          {b}
+                          {breakLabel(b)}
                         </span>
                       ))}
+                    {!d.off && lastOrderLabel(d.lastOrders) && <span className="text-meta font-normal text-muted">{lastOrderLabel(d.lastOrders)}</span>}
                   </Row>
                 ))}
             {weekly.length > 0 &&
