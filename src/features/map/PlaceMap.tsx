@@ -539,8 +539,8 @@ export function PlaceMap({
     const radius = me.accuracy > 0 ? Math.max(me.accuracy, 10) : 0;
     if (!meDot.current) {
       meCircle.current = new maps.Circle({ center: at, radius: radius || 1, strokeWeight: 1, strokeColor: ME_COLOR, strokeOpacity: radius ? 0.4 : 0, fillColor: ME_COLOR, fillOpacity: radius ? 0.12 : 0, map: map.current });
-      // 선택한 핀(1000)보다 아래 — 가게에 와 있어도 핀을 누를 수 있게
-      meDot.current = new maps.CustomOverlay({ position: at, content: meElement(), map: map.current, xAnchor: 0.5, yAnchor: 0.5, zIndex: 500, clickable: false });
+      // 선택한 핀(1000)보다 위 — 내 위치에서 시작하면 가장 가까운 가게 핀이 점을 덮던 것 (140). 점은 pointer-events none 이라 아래 핀은 그대로 눌림
+      meDot.current = new maps.CustomOverlay({ position: at, content: meElement(), map: map.current, xAnchor: 0.5, yAnchor: 0.5, zIndex: 1100, clickable: false });
     } else {
       meDot.current.setPosition(at);
       meCircle.current?.setPosition(at);
