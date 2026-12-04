@@ -11,6 +11,9 @@
   --color-me: #2f6fde;
   --color-brand-soft: #fff1e8;
   --color-danger: #d92d20;
+  /* 영업 중 점 (145) — 점에만 쓰고 글자 · 버튼에는 쓰지 않는다 */
+  --color-open: #1f9254;
+  --color-closing: #d99a00;
   --color-ink: #17181c;
   --color-ink-2: #33363d;
   --color-muted: #5b5f69;
@@ -323,6 +326,9 @@ html[data-ios] select {
 .ch.ch-grow .ch-body { animation: ch-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .ch-spark { position: absolute; left: 50%; top: 45%; width: 7%; aspect-ratio: 1; border-radius: 999px; opacity: 0; pointer-events: none; }
 .ch.ch-grow .ch-spark { animation: ch-spark 0.85s ease-out both; }
+/* 눌렀을 때 한 번 (136) — 꾹 눌렸다 통 튀고 말랑 내려앉음 */
+.ch.ch-play .ch-body { animation: ch-tap 0.8s cubic-bezier(0.3, 0.7, 0.4, 1); }
+.ch.ch-play .ch-shadow { animation: ch-tap-shadow 0.8s ease-out; }
 
 @keyframes ch-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.035) translateY(-1%); } }
 @keyframes ch-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(0.94); opacity: 0.8; } }
@@ -351,6 +357,8 @@ html[data-ios] select {
   84% { transform: translateY(0) scale(0.99, 1.01); }
 }
 @keyframes ch-boing-shadow { 0%, 56%, 100% { transform: scaleX(1); opacity: 1; } 6% { transform: scaleX(1.1); } 16% { transform: scaleX(0.62); opacity: 0.4; } 26% { transform: scaleX(1.14); opacity: 1; } 32% { transform: scaleX(0.84); opacity: 0.7; } 38% { transform: scaleX(1.06); opacity: 1; } }
+@keyframes ch-tap { 0%, 100% { transform: none; } 14% { transform: scale(1.12, 0.86); } 40% { transform: translateY(-20%) scale(0.93, 1.09); } 64% { transform: scale(1.1, 0.9); } 82% { transform: scale(0.98, 1.02); } }
+@keyframes ch-tap-shadow { 0%, 100% { transform: none; opacity: 1; } 14% { transform: scaleX(1.1); } 40% { transform: scaleX(0.65); opacity: 0.45; } 64% { transform: scaleX(1.12); opacity: 1; } }
 @keyframes ch-pop { 0% { transform: scale(0.6) translateY(6%); } 55% { transform: scale(1.12, 1.08); } 78% { transform: scale(0.97, 1.01); } 100% { transform: scale(1); } }
 @keyframes ch-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.4), calc(-50% + var(--dy) * 1.4)) scale(1); } }
 /* 눈 깜빡임만 (133) — 빈 화면 · 오류 */

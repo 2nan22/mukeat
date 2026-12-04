@@ -6,14 +6,15 @@ import { BRAND_NAME_EN, CHOPSTICKS, MARK, SPOON_HEAD, SPOON_STICK, SYMBOL_VIEWBO
 // 휴대폰 실행 화면은 빈 흰 화면(public/splash-512.png 투명) — 심볼은 이 애니메이션에서 처음 나온다
 // 홈 화면 앱(standalone)은 페이지가 다 뜰 때까지 시스템 실행 화면(아이콘)이 덮는다 — 그 아래서 애니메이션이 다 지나가지 않게
 // 멈춘 채(wait) 기다렸다가 load 뒤에 시작한다(늦어도 3초) (73)
-export const SPLASH_SCRIPT = `try{var d=document.documentElement,s=sessionStorage,app=matchMedia("(display-mode: standalone)").matches;if(!s.getItem("mk_splash")&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(app||location.pathname==="/"||location.pathname==="/home")){s.setItem("mk_splash","1");addEventListener("pointerdown",function(){delete d.dataset.splash},{once:true});var t0,w=function(){if(!d.dataset.splash)return;if(Date.now()-t0<5000&&document.querySelector("[data-loading]"))return setTimeout(w,150);d.dataset.splash="out";setTimeout(function(){delete d.dataset.splash},400)},go=function(){if(t0||!d.dataset.splash)return;t0=Date.now();d.dataset.splash="1";setTimeout(w,2300)};if(app){d.dataset.splash="wait";addEventListener("load",function(){requestAnimationFrame(go)},{once:true});setTimeout(go,3000)}else{d.dataset.splash="1";go()}}}catch(e){}`;
+// 137 에서 기기에 남기던 지난 실행 시간(mk_launch)은 141 에서 뺌 — 남은 값만 한 번 지운다
+export const SPLASH_SCRIPT = `try{localStorage.removeItem("mk_launch")}catch(e){}try{var d=document.documentElement,s=sessionStorage,app=matchMedia("(display-mode: standalone)").matches;if(!s.getItem("mk_splash")&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(app||location.pathname==="/"||location.pathname==="/home")){s.setItem("mk_splash","1");addEventListener("pointerdown",function(){delete d.dataset.splash},{once:true});var t0,w=function(){if(!d.dataset.splash)return;if(Date.now()-t0<5000&&document.querySelector("[data-loading]"))return setTimeout(w,150);d.dataset.splash="out";setTimeout(function(){delete d.dataset.splash},400)},go=function(){if(t0||!d.dataset.splash)return;t0=Date.now();d.dataset.splash="1";setTimeout(w,2300)};if(app){d.dataset.splash="wait";addEventListener("load",function(){requestAnimationFrame(go)},{once:true});setTimeout(go,3000)}else{d.dataset.splash="1";go()}}}catch(e){}`;
 
 const m = MARK.lg;
 const symbolWidth = Math.round(m.h * 0.7);
 
 export function LaunchSplash() {
   return (
-    <div className="launch-splash" aria-hidden="true">
+    <div className="launch-splash" aria-hidden="true" data-nosnippet>
       {/* 글자 로고(Wordmark) 와 같은 비율 — 심볼 높이 56 */}
       <div className="launch-lockup" style={{ gap: m.gap }}>
         <svg className="launch-symbol" height={m.h} width={symbolWidth} viewBox={SYMBOL_VIEWBOX}>

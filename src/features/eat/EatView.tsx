@@ -2,7 +2,8 @@
 
 import { EatingLoader } from "@/components/ui/EatingLoader";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { locationGranted } from "@/lib/geo/permission";
 import { PlaceMap } from "@/features/map/PlaceMap";
 import type { Tier } from "@/domain/tier";
 import { PlaceRow } from "@/components/ui/PlaceRow";
@@ -27,6 +28,9 @@ function km(m: number): string {
 // initial: 장소 상세에서 '이 근처에서 뭐 먹지'로 왔을 때 — 서버가 그 가게 기준 1km 추천을 미리 계산해 둔다
 export function EatView({ regions, initial = null }: { regions: Region[]; initial?: { where: Where; groups: CuisineGroup[] } | null }) {
   const [where, setWhere] = useState<Where | null>(initial?.where ?? null);
+  // 사람이 고른 곳이 있으면 자동 '지금 위치'가 덮지 않게 · 늦게 온 응답은 버린다 (140, 12-04 검토 E)
+  const chosen = useRef(Boolean(initial));
+  const latest = useRef(0);
   const [radius, setRadius] = useState<(typeof RADII)[number]>(1000);
   const [groups, setGroups] = useState<CuisineGroup[] | null>(initial?.groups ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -69,23 +73,46 @@ export function EatView({ regions, initial = null }: { regions: Region[]; initia
   }
 
   function search(w: Where, r = radius) {
+    chosen.current = true;
+    const id = ++latest.current;
     setWhere(w);
     start(async () => {
       const res = await findEats(w.lat, w.lng, r);
+      if (id !== latest.current) return;
       setError(res.error ?? null);
       setGroups(res.groups ?? null);
     });
   }
 
-  function useHere() {
-    if (!navigator.geolocation) return setError("이 브라우저에서는 위치를 쓸 수 없어요. 지역을 골라 주세요.");
-    setError(null);
+  // auto: 화면을 열 때 저절로 — 그사이 사람이 고르면 그만두고, 실패해도 오류를 띄우지 않는다
+  function searchHere(auto = false) {
+    if (!navigator.geolocation) return auto ? undefined : setError("이 브라우저에서는 위치를 쓸 수 없어요. 지역을 골라 주세요.");
+    if (!auto) setError(null);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => search({ label: "지금 위치", lat: coords.latitude, lng: coords.longitude }),
-      () => setError("위치를 쓸 수 없어요. 브라우저 설정에서 허용하거나 지역을 골라 주세요."),
+      ({ coords }) => {
+        if (auto && chosen.current) return;
+        search({ label: "지금 위치", lat: coords.latitude, lng: coords.longitude });
+      },
+      () => {
+        if (!auto) setError("위치를 쓸 수 없어요. 브라우저 설정에서 허용하거나 지역을 골라 주세요.");
+      },
       { maximumAge: 5 * 60 * 1000, timeout: 10_000 },
     );
   }
+  // 위치를 이미 허락했고 아직 고른 곳이 없으면 지금 위치에서 바로 찾는다 — 묻지는 않는다 (137)
+  useEffect(() => {
+    // 화면을 다시 보일 때(뒤로가기)도 고른 곳이 있으면 그대로
+    if (chosen.current) return;
+    let alive = true;
+    void locationGranted().then((ok) => {
+      if (alive && ok && !chosen.current) searchHere(true);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, []);
+
 
   const total = groups?.reduce((n, g) => n + g.places.length, 0) ?? 0;
 
@@ -103,7 +130,7 @@ export function EatView({ regions, initial = null }: { regions: Region[]; initia
         </section>
       )}
       <section className="flex flex-col gap-3">
-        <button type="button" onClick={useHere} disabled={pending} className="flex h-btn-l items-center justify-center gap-2 rounded-btn-l bg-brand text-[16px] font-bold text-white disabled:opacity-60 raised-brand">
+        <button type="button" onClick={() => searchHere()} disabled={pending} className="flex h-btn-l items-center justify-center gap-2 rounded-btn-l bg-brand text-[16px] font-bold text-white disabled:opacity-60 raised-brand">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />

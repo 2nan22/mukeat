@@ -38,10 +38,10 @@ const SearchSchema = z.object({
   documents: z.array(z.object({ id: z.string(), place_name: z.string(), x: z.string(), y: z.string() })),
 });
 
-type Target = { name: string; lat: number; lng: number; kakaoPlaceId: string | null; naverPlaceId?: string | null };
+export type Target = { name: string; lat: number; lng: number; kakaoPlaceId: string | null; naverPlaceId?: string | null };
 
 // 실패(시간 초과 · 429 · 5xx)는 던져서 캐시에 넣지 않는다 — '메뉴 없음'으로 하루 굳던 것 (97 R30). 404 는 정말 없는 곳이라 null
-async function fetchOrThrow(url: string, init: RequestInit): Promise<Response | null> {
+export async function fetchOrThrow(url: string, init: RequestInit): Promise<Response | null> {
   const res = await timedFetch(url, init);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`menu fetch ${res.status}`);
@@ -110,7 +110,7 @@ async function getNaverMenu(naverPlaceId: string): Promise<Menu | null> {
 }
 
 // 네이버에서만 가져온 가게 — 카카오 로컬 검색(공식 API)으로 이름 · 위치가 맞는 장소를 찾는다
-async function findKakaoPlaceId(t: Target): Promise<string | null> {
+export async function findKakaoPlaceId(t: Target): Promise<string | null> {
   const key = process.env.KAKAO_REST_API_KEY;
   if (!key) return null;
   const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(t.name)}&x=${t.lng}&y=${t.lat}&radius=300&size=5`;

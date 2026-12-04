@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { characterSrc, isCharacterId } from "@/components/growth/Character";
+import { avatarFit } from "@/components/growth/characterFit";
 import type { Branch } from "@/domain/growth";
 import { avatarLooks, type AvatarLook } from "@/features/growth/actions";
 
@@ -20,6 +21,8 @@ const SIZE = {
   32: "size-8 text-[13px]",
   40: "size-10 text-[15px]",
   56: "size-14 text-[20px]",
+  64: "size-16 text-[23px]",
+  96: "size-24 text-[34px]",
 } as const;
 
 function hash(text: string): number {
@@ -62,9 +65,11 @@ function subscribe(cb: () => void) {
   };
 }
 
-// 내 모습이 바뀌면(캐릭터 고르기 · 보이기 끄기) 이 탭의 기억을 지운다
+// 내 모습이 바뀌면(캐릭터 고르기 · 보이기 끄기 · 사진) 이 탭의 기억을 지운다
 export function forgetAvatarLook(id: string) {
   looks.delete(id);
+  // 이름 글자(null)였다가 지우면 화면 값이 그대로라 다시 부르지 않는다 — 여기서 바로 다시 받는다 (139)
+  want(id);
   listeners.forEach((l) => l());
 }
 
@@ -73,14 +78,29 @@ export function Avatar({ name, size = 40, userId }: { name: string; size?: keyof
   useEffect(() => {
     if (userId) want(userId);
   }, [userId, look]);
+  return <AvatarFace name={name} size={size} look={look} />;
+}
+
+// 정해 준 모습 그대로 — 프로필 이미지 고르기 미리보기(144)도 같은 그림
+export function AvatarFace({ name, size = 40, look }: { name: string; size?: keyof typeof SIZE; look: AvatarLook | null }) {
   const tone = PALETTE[hash(name) % PALETTE.length];
-  if (look && isCharacterId(look.character)) {
-    const src = characterSrc(look.character, look.stage, (look.branch as Branch | null) ?? null);
+  // 캐릭터를 끄고 올린 사진 (139)
+  if (look && "photo" in look) {
     return (
-      // 그림 둘레 여백이 커서 조금 키우고 아래로 — 작은 원에서도 얼굴이 보이게
+      <span aria-hidden="true" className={`relative flex shrink-0 overflow-hidden rounded-full bg-surface ${SIZE[size]}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- 320px 작은 사진 · 저장소 주소 그대로 */}
+        <img src={look.photo} alt="" className="size-full object-cover" />
+      </span>
+    );
+  }
+  if (look && isCharacterId(look.character)) {
+    const branch = (look.branch as Branch | null) ?? null;
+    const src = characterSrc(look.character, look.stage, branch);
+    return (
+      // 단계마다 몸 크기 · 자리가 달라 그림마다 잰 영역으로 원 가운데에 맞춘다
       <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${SIZE[size]} ${tone}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- 작은 SVG */}
-        <img src={src} alt="" className="absolute inset-0 size-full translate-y-[6%] scale-[1.28] object-contain" />
+        <img src={src} alt="" className="absolute inset-0 size-full object-contain" style={{ transform: avatarFit(look.character, look.stage, branch) }} />
       </span>
     );
   }

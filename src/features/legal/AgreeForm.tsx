@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { agreeToTerms, type AgreeState } from "./actions";
 import { AgreeCheck } from "./AgreeCheck";
+import { REVISED_ITEMS } from "./legal";
 
 // 약관 요약 — 약관 · 처리방침의 조 제목과 같은 말로 (70-6)
 const SUMMARY: [string, string][] = [
@@ -14,8 +15,15 @@ const SUMMARY: [string, string][] = [
 // 주요 개정 내용 — 모요 · 위버스 개정 안내처럼 조항 단위로 (70-6)
 const CHANGES: { article: string; body: string[] }[] = [
   {
-    article: "제6조 (게시물의 권리와 이용)",
-    body: ["전체 공개로 설정한 평가, 사진, 메모는 회원이 아닌 이용자도 장소 화면, 프로필, 공유 링크에서 볼 수 있습니다.", "팔로워 공개와 비공개 게시물은 지금과 같이 회원이 아닌 이용자에게 보이지 않습니다."],
+    article: "제2조 (처리하는 개인정보의 항목)",
+    body: ["회원이 올린 프로필 사진을 처리하는 항목에 더했습니다."],
+  },
+  {
+    article: "제11조 (위치정보의 처리)",
+    body: [
+      "단말기에서 위치 사용을 허용한 회원은 지도와 여기서 뭐 먹지를 열 때 내 위치 주변을 먼저 보여 드리기 위해 위치정보를 이용합니다.",
+      "이때 위치정보는 화면 표시와 주변 장소 검색에만 쓰며 저장하지 않습니다.",
+    ],
   },
 ];
 
@@ -46,7 +54,7 @@ export function AgreeForm({ next, revised = false, effectiveDate }: { next: stri
             <p>{effectiveDate}</p>
           </div>
           <p className="text-caption text-muted">
-            개정 약관에 동의하지 않으시는 경우에는
+            개정 내용에 동의하지 않으시는 경우에는
             <br />
             설정에서 직접 회원 탈퇴하실 수 있습니다.
           </p>
@@ -64,7 +72,7 @@ export function AgreeForm({ next, revised = false, effectiveDate }: { next: stri
       <div className="flex-1" />
       {/* 버튼은 화면 아래에 붙여 둠 — 홈 화면 앱에서 화면 높이가 실제보다 크게 잡혀도 가려지지 않게 (55) */}
       <div className="sticky bottom-0 z-10 flex flex-col gap-3 bg-white pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-        <AgreeCheck items={revised ? ["terms"] : undefined} />
+        <AgreeCheck items={revised ? REVISED_ITEMS : undefined} />
         {state.error && (
           <p role="alert" className="text-meta text-danger">
             {state.error}

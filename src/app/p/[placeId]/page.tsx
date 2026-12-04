@@ -25,6 +25,10 @@ import { PlaceBottomBar } from "@/features/place/PlaceBottomBar";
 import { MyRatingMenu } from "@/features/rating/MyRatingMenu";
 import { PlaceHeaderMap } from "@/features/place/PlaceHeaderMap";
 import { getMenu } from "@/features/place/menu";
+import { getOpenHours } from "@/features/place/hours";
+import { HoursRow } from "@/features/place/HoursRow";
+import { openStatus } from "@/domain/openHours";
+import { connection } from "next/server";
 import { MenuSection } from "@/features/place/MenuSection";
 import { getSavedPlace } from "@/features/rating/rating";
 import { effectiveNote } from "@/features/rating/noteAudience";
@@ -152,6 +156,12 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
         <h1 className="text-title font-bold tracking-tight">{place.name}</h1>
         <span className="text-body text-ink-2">{place.address}</span>
         {!place.available && <span className="text-meta text-danger">지도에 정보가 없어요. 폐업했을 수 있어요.</span>}
+        {/* 영업시간은 카카오에 묻느라 늦을 수 있어 따로 (143) */}
+        {place.available && (
+          <Suspense fallback={null}>
+            <PlaceHours name={place.name} lat={place.lat} lng={place.lng} kakaoPlaceId={kakaoSource?.sourcePlaceId ?? null} />
+          </Suspense>
+        )}
         {/* 버튼 줄 A안 (116, 사용자 '길찾기를 공유로 오해') — 아이콘 아래 글자 세 칸, 길찾기만 검정 · 지도 앱 로고는 따로 한 줄 */}
         <div className="grid grid-cols-3 gap-2 pt-4">
           <RouteButton links={links.directions} label="길찾기" className="flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-ink text-meta font-semibold text-white">
@@ -275,4 +285,14 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
 async function PlaceMenu(target: { name: string; lat: number; lng: number; kakaoPlaceId: string | null; naverPlaceId: string | null }) {
   const menu = await getMenu(target).catch(() => null);
   return menu ? <MenuSection menu={menu} /> : null;
+}
+
+async function PlaceHours(target: { name: string; lat: number; lng: number; kakaoPlaceId: string | null }) {
+  const hours = await getOpenHours(target).catch(() => null);
+  if (!hours) return null;
+  // 지금 상태는 요청 때마다 — 캐시한 7일 표에서 계산
+  await connection();
+  const now = new Date();
+  const kst = new Date(now.getTime() + 9 * 3600_000);
+  return <HoursRow status={openStatus(hours.days, now)} days={hours.days} weekly={hours.weekly} offInfo={hours.offInfo} url={hours.url} today={{ month: kst.getUTCMonth() + 1, day: kst.getUTCDate() }} />;
 }

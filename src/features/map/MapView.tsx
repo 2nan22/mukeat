@@ -1,5 +1,6 @@
 "use client";
 
+import { locationAsked, locationState, markLocationAsked } from "@/lib/geo/permission";
 import { Memo } from "@/components/ui/Memo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -172,20 +173,33 @@ export function MapView({
   const tierMatch = (p: MapPlace, ts: Tier[]) => ts.length === 0 || (p.raters ? p.raters.some((r) => ts.includes(r.tier)) : ts.includes(p.tier));
   // 리스트 하나만 볼 때는 전체 맞춤, 아니면 위치 · 많이 저장한 지역에서 시작
   const [focus, setFocus] = useState<Focus | null>(() => (at ? { ...at, level: HERE_LEVEL } : ((remember ? readLastView(view) : null) ?? (places.length > 30 ? busiestArea(places) : null))));
+  // 이번에 새로 연 지도면(마지막 자리 없음) 위치를 허락한 사람은 내 위치에서 시작 — 화면 안에서 오가면 마지막 자리 그대로 (137)
+  const [startHere] = useState(() => !at && remember && readLastView(view) === null);
   const [locating, setLocating] = useState(false);
   const [me, setMe] = useState<MyLocation | null>(null);
   // 내 위치가 지도 가운데일 때만 버튼을 파랗게 — 지도를 손으로 옮기면 해제
   const [centered, setCentered] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   const watchId = useRef<number | null>(null);
+  // 첫 위치가 오기 전에 지도를 옮겼으면 그 자리로 끌어가지 않는다 (140)
+  const userMoved = useRef(false);
+  // 내 위치로 옮기는 것은 처음 한 번만 — 화면이 다시 보일 때(효과가 다시 돎) 마지막 자리를 지키게 (95 · 140)
+  const recenterOnce = useRef(startHere);
+  const [askLoc, setAskLoc] = useState(false);
+  function answerAsk(allow: boolean) {
+    markLocationAsked();
+    setAskLoc(false);
+    if (allow) goHere();
+  }
   // 처음 누르면 위치를 따라가기 시작하고 그 자리로, 다시 누르면 내 위치로 돌아오기
-  function startWatch(recenter: boolean) {
+  // quiet: 화면을 열 때 저절로 시작 — 실패해도 오류를 띄우지 않는다 (140)
+  function startWatch(recenter: boolean, quiet = false) {
     let first = recenter;
     watchId.current = navigator.geolocation.watchPosition(
       ({ coords }) => {
         setLocating(false);
         setMe({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy });
-        if (first) {
+        if (first && !userMoved.current) {
           setFocus({ lat: coords.latitude, lng: coords.longitude, level: HERE_LEVEL });
           setCentered(true);
         }
@@ -193,7 +207,12 @@ export function MapView({
       },
       (err) => {
         setLocating(false);
-        setLocError(err.code === err.PERMISSION_DENIED ? "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요" : "지금은 위치를 찾을 수 없어요");
+        // 거절했으면 허용 카드도 닫는다 (140)
+        if (err.code === err.PERMISSION_DENIED) {
+          setAskLoc(false);
+          markLocationAsked();
+        }
+        if (!quiet) setLocError(err.code === err.PERMISSION_DENIED ? "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요" : "지금은 위치를 찾을 수 없어요");
         if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
         watchId.current = null;
       },
@@ -208,8 +227,27 @@ export function MapView({
     if (!navigator.geolocation) return setLocError("이 브라우저에서는 위치를 쓸 수 없어요");
     setLocating(true);
     setLocError(null);
+    userMoved.current = false;
     startWatch(true);
   }
+  // 위치를 이미 허락했으면 버튼을 누르지 않아도 내 위치 점을 띄운다 — 묻지는 않는다 (137)
+  useEffect(() => {
+    let alive = true;
+    void locationState().then((state) => {
+      if (!alive || watchId.current !== null) return;
+      if (state === "granted") {
+        startWatch(recenterOnce.current, true);
+        recenterOnce.current = false;
+      }
+      // 아직 안 물은 사람은 새로 연 내 지도에서 작은 카드로 한 번 — 앱을 켜자마자 묻지 않는다 (137 B안)
+      // 가게 자리 · 리스트 하나로 연 지도에서는 띄우지 않는다(허용하면 보던 곳을 떠나서, 140)
+      else if (startHere && state !== "denied" && !locationAsked()) setAskLoc(true);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, []);
   // 지도 탭을 떠나거나 화면이 가려지면 위치 따라가기를 멈춘다 (배터리) — 돌아오면 다시
   const watching = me !== null;
   useEffect(() => {
@@ -218,14 +256,16 @@ export function MapView({
       if (document.hidden) {
         if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
         watchId.current = null;
-      } else if (watchId.current === null) startWatch(false);
+      } else if (watchId.current === null) startWatch(false, true);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [watching]);
+  // 숨겨졌다 다시 보일 때(cacheComponents) 다시 시작할 수 있게 비운다 (140)
   useEffect(
     () => () => {
       if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+      watchId.current = null;
     },
     [],
   );
@@ -415,7 +455,10 @@ export function MapView({
           focus={focus}
           refit="hidden"
           me={me && me.accuracy <= ME_ACCURACY_MAX ? me : me ? { ...me, accuracy: 0 } : null}
-          onUserMove={() => setCentered(false)}
+          onUserMove={() => {
+            userMoved.current = true;
+            setCentered(false);
+          }}
         />
       </div>
 
@@ -508,6 +551,19 @@ export function MapView({
           </Chip>
         </ChipRow>
         </div>
+        {askLoc && !me && !searchOpen && (
+          <div role="region" aria-label="위치 허용" className="pointer-events-auto mx-4 mt-1 rounded-[14px] bg-white p-3 shadow-float">
+            <p className="text-meta font-bold text-ink">내 위치에서 시작하려면 위치를 허용해 주세요</p>
+            <div className="mt-2 flex gap-1.5">
+              <button type="button" onClick={() => answerAsk(true)} className="h-10 flex-1 rounded-[10px] bg-brand text-meta font-bold text-white">
+                허용하기
+              </button>
+              <button type="button" onClick={() => answerAsk(false)} className="h-10 flex-1 rounded-[10px] bg-surface text-meta font-medium text-ink">
+                닫기
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {peopleOpen && (
