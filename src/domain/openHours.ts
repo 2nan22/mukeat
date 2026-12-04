@@ -137,10 +137,23 @@ export function groupHours(weekly: WeeklyHours[], days: OpenDay[], today: { mont
 // 정기 휴무 안내 글에서 '매주 …'(표의 정기 휴무 줄이 말함)을 뺀 나머지 — 공휴일 등
 export function extraOffs(offInfo: string | null): string[] {
   if (!offInfo) return [];
-  return offInfo
+  const items = offInfo
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/(\d{1,2})월\s*(\d{1,2})일/, "$1월 $2일"))
     .filter((s) => s && !s.startsWith("매주"));
+  // 설전날 · 설당일 · 설다음날처럼 이어진 명절은 '설 연휴' 하나로 (둘 이상일 때만)
+  const out: string[] = [];
+  for (const s of items) {
+    const m = /^(설|추석)\s*(전날|당일|다음날)$/.exec(s);
+    if (!m) {
+      out.push(s);
+      continue;
+    }
+    const same = items.filter((x) => new RegExp(`^${m[1]}\\s*(전날|당일|다음날)$`).test(x)).length;
+    const name = same > 1 ? `${m[1]} 연휴` : `${m[1]} ${m[2]}`;
+    if (!out.includes(name)) out.push(name);
+  }
+  return out;
 }
 
 // '금(12/4)' › 요일 · 월 · 일

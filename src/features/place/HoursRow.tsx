@@ -4,17 +4,14 @@ import { useState } from "react";
 import { extraOffs, groupHours, type OpenDay, type OpenStatus, type WeeklyHours } from "@/domain/openHours";
 
 const DOT: Record<OpenStatus["kind"], string> = { open: "bg-open", break: "bg-line-strong", before: "bg-line-strong", closed: "bg-line-strong", off: "bg-danger" };
-const EXTRA_SHOWN = 3;
 
 // 가게 상세 주소 아래 영업시간 한 줄 (143 · 145 A안, Fable 팀장 시안 https://claude.ai/artifact/K2a8AfPjCaRxAvUtkTvfBC)
 // 글자는 검정, 상태 색은 앞의 작은 점에만(영업 중 초록 · 쉬는 중 회색 · 휴무 빨강) — 주황은 주 버튼 몫
-// 펼치면 같은 시간 요일끼리 묶은 표 · 정기 휴무 · 이번 주만 쉬는 날 · 그 밖의 휴무 · 출처
+// 펼치면 같은 시간 요일끼리 묶은 표 · 정기 휴무 · 이번 주만 쉬는 날 · 그 밖의 휴무일(명절은 연휴로 묶음, 146) · 출처
 export function HoursRow({ status, days, weekly, offInfo, url, today }: { status: OpenStatus | null; days: OpenDay[]; weekly: WeeklyHours[]; offInfo: string | null; url: string; today: { month: number; day: number } }) {
   const [open, setOpen] = useState(false);
-  const [allOffs, setAllOffs] = useState(false);
   const { groups, dayOffs } = groupHours(weekly, days, today);
   const extras = extraOffs(offInfo);
-  const shownExtras = allOffs ? extras : extras.slice(0, EXTRA_SHOWN);
   return (
     <div className="flex flex-col pt-1">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="-mx-1 flex min-h-11 items-center gap-2 px-1 text-left text-body">
@@ -81,20 +78,12 @@ export function HoursRow({ status, days, weekly, offInfo, url, today }: { status
                   <span className="text-danger">이날만 휴무</span>
                 </Row>
               ))}
+            {extras.length > 0 && (
+              <Row label="휴무일" today={false}>
+                <span>{extras.join(", ")}</span>
+              </Row>
+            )}
           </ul>
-          {extras.length > 0 && (
-            <p className="text-meta leading-normal text-ink-2">
-              휴무일 {shownExtras.join(", ")}
-              {extras.length > EXTRA_SHOWN && !allOffs && (
-                <>
-                  {` 외 ${extras.length - EXTRA_SHOWN}일 `}
-                  <button type="button" onClick={() => setAllOffs(true)} className="underline underline-offset-2">
-                    모두 보기
-                  </button>
-                </>
-              )}
-            </p>
-          )}
           <p className="text-caption leading-normal text-muted">
             카카오맵 기준이라 실제와 다를 수 있어요.{" "}
             <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2">

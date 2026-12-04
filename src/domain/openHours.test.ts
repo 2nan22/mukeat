@@ -66,7 +66,8 @@ describe("groupHours", () => {
 
 describe("extraOffs", () => {
   it("매주 빼고 나머지", () => {
-    expect(extraOffs("매주 일요일, 1월1일, 설전날")).toEqual(["1월1일", "설전날"]);
+    expect(extraOffs("매주 일요일, 1월1일, 설전날")).toEqual(["1월 1일", "설 전날"]);
+    expect(extraOffs("매주 일요일, 1월1일, 설전날, 설당일, 설다음날, 추석전날, 추석당일, 추석다음날")).toEqual(["1월 1일", "설 연휴", "추석 연휴"]);
     expect(extraOffs(null)).toEqual([]);
   });
 });
