@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { safeNextPath, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { AgreeForm } from "@/features/legal/AgreeForm";
-import { EFFECTIVE_DATE, needsAgreement } from "@/features/legal/legal";
+import { EFFECTIVE_DATE, needsAgreement, REVISED_DOC } from "@/features/legal/legal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "약관 동의" };
@@ -37,7 +37,7 @@ async function Loader({ searchParams }: { searchParams: Promise<{ next?: string 
       <div className="flex flex-col gap-2 pb-6">
         <h1 className="text-title font-bold leading-snug tracking-tight">
           {revised ? (
-            "서비스 이용약관 개정 안내"
+            `${REVISED_DOC} 개정 안내`
           ) : (
 "약관 동의"
           )}
@@ -48,7 +48,7 @@ async function Loader({ searchParams }: { searchParams: Promise<{ next?: string 
             <>
               안녕하세요, 먹킷입니다.
               <br />
-              서비스 개선에 따라 이용약관을
+              서비스 개선에 따라 {REVISED_DOC}을
               <br />
               개정하게 되어 안내드립니다.
             </>

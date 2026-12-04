@@ -5,7 +5,6 @@ import { AppHeader } from "@/components/AppHeader";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { WithdrawSection } from "@/features/auth/WithdrawSection";
 import { countImportSources } from "@/features/import/importSources";
-import { LaunchTimes } from "@/features/settings/LaunchTimes";
 import { CONTACT_EMAIL } from "@/features/legal/legal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -45,7 +44,6 @@ export default function SettingsPage() {
             {process.env.NEXT_PUBLIC_APP_VERSION} ({process.env.NEXT_PUBLIC_APP_BUILD})
           </span>
         </div>
-        <LaunchTimes />
       </Group>
       <div className="flex-1" />
       <div className="flex flex-col items-center gap-3 px-5 pt-10 pb-8">
