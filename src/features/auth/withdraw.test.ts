@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // 탈퇴 액션 — 사진 파일을 먼저 지우고 계정을 지운다 (전체 QA 97 R38). 저장소 · DB 는 가짜
-const state = { folders: [] as string[], files: new Map<string, string[]>(), removed: [] as string[][], failList: false, failRemove: false, deleted: 0, signedOut: 0, calls: [] as string[] };
+const state = { avatars: [] as string[], folders: [] as string[], files: new Map<string, string[]>(), removed: [] as string[][], failList: false, failRemove: false, deleted: 0, signedOut: 0, calls: [] as string[] };
 const page = (all: string[], opts: { limit: number; offset: number }) => all.slice(opts.offset, opts.offset + opts.limit).map((name) => ({ name }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getClaims: async () => ({ data: { claims: { sub: "me" } } }), signOut: async () => void (state.signedOut += 1) },
     storage: {
-      from: () => ({
+      from: (bucket: string) => ({
         list: async (prefix: string, opts: { limit: number; offset: number }) => {
           if (state.failList) return { data: null, error: { message: "x" } };
+          if (bucket === "avatars") return { data: page(state.avatars, opts), error: null };
           return { data: page(prefix === "me" ? state.folders : (state.files.get(prefix.split("/")[1]) ?? []), opts), error: null };
         },
         remove: async (paths: string[]) => {
@@ -43,7 +44,7 @@ const form = (confirm: string) => {
 
 describe("withdraw", () => {
   beforeEach(() => {
-    Object.assign(state, { folders: [], files: new Map(), removed: [], failList: false, failRemove: false, deleted: 0, signedOut: 0, calls: [] });
+    Object.assign(state, { avatars: [], folders: [], files: new Map(), removed: [], failList: false, failRemove: false, deleted: 0, signedOut: 0, calls: [] });
   });
 
   it("확인 글자가 다르면 아무것도 지우지 않는다", async () => {
@@ -76,5 +77,13 @@ describe("withdraw", () => {
     state.failList = true;
     expect((await withdraw({}, form("탈퇴"))).error).toBeTruthy();
     expect(state.deleted).toBe(0);
+  });
+
+  it("프로필 사진도 계정보다 먼저 지운다 (139)", async () => {
+    const { withdraw } = await import("./withdraw");
+    state.avatars = ["a.jpg"];
+    await expect(withdraw({}, form("탈퇴"))).rejects.toThrow("REDIRECT /?bye=1");
+    expect(state.removed).toContainEqual(["me/a.jpg"]);
+    expect(state.calls.at(-1)).toBe("delete_my_account");
   });
 });

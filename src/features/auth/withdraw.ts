@@ -7,6 +7,7 @@ import { SIGNED_OUT_HOME } from "./paths";
 export type WithdrawState = { error?: string };
 
 const BUCKET = "rating-media";
+const AVATAR_BUCKET = "avatars";
 const CONFIRM_WORD = "탈퇴";
 const FOLDERS_AT_ONCE = 10;
 const FAILED = "탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
@@ -24,6 +25,13 @@ export async function withdraw(_prev: WithdrawState, formData: FormData): Promis
   if (paths === null) return { error: FAILED };
   for (let i = 0; i < paths.length; i += 100) {
     const { error } = await supabase.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) return { error: FAILED };
+  }
+  // 프로필 사진 (139) — <나>/<파일> 한 단계
+  const avatars = await listAll(supabase.storage.from(AVATAR_BUCKET), me);
+  if (avatars === null) return { error: FAILED };
+  if (avatars.length > 0) {
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).remove(avatars.map((f) => `${me}/${f}`));
     if (error) return { error: FAILED };
   }
 

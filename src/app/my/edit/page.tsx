@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { ProfileForm } from "@/features/profile/ProfileForm";
+import { ProfileImagePicker } from "@/features/profile/ProfileImagePicker";
 import { getBio, getPerson } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -25,6 +26,19 @@ async function EditLoader() {
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub;
   if (!me) redirect(SIGNED_OUT_HOME);
-  const [person, bio] = await Promise.all([getPerson(supabase, me), getBio(supabase, me)]);
-  return <ProfileForm nickname={person?.nickname ?? ""} bio={bio} />;
+  const [person, bio, growth, photo] = await Promise.all([
+    getPerson(supabase, me),
+    getBio(supabase, me),
+    supabase.from("growth_public").select("shown").eq("user_id", me).maybeSingle<{ shown: boolean }>(),
+    supabase.from("profiles").select("avatar_url").eq("id", me).single<{ avatar_url: string | null }>(),
+  ]);
+  const hasPhoto = Boolean(photo.data?.avatar_url);
+  // 줄이 없으면(아직 아무것도 안 함) 기본은 캐릭터 보이기 (139)
+  const kind = (growth.data?.shown ?? true) ? "character" : hasPhoto ? "photo" : "initial";
+  return (
+    <>
+      <ProfileImagePicker me={me} nickname={person?.nickname ?? ""} initial={kind} hasPhoto={hasPhoto} />
+      <ProfileForm nickname={person?.nickname ?? ""} bio={bio} />
+    </>
+  );
 }
