@@ -54,7 +54,7 @@ const ITEMS: Item[] = [
   {
     href: "/my",
     label: "내 정보",
-    match: ["/my", "/settings", "/people"],
+    match: ["/my", "/settings"],
     icon: (a) => (
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="8" r="4" {...(a ? { fill: "currentColor" } : stroke)} />
