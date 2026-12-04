@@ -81,7 +81,8 @@ async function Growth() {
         <h2 className="text-body font-bold">{id ? "캐릭터 바꾸기" : "키울 캐릭터 고르기"}</h2>
         <CharacterPicker current={id} stage={lv.stage} />
         {id && <p className="text-caption text-muted">바꿔도 레벨과 점수는 그대로예요.</p>}
-        {id && <ShowCharacterToggle me={me} initial={(shownRow.data as { shown: boolean } | null)?.shown ?? true} />}
+        {/* 안 고른 사람도 기본 캐릭터로 보이니 끄기는 모두에게 (139) */}
+        <ShowCharacterToggle me={me} initial={(shownRow.data as { shown: boolean } | null)?.shown ?? true} />
       </section>
 
       <section className="flex flex-col gap-1 rounded-[16px] bg-surface p-4">
