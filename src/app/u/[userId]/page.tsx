@@ -26,6 +26,7 @@ import {
 } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { fillMissingGrowth } from "@/features/growth/publish";
 
 // 머리말 · 공유 버튼이 같은 요청 안에서 한 번만 읽게
 const loadPerson = cache(async (userId: string) => getPerson(await createSupabaseServerClient(), userId));
@@ -96,7 +97,14 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     me && me !== userId
       ? supabase.from("blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", userId).maybeSingle().then((r) => Boolean(r.data))
       : Promise.resolve(false),
-    supabase.from("growth_public").select("level").eq("user_id", userId).eq("shown", true).maybeSingle().then((r) => r.data as { level: number } | null),
+    // 줄이 아직 없는 사람은 여기서 채운다 (136)
+    supabase
+      .from("growth_public")
+      .select("level")
+      .eq("user_id", userId)
+      .eq("shown", true)
+      .maybeSingle()
+      .then(async (r) => (r.data as { level: number } | null) ?? (await fillMissingGrowth([userId]).catch(() => new Map())).get(userId) ?? null),
   ]);
   // 상대가 나를 차단했으면 프로필이 조회되지 않아 없는 계정과 같은 화면 — 차단 사실이 드러나지 않게 (profiles 정책, 103)
   if (!person) notFound();

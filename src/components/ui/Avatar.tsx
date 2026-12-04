@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { characterSrc, isCharacterId } from "@/components/growth/Character";
+import { avatarFit } from "@/components/growth/characterFit";
 import type { Branch } from "@/domain/growth";
 import { avatarLooks, type AvatarLook } from "@/features/growth/actions";
 
@@ -75,12 +76,13 @@ export function Avatar({ name, size = 40, userId }: { name: string; size?: keyof
   }, [userId, look]);
   const tone = PALETTE[hash(name) % PALETTE.length];
   if (look && isCharacterId(look.character)) {
-    const src = characterSrc(look.character, look.stage, (look.branch as Branch | null) ?? null);
+    const branch = (look.branch as Branch | null) ?? null;
+    const src = characterSrc(look.character, look.stage, branch);
     return (
-      // 그림 둘레 여백이 커서 조금 키우고 아래로 — 작은 원에서도 얼굴이 보이게
+      // 단계마다 몸 크기 · 자리가 달라 그림마다 잰 영역으로 원 가운데에 맞춘다
       <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full ${SIZE[size]} ${tone}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- 작은 SVG */}
-        <img src={src} alt="" className="absolute inset-0 size-full translate-y-[6%] scale-[1.28] object-contain" />
+        <img src={src} alt="" className="absolute inset-0 size-full object-contain" style={{ transform: avatarFit(look.character, look.stage, branch) }} />
       </span>
     );
   }

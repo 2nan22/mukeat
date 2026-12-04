@@ -24,7 +24,7 @@ export function GrowthCard({ counts }: { counts: GrowthCounts }) {
   return (
     <Link href="/my/growth" className="flex items-center gap-4 rounded-[16px] border border-line px-4 py-3.5">
       <RememberGrowth snap={{ character: id, total: growthTotal(counts), level: lv.level, stage: lv.stage, into: lv.into, need: lv.need, max: lv.max, branch }} />
-      <Character id={id} stage={lv.stage} branch={branch} size={64} motion celebrate />
+      <Character id={id} stage={lv.stage} branch={branch} size={64} motion celebrate tap />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline gap-1.5">
           <span className="text-body font-bold">{CHARACTER_INFO[id].name}</span>
