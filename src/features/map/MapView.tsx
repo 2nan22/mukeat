@@ -181,6 +181,10 @@ export function MapView({
   const [centered, setCentered] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   const watchId = useRef<number | null>(null);
+  // 첫 위치가 오기 전에 지도를 옮겼으면 그 자리로 끌어가지 않는다 (140)
+  const userMoved = useRef(false);
+  // 내 위치로 옮기는 것은 처음 한 번만 — 화면이 다시 보일 때(효과가 다시 돎) 마지막 자리를 지키게 (95 · 140)
+  const recenterOnce = useRef(startHere);
   const [askLoc, setAskLoc] = useState(false);
   function answerAsk(allow: boolean) {
     markLocationAsked();
@@ -188,13 +192,14 @@ export function MapView({
     if (allow) goHere();
   }
   // 처음 누르면 위치를 따라가기 시작하고 그 자리로, 다시 누르면 내 위치로 돌아오기
-  function startWatch(recenter: boolean) {
+  // quiet: 화면을 열 때 저절로 시작 — 실패해도 오류를 띄우지 않는다 (140)
+  function startWatch(recenter: boolean, quiet = false) {
     let first = recenter;
     watchId.current = navigator.geolocation.watchPosition(
       ({ coords }) => {
         setLocating(false);
         setMe({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy });
-        if (first) {
+        if (first && !userMoved.current) {
           setFocus({ lat: coords.latitude, lng: coords.longitude, level: HERE_LEVEL });
           setCentered(true);
         }
@@ -202,7 +207,12 @@ export function MapView({
       },
       (err) => {
         setLocating(false);
-        setLocError(err.code === err.PERMISSION_DENIED ? "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요" : "지금은 위치를 찾을 수 없어요");
+        // 거절했으면 허용 카드도 닫는다 (140)
+        if (err.code === err.PERMISSION_DENIED) {
+          setAskLoc(false);
+          markLocationAsked();
+        }
+        if (!quiet) setLocError(err.code === err.PERMISSION_DENIED ? "위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요" : "지금은 위치를 찾을 수 없어요");
         if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
         watchId.current = null;
       },
@@ -217,6 +227,7 @@ export function MapView({
     if (!navigator.geolocation) return setLocError("이 브라우저에서는 위치를 쓸 수 없어요");
     setLocating(true);
     setLocError(null);
+    userMoved.current = false;
     startWatch(true);
   }
   // 위치를 이미 허락했으면 버튼을 누르지 않아도 내 위치 점을 띄운다 — 묻지는 않는다 (137)
@@ -224,9 +235,13 @@ export function MapView({
     let alive = true;
     void locationState().then((state) => {
       if (!alive || watchId.current !== null) return;
-      if (state === "granted") startWatch(startHere);
-      // 아직 안 물은 사람은 지도 위 작은 카드로 한 번 — 앱을 켜자마자 묻지 않는다 (137 B안)
-      else if (state !== "denied" && !locationAsked()) setAskLoc(true);
+      if (state === "granted") {
+        startWatch(recenterOnce.current, true);
+        recenterOnce.current = false;
+      }
+      // 아직 안 물은 사람은 새로 연 내 지도에서 작은 카드로 한 번 — 앱을 켜자마자 묻지 않는다 (137 B안)
+      // 가게 자리 · 리스트 하나로 연 지도에서는 띄우지 않는다(허용하면 보던 곳을 떠나서, 140)
+      else if (startHere && state !== "denied" && !locationAsked()) setAskLoc(true);
     });
     return () => {
       alive = false;
@@ -241,14 +256,16 @@ export function MapView({
       if (document.hidden) {
         if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
         watchId.current = null;
-      } else if (watchId.current === null) startWatch(false);
+      } else if (watchId.current === null) startWatch(false, true);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [watching]);
+  // 숨겨졌다 다시 보일 때(cacheComponents) 다시 시작할 수 있게 비운다 (140)
   useEffect(
     () => () => {
       if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current);
+      watchId.current = null;
     },
     [],
   );
@@ -438,7 +455,10 @@ export function MapView({
           focus={focus}
           refit="hidden"
           me={me && me.accuracy <= ME_ACCURACY_MAX ? me : me ? { ...me, accuracy: 0 } : null}
-          onUserMove={() => setCentered(false)}
+          onUserMove={() => {
+            userMoved.current = true;
+            setCentered(false);
+          }}
         />
       </div>
 
