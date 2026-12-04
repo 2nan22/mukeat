@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 // 움직이는 캐릭터 (129 · 130, 사용자 '김이 나거나 점프하거나 생동감 · 캐릭터 특성 살려서')
 // 라이브러리 없이 SVG 를 부분으로 나눠 CSS 로 움직인다 — 상구는 흔들흔들 다리 콩콩 · 소복이는 통통 점프 · 두두는 말랑 흔들
@@ -62,7 +62,7 @@ const SPARKS: [number, number, string][] = [
   [-46, -30, "#f5b72e"], [44, -36, "#c8410b"], [-52, 10, "#c8410b"], [50, 6, "#f5b72e"], [-20, -52, "#6aa84f"], [24, -54, "#f5b72e"],
 ];
 
-export function CharacterMotion({ src, size, character, seenKey, celebrate, hot, calm = false }: { src: string; size: number; character: string; seenKey: string; celebrate: boolean; hot: boolean; calm?: boolean }) {
+export function CharacterMotion({ src, size, character, seenKey, celebrate, hot, calm = false, tap = false }: { src: string; size: number; character: string; seenKey: string; celebrate: boolean; hot: boolean; calm?: boolean; tap?: boolean }) {
   const [svg, setSvg] = useState<string | null>(null);
   const box = useRef<HTMLSpanElement>(null);
 
@@ -101,8 +101,23 @@ export function CharacterMotion({ src, size, character, seenKey, celebrate, hot,
     return () => window.clearTimeout(t);
   }, [celebrate, svg, seenKey]);
 
+  // 누르면 한 번 통 튄다 — 카드 링크 안이어도 이동하지 않고 움직이기만 · 동작 줄이기면 그대로
+  const timer = useRef(0);
+  const play = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = box.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.classList.remove("ch-play");
+    void el.offsetWidth;
+    el.classList.add("ch-play");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => el.classList.remove("ch-play"), 900);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
   return (
-    <span ref={box} className={`ch ch-${character}${calm ? " ch-calm" : ""}`} style={{ width: size, height: size }} aria-hidden="true">
+    <span ref={box} onClick={tap ? play : undefined} className={`ch ch-${character}${calm ? " ch-calm" : ""}${tap ? " cursor-pointer" : ""}`} style={{ width: size, height: size }} aria-hidden="true">
       {svg ? (
         <span className="ch-art" dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (
