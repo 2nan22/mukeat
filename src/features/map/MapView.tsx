@@ -1,6 +1,6 @@
 "use client";
 
-import { locationGranted } from "@/lib/geo/permission";
+import { locationAsked, locationState, markLocationAsked } from "@/lib/geo/permission";
 import { Memo } from "@/components/ui/Memo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -181,6 +181,12 @@ export function MapView({
   const [centered, setCentered] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   const watchId = useRef<number | null>(null);
+  const [askLoc, setAskLoc] = useState(false);
+  function answerAsk(allow: boolean) {
+    markLocationAsked();
+    setAskLoc(false);
+    if (allow) goHere();
+  }
   // 처음 누르면 위치를 따라가기 시작하고 그 자리로, 다시 누르면 내 위치로 돌아오기
   function startWatch(recenter: boolean) {
     let first = recenter;
@@ -216,9 +222,11 @@ export function MapView({
   // 위치를 이미 허락했으면 버튼을 누르지 않아도 내 위치 점을 띄운다 — 묻지는 않는다 (137)
   useEffect(() => {
     let alive = true;
-    void locationGranted().then((ok) => {
-      if (!alive || !ok || watchId.current !== null) return;
-      startWatch(startHere);
+    void locationState().then((state) => {
+      if (!alive || watchId.current !== null) return;
+      if (state === "granted") startWatch(startHere);
+      // 아직 안 물은 사람은 지도 위 작은 카드로 한 번 — 앱을 켜자마자 묻지 않는다 (137 B안)
+      else if (state !== "denied" && !locationAsked()) setAskLoc(true);
     });
     return () => {
       alive = false;
@@ -523,6 +531,19 @@ export function MapView({
           </Chip>
         </ChipRow>
         </div>
+        {askLoc && !me && !searchOpen && (
+          <div role="region" aria-label="위치 허용" className="pointer-events-auto mx-4 mt-1 rounded-[14px] bg-white p-3 shadow-float">
+            <p className="text-meta font-bold text-ink">내 위치에서 시작하려면 위치를 허용해 주세요</p>
+            <div className="mt-2 flex gap-1.5">
+              <button type="button" onClick={() => answerAsk(true)} className="h-10 flex-1 rounded-[10px] bg-brand text-meta font-bold text-white">
+                허용하기
+              </button>
+              <button type="button" onClick={() => answerAsk(false)} className="h-10 flex-1 rounded-[10px] bg-surface text-meta font-medium text-ink">
+                닫기
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {peopleOpen && (
