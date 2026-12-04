@@ -9,9 +9,9 @@ const BOX: Record<string, [number, number, number, number]> = {
   "dudu/stage1": [22, 39, 42, 51.5], "dudu/stage2": [19, 37.6, 45, 52.5], "dudu/stage3": [12.9, 34.6, 51.1, 52.5], "dudu/stage4": [9.9, 23, 55.6, 52.5], "dudu/stage5": [7, 18, 57, 54], "dudu/soup": [10, 20, 54, 53], "dudu/bread": [9.9, 21, 54.1, 51],
 };
 
-// 배율은 셋 중 작은 것 — 가로는 원 지름까지 · 세로는 80% · 대각선은 115%(둥근 원이라 네모 모서리는 조금 잘려도 됨)
-// 긴 변 하나로 맞추면 밥공기 · 만두처럼 납작한 그림은 위아래가 비어 보인다 (136-2, 사용자 지적)
-const MAX_SCALE = 3;
+// 배율은 셋 중 작은 것 — 가로 지름의 90% · 세로 75% · 대각선 106%. 가장자리에 여백을 남겨 잘려 보이지 않게
+// 긴 변 하나로 맞추면 밥공기 · 만두처럼 납작한 그림은 위아래가 비고(136-2), 원까지 채우면 잘려 보인다(136-3)
+const MAX_SCALE = 2.6;
 
 export function characterBoxKey(id: CharacterId, stage: number, branch: Branch | null): string {
   return `${id}/${branch && stage >= 4 ? branch : `stage${stage}`}`;
@@ -24,7 +24,7 @@ export function avatarFit(id: CharacterId, stage: number, branch: Branch | null)
   const [x1, y1, x2, y2] = b;
   const w = x2 - x1;
   const h = y2 - y1;
-  const k = Math.min(64 / w, (0.8 * 64) / h, (1.15 * 64) / Math.hypot(w, h), MAX_SCALE);
+  const k = Math.min((0.9 * 64) / w, (0.75 * 64) / h, (1.06 * 64) / Math.hypot(w, h), MAX_SCALE);
   const dx = ((32 - (x1 + x2) / 2) / 64) * 100;
   const dy = ((32 - (y1 + y2) / 2) / 64) * 100;
   return `scale(${k.toFixed(3)}) translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%)`;
