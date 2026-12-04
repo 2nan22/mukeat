@@ -1,0 +1,52 @@
+import { cacheLife } from "next/cache";
+import { z } from "zod";
+import { parseDayDesc, type OpenDay } from "@/domain/openHours";
+import { KAKAO_FOLDER } from "@/features/import/kakao/config";
+import { fetchOrThrow, findKakaoPlaceId, type Target } from "./menu";
+
+// 영업시간 (143, 사용자 '영업시간 · 영업 여부 · 휴일') — 카카오맵 장소 정보의 오늘부터 7일 · 정기 휴무 안내
+// 메뉴와 같은 장소 정보에서 읽고 한 시간 캐시 · 지금 상태는 그릴 때 계산(domain/openHours) · 교체 지점 이 파일
+export type OpenHours = { days: OpenDay[]; offInfo: string | null; url: string };
+
+const DaySchema = z.object({
+  day_of_the_week_desc: z.string(),
+  on_days: z.object({ start_end_time_desc: z.string().nullable().optional(), break_times_desc: z.array(z.string()).nullable().optional() }).nullable().optional(),
+  off_days_desc: z.string().nullable().optional(),
+});
+
+const HoursSchema = z.object({
+  open_hours: z
+    .object({
+      week_from_today: z.object({ week_periods: z.array(z.object({ days: z.array(DaySchema) })) }).nullable().optional(),
+      all: z.object({ all_days_off_info: z.string().nullable().optional() }).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+});
+
+export function parseKakaoHours(json: unknown): Omit<OpenHours, "url"> | null {
+  const parsed = HoursSchema.safeParse(json);
+  const open = parsed.success ? parsed.data.open_hours : null;
+  if (!open?.week_from_today) return null;
+  const days = open.week_from_today.week_periods.flatMap((p) =>
+    p.days.flatMap((d) => {
+      const date = parseDayDesc(d.day_of_the_week_desc);
+      if (!date) return [];
+      const off = !d.on_days && Boolean(d.off_days_desc);
+      return [{ ...date, hours: off ? null : (d.on_days?.start_end_time_desc?.trim() ?? null), breaks: off ? [] : (d.on_days?.break_times_desc ?? []).map((b) => b.trim()), off }];
+    }),
+  );
+  if (days.length === 0) return null;
+  return { days, offInfo: open.all?.all_days_off_info?.trim() || null };
+}
+
+export async function getOpenHours(target: Target): Promise<OpenHours | null> {
+  "use cache";
+  cacheLife("hours");
+  const kakaoPlaceId = target.kakaoPlaceId ?? (await findKakaoPlaceId(target));
+  if (!kakaoPlaceId) return null;
+  const res = await fetchOrThrow(KAKAO_FOLDER.placeUrl(kakaoPlaceId), { headers: KAKAO_FOLDER.placeHeaders });
+  if (!res) return null;
+  const hours = parseKakaoHours(await res.json().catch(() => null));
+  return hours && { ...hours, url: `https://place.map.kakao.com/${kakaoPlaceId}` };
+}
