@@ -27,6 +27,11 @@ function load(src: string): Promise<string> {
   let p = cache.get(src);
   if (!p) {
     p = fetch(src).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).then(mark);
+    // 실패한 받기는 기억하지 않는다 — 한 번 실패하면 그 탭에서 다시 안 받던 것 (154, 3차 QA T22)
+    p.catch((e: unknown) => {
+      cache.delete(src);
+      console.warn("[growth] 캐릭터 그림 받기 실패: %s %s", src, e instanceof Error ? e.message : "unknown");
+    });
     cache.set(src, p);
   }
   return p;
