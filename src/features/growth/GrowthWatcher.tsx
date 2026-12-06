@@ -8,7 +8,7 @@ import { Character, CHARACTER_INFO, isCharacterId } from "@/components/growth/Ch
 import type { Branch } from "@/domain/growth";
 import { useBackClose } from "@/lib/nav/useBackClose";
 import { growthSnapshot } from "./actions";
-import { CHECK_EVENT, readSnap, takeGrowthCheck, writeSnap, type GrowthSnap } from "./growthClient";
+import { CHECK_EVENT, claimGrowthDevice, readSnap, takeGrowthCheck, writeSnap, type GrowthSnap } from "./growthClient";
 
 // 저장 직후 성장 순간 (133, 사용자 '두두 Lv.N 처럼 경험치 상승 애니메이션') — 앱 전체에 하나
 // 평가를 저장한 쪽이 requestGrowthCheck() 를 부르면, 화면을 옮긴 뒤 한 번 지금 값과 지난번 본 값을 견준다
@@ -31,6 +31,8 @@ export function GrowthWatcher() {
       const next = await growthSnapshot().catch(() => null);
       busy.current = false;
       if (!next) return;
+      // 다른 계정의 기억이면 지우고 조용히 기억만 (154, 3차 QA T12)
+      claimGrowthDevice(next.user);
       const prev = readSnap();
       writeSnap(next);
       if (!prev || prev.character !== next.character || next.total <= prev.total) return;

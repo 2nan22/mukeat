@@ -109,7 +109,7 @@ async function MyContent() {
             내 프로필 보기
           </Link>
         </div>
-        <GrowthCard counts={growth} />
+        <GrowthCard counts={growth} user={me} />
         {/* 내 기록 (148 A안 보완) — 숫자마다 그 화면으로, 통계는 오른쪽 위 */}
         <section aria-label="내 기록" className="flex flex-col gap-2 rounded-[16px] bg-surface px-4 pt-3 pb-4">
           <div className="flex items-center justify-between">

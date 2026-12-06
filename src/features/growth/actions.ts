@@ -29,7 +29,8 @@ export async function chooseCharacter(id: string): Promise<{ error?: string }> {
 
 // 지금 성장 값 한 번 — 저장 직후 경험치 줄 · 단계 오름 시트용 (133). 로그인 안 했거나 캐릭터를 안 골랐으면 null
 // 프로필에 보이는 레벨도 이때 맞춘다 (134) — 안 고른 사람도 기본 캐릭터로 (139, 처음 채운 레벨에 멈추지 않게)
-export async function growthSnapshot(): Promise<GrowthSnap | null> {
+// 누구의 값인지도 함께 — 기기 기억을 계정별로 (154, 3차 QA T12)
+export async function growthSnapshot(): Promise<(GrowthSnap & { user: string }) | null> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub;
@@ -37,7 +38,8 @@ export async function growthSnapshot(): Promise<GrowthSnap | null> {
   const c = await getMyGrowth(supabase).catch(() => null);
   if (!c) return null;
   await publishGrowth(me, publicSnapOf(c)).catch(() => {});
-  return growthSnapOf(c);
+  const snap = growthSnapOf(c);
+  return snap && { ...snap, user: me };
 }
 
 // 사람들의 프로필 이미지 한 번에 (134 · 139) — 화면마다 한 번 묶어 부른다
