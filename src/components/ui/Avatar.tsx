@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { characterSrc, isCharacterId } from "@/components/growth/Character";
 import { avatarFit } from "@/components/growth/characterFit";
 import type { Branch } from "@/domain/growth";
@@ -38,18 +38,41 @@ const waiting = new Set<string>();
 const listeners = new Set<() => void>();
 let timer: number | null = null;
 
+// 한 번에 200명까지 받는 액션이라 나눠 부른다 (154, 3차 QA T14 — 넘는 사람이 그 탭에서 계속 첫 글자이던 것)
+const CHUNK = 200;
+// 모습 줄이 없어 서버가 뒤에서 채우는 사람은 첫 응답에 빠진다 — 그런 사람만 이 탭에서 한 번 더 묻는다 (154, T13)
+const RETRY_MS = 1500;
+const retried = new Set<string>();
+
 function flush() {
   timer = null;
   const ids = [...waiting];
   waiting.clear();
-  avatarLooks(ids)
-    .then((got) => {
-      for (const id of ids) looks.set(id, got[id] ?? null);
-    })
-    .catch(() => {
-      for (const id of ids) looks.set(id, null);
-    })
-    .finally(() => listeners.forEach((l) => l()));
+  const parts: string[][] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) parts.push(ids.slice(i, i + CHUNK));
+  for (const part of parts) {
+    avatarLooks(part)
+      .then((got) => {
+        const again: string[] = [];
+        for (const id of part) {
+          looks.set(id, got[id] ?? null);
+          if (!got[id] && !retried.has(id)) again.push(id);
+        }
+        if (again.length > 0) window.setTimeout(() => retry(again), RETRY_MS);
+      })
+      .catch(() => {
+        for (const id of part) looks.set(id, null);
+      })
+      .finally(() => listeners.forEach((l) => l()));
+  }
+}
+
+function retry(ids: string[]) {
+  for (const id of ids) {
+    retried.add(id);
+    looks.delete(id);
+    want(id);
+  }
 }
 
 function want(id: string) {
@@ -73,11 +96,23 @@ export function forgetAvatarLook(id: string) {
   listeners.forEach((l) => l());
 }
 
+// 서버가 화면을 그릴 때 함께 받은 모습 (154, 3차 QA T13) — 첫 글자로 그렸다가 캐릭터로 바뀌는 깜빡임을 없앤다
+// 여기 있는 사람은 다시 부르지 않고, 이 탭에서 내 모습을 바꾸면(forgetAvatarLook) 새로 받은 값이 앞선다
+const Seeded = createContext<Record<string, AvatarLook>>({});
+
+export function AvatarLooksProvider({ looks: seeded, children }: { looks: Record<string, AvatarLook>; children: ReactNode }) {
+  const parent = useContext(Seeded);
+  return <Seeded.Provider value={{ ...parent, ...seeded }}>{children}</Seeded.Provider>;
+}
+
 export function Avatar({ name, size = 40, userId }: { name: string; size?: keyof typeof SIZE; userId?: string | null }) {
-  const look = useSyncExternalStore(subscribe, () => (userId ? looks.get(userId) : null) ?? null, () => null);
+  const seeded = useContext(Seeded);
+  const stored = useSyncExternalStore(subscribe, () => (userId && looks.has(userId) ? looks.get(userId) : undefined), () => undefined);
+  const fromServer = userId ? seeded[userId] : undefined;
+  const look = stored !== undefined ? stored : (fromServer ?? null);
   useEffect(() => {
-    if (userId) want(userId);
-  }, [userId, look]);
+    if (userId && !fromServer) want(userId);
+  }, [userId, look, fromServer]);
   return <AvatarFace name={name} size={size} look={look} />;
 }
 

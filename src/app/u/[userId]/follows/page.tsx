@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { Avatar } from "@/components/ui/Avatar";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { FollowButton } from "@/features/social/FollowButton";
 import {
@@ -13,6 +12,8 @@ import {
 import { getFollowCounts, getPerson } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getBlockedIds } from "@/features/safety/safety";
+import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
+import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 
 export const metadata = { title: "팔로우" };
 
@@ -67,6 +68,8 @@ async function Follows({
   ]);
   // 차단한 사이면 없는 계정과 같은 화면 — 나를 차단한 사람은 프로필이 조회되지 않고, 내가 차단한 사람은 여기서 (74-2, 103)
   if (!person || blockedIds.has(userId)) notFound();
+  // 목록의 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
+  const looks = await seedAvatarLooks(people.map((p) => p.id));
   const own = me === userId;
   const empty =
     kind === "following"
@@ -109,40 +112,42 @@ async function Follows({
           )}
         </div>
       ) : (
-        <ul className="flex flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-          {people.map((p) => (
-            <li
-              key={p.id}
-              className="flex items-center gap-3 border-b border-line py-3"
-            >
-              <Link
-                href={`/u/${p.id}`}
-                className="flex min-w-0 flex-1 items-center gap-3"
+        <AvatarLooksProvider looks={looks}>
+          <ul className="flex flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            {people.map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center gap-3 border-b border-line py-3"
               >
-                <Avatar name={p.nickname} size={40} userId={p.id} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-body font-semibold">
-                    {p.nickname}
-                  </span>
-                  {p.bio && (
-                    <span className="truncate text-meta text-muted">
-                      {p.bio}
+                <Link
+                  href={`/u/${p.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <Avatar name={p.nickname} size={40} userId={p.id} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-body font-semibold">
+                      {p.nickname}
                     </span>
-                  )}
-                </span>
-              </Link>
-              {me && me !== p.id && (
-                <FollowButton
-                  targetId={p.id}
-                  following={myFollowing.has(p.id)}
-                  nickname={p.nickname}
-                  followLabel={own && kind === "followers" ? "맞팔로우" : "팔로우"}
-                  compact
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+                    {p.bio && (
+                      <span className="truncate text-meta text-muted">
+                        {p.bio}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+                {me && me !== p.id && (
+                  <FollowButton
+                    targetId={p.id}
+                    following={myFollowing.has(p.id)}
+                    nickname={p.nickname}
+                    followLabel={own && kind === "followers" ? "맞팔로우" : "팔로우"}
+                    compact
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </AvatarLooksProvider>
       )}
     </>
   );

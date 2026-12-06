@@ -6,6 +6,27 @@ const SNAP_KEY = "mukeat-growth-last";
 const CHECK_KEY = "mukeat-growth-check";
 export const CHECK_EVENT = "mukeat-growth-check";
 
+// 같은 기기에서 계정을 바꾸면 앞 계정의 기억과 견주지 않게 — 기억의 주인을 따로 두고, 다르면 지운다 (154, 3차 QA T12)
+// 성장 기억은 이 파일의 마지막 값과 단계 오름 장면을 본 단계(mukeat-growth-seen, GrowthWatcher · CharacterMotion)
+const OWNER_KEY = "mukeat-growth-user";
+const SEEN_KEY = "mukeat-growth-seen";
+
+export function claimGrowthDevice(user: string) {
+  try {
+    if (localStorage.getItem(OWNER_KEY) === user) return;
+    localStorage.removeItem(SNAP_KEY);
+    localStorage.removeItem(SEEN_KEY);
+    localStorage.setItem(OWNER_KEY, user);
+  } catch {}
+}
+
+// 로그아웃 — 다음 사람이 앞 사람의 기억을 이어받지 않게
+export function forgetGrowthDevice() {
+  try {
+    for (const k of [OWNER_KEY, SNAP_KEY, SEEN_KEY]) localStorage.removeItem(k);
+  } catch {}
+}
+
 export function readSnap(): GrowthSnap | null {
   try {
     const v = JSON.parse(localStorage.getItem(SNAP_KEY) ?? "null") as GrowthSnap | null;

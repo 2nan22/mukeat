@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { isCharacterId } from "@/components/growth/Character";
 import { getMyGrowth, growthSnapOf, publicSnapOf } from "./growth";
@@ -28,7 +29,8 @@ export async function chooseCharacter(id: string): Promise<{ error?: string }> {
 
 // 지금 성장 값 한 번 — 저장 직후 경험치 줄 · 단계 오름 시트용 (133). 로그인 안 했거나 캐릭터를 안 골랐으면 null
 // 프로필에 보이는 레벨도 이때 맞춘다 (134) — 안 고른 사람도 기본 캐릭터로 (139, 처음 채운 레벨에 멈추지 않게)
-export async function growthSnapshot(): Promise<GrowthSnap | null> {
+// 누구의 값인지도 함께 — 기기 기억을 계정별로 (154, 3차 QA T12)
+export async function growthSnapshot(): Promise<(GrowthSnap & { user: string }) | null> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub;
@@ -36,7 +38,8 @@ export async function growthSnapshot(): Promise<GrowthSnap | null> {
   const c = await getMyGrowth(supabase).catch(() => null);
   if (!c) return null;
   await publishGrowth(me, publicSnapOf(c)).catch(() => {});
-  return growthSnapOf(c);
+  const snap = growthSnapOf(c);
+  return snap && { ...snap, user: me };
 }
 
 // 사람들의 프로필 이미지 한 번에 (134 · 139) — 화면마다 한 번 묶어 부른다
@@ -62,9 +65,11 @@ export async function avatarLooks(ids: string[]): Promise<Record<string, AvatarL
   }
   // 줄이 아직 없는 사람은 이 자리에서 채운다 (136) — 로그인한 요청 · 보이는 계정만 (139, 비회원이 계산을 되풀이시키지 않게)
   const visible = ((people ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => !out[p.id]);
+  // 응답을 기다리게 하지 않고 뒤에서 채운다 (154, 3차 QA T13) — 이번 응답에서는 빠지고 다음 조회(Avatar 한 번 더 묻기)부터 캐릭터
+  // 사진이 있는 사람은 채우는 동안 사진으로
   if (claims?.claims?.sub) {
-    const filled = await fillMissingGrowth(visible.filter((p) => !hidden.has(p.id)).map((p) => p.id)).catch(() => new Map<string, GrowthSnap>());
-    for (const [id, s] of filled) out[id] = { character: s.character, stage: s.stage, branch: s.branch, level: s.level };
+    const fill = visible.filter((p) => !hidden.has(p.id)).map((p) => p.id);
+    if (fill.length > 0) after(() => fillMissingGrowth(fill).catch((e: unknown) => console.warn("[growth] 모습 채우기 실패: %s", e instanceof Error ? e.message : "unknown")));
   }
   for (const p of visible) if (!out[p.id] && p.avatar_url) out[p.id] = { photo: avatarUrl(supabase, p.avatar_url) };
   return out;
