@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { PlaceIntent } from "@/features/auth/paths";
+import { takeIntent } from "@/features/auth/resumeIntent";
 import { rateNewPlace, removePlaceFromList, saveWantToGo, savePlaceToList } from "./actions";
 
 // inLists: 이 장소가 이미 담긴 내 리스트 — 다시 누르면 뺀다
@@ -12,9 +13,9 @@ type Props = { placeId: string; saved: boolean; rated: boolean; lists: { id: str
 
 export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent = null }: Props) {
   const router = useRouter();
-  const [open, setOpen] = useState(intent === "list");
+  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [message, setMessage] = useState<string | null>(intent === "save" && saved ? "이미 내 장소에 있어요" : null);
+  const [message, setMessage] = useState<string | null>(null);
 
   function run(fn: () => Promise<{ error?: string }>, done: string) {
     start(async () => {
@@ -25,15 +26,20 @@ export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent =
     });
   }
 
-  // 한 번만 — 주소의 intent 는 바로 지워 새로 고침 · 뒤로가기에 되풀이되지 않게
+  // 한 번만 — 주소의 intent 는 먼저 지워 새로 고침 · 뒤로가기에 되풀이되지 않게
+  // 실행은 이 기기에서 로그인 시트를 거쳐 온 때만 — 남이 보낸 ?intent= 링크는 지우기만 (152, 3차 QA T01)
   const resumed = useRef(false);
   useEffect(() => {
     if (!intent || resumed.current) return;
     resumed.current = true;
-    router.replace(`/p/${placeId}`, { scroll: false });
-    // 리스트 시트 · '이미 있음'은 처음 상태로 이미 정함
-    if (intent === "save" && !saved) run(() => saveWantToGo(placeId), "가고 싶은 곳에 저장했어요");
-    else if (intent === "rate") {
+    // replaceState 는 바로 반영 — router.replace 는 같은 틱의 이동(평가 화면)에 묻혀 주소에 남았다
+    window.history.replaceState(window.history.state, "", `/p/${placeId}`);
+    if (!takeIntent(placeId, intent)) return;
+    if (intent === "list") start(() => setOpen(true));
+    else if (intent === "save") {
+      if (saved) start(() => setMessage("이미 내 장소에 있어요"));
+      else run(() => saveWantToGo(placeId), "가고 싶은 곳에 저장했어요");
+    } else if (intent === "rate") {
       if (saved) router.push(`/rate/${placeId}?next=/p/${placeId}`);
       else run(() => rateNewPlace(placeId), "");
     }

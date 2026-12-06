@@ -36,15 +36,18 @@ export function AgreeCheck({ items = ["age", "terms", "privacy"] }: { items?: It
   return (
     <div ref={box} className="flex flex-col rounded-[14px] bg-surface px-4 py-1">
       <input type="hidden" name="agree_items" value={items.join(",")} />
-      <label className="flex items-center gap-2.5 border-b border-line py-3.5">
-        <input
-          type="checkbox"
-          checked={all}
-          onChange={() => setChecked(all ? new Set() : new Set(items))}
-          className="size-5 shrink-0 accent-ink"
-        />
-        <span className="text-body font-bold">전체 동의</span>
-      </label>
+      {/* 항목이 하나면 전체 동의 줄은 같은 일을 두 번 묻는 셈이라 뺌 (152, 3차 QA T21) */}
+      {items.length > 1 && (
+        <label className="flex items-center gap-2.5 border-b border-line py-3.5">
+          <input
+            type="checkbox"
+            checked={all}
+            onChange={() => setChecked(all ? new Set() : new Set(items))}
+            className="size-5 shrink-0 accent-ink"
+          />
+          <span className="text-body font-bold">전체 동의</span>
+        </label>
+      )}
       <ul className="flex flex-col py-1.5">
         {items.map((i) => {
           const item: { label: string; href?: string; name?: string } = ITEMS[i];

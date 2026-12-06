@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { PlaceIntent } from "@/features/auth/paths";
+import { forgetIntent, rememberIntent } from "@/features/auth/resumeIntent";
 import { LoginSheet } from "@/features/onboarding/LoginSheet";
 
 // 로그인 안 한 사람의 가게 아래 버튼 (117) — 로그인 사람과 같은 자리 · 누르면 하려던 일을 제목에 단 로그인 시트
@@ -12,7 +13,13 @@ const TITLE: Record<PlaceIntent, string> = {
 };
 
 export function PublicPlaceBar({ placeId }: { placeId: string }) {
-  const [intent, setIntent] = useState<PlaceIntent | null>(null);
+  const [intent, setOpenIntent] = useState<PlaceIntent | null>(null);
+  // 시트를 연 일만 로그인 뒤 이어 한다 — 닫으면 지움 (152, 3차 QA T01)
+  const setIntent = (next: PlaceIntent | null) => {
+    if (next) rememberIntent(placeId, next);
+    else forgetIntent();
+    setOpenIntent(next);
+  };
   return (
     <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
       <div className="grid grid-cols-2 gap-2">
