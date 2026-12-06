@@ -20,14 +20,14 @@
 - 지킬 것: 코드 수정 없이 발견만 · 외부 전송(카카오 공유 · 실제 가져오기 · 푸시) 금지 · db reset 금지 · 세션 값 파일에 남기지 않기
 
 ## 2. 96 QA 에서 남긴 P2 (팀장 보고 2026-11-28)
-- [ ] 끝난 약속도 이름 바꾸기 가능 — 막을지 사용자 결정 (meet/[meetupId]/page.tsx editable, RLS 상태 조건 없음)
+- [x] (151, 사용자 결정 2026-12-06 그대로 둠) 끝난 약속도 이름 바꾸기 가능 — 막을지 사용자 결정 (meet/[meetupId]/page.tsx editable, RLS 상태 조건 없음)
 - [x] 같은 약속 자동 이름이 홈 · 상세 · 목록에서 다름 — homeMeetup.homeTiles · MeetupCalendar.title() · 상세 title 한 곳으로 — 107 autoMeetupTitle 하나
 - [ ] 홈 미니 지도 첫 자리와 지도 탭 첫 자리가 다름 — HomeMiniMap 링크에 좌표(at) 넘기기
-- [ ] 홈 미니 지도 묶음 핀이 위 가장자리 · 동네 이름표에 가림
-- [ ] 많이 저장된 리스트 카드 'N곳' 배지가 썸네일 아이콘과 겹침 (ListThumb card)
-- [ ] 지도 '이 화면에 N곳'이 새로 고침 앞뒤로 다름 — 원인 미확인 (qa96/map-3-zoomed*.png)
-- [ ] 지도 마지막 자리가 계정과 안 묶임 — 키에 사용자 id
-- [ ] DB 제약이 폭 없는 공백뿐인 약속 이름을 못 막음(API 직접 호출 때만)
+- [ ] (151 봄 — 카드 132px · 배율 8 상한이라 디자인 바꿀 때) 홈 미니 지도 묶음 핀이 위 가장자리 · 동네 이름표에 가림
+- [x] (151 해당 없음 — 128 뒤 카드는 글자로 숫자) 많이 저장된 리스트 카드 'N곳' 배지가 썸네일 아이콘과 겹침 (ListThumb card)
+- [x] (151 시트 높이 다시 재기) 지도 '이 화면에 N곳'이 새로 고침 앞뒤로 다름 — 원인 미확인 (qa96/map-3-zoomed*.png)
+- [x] (151 로그아웃 때 sessionStorage 비움) 지도 마지막 자리가 계정과 안 묶임 — 키에 사용자 id
+- [x] (151 meetups_title_visible) DB 제약이 폭 없는 공백뿐인 약속 이름을 못 막음(API 직접 호출 때만)
 - [ ] 오늘 변경 밖: 약속 목록 시간 '오후 7:00'(다른 화면 '저녁') · MeetupResults key 경고 · 링크 복사 뒤 반응 안 보임
 - [ ] 정리: domain/meetup.ts 주석 위치 · MyHomeSections MyMap 설명 주석 · HomeSections 빈 줄
 - [ ] 시험 빠진 곳: renameMeetup 액션 · getHomeMeetup 고르기 · readLastView 와 /map?list= 첫 자리
@@ -75,4 +75,4 @@
 - 106 약속 코스에 내 장소 밖 가게 담기(카카오 검색 · 서버 확인 · 내 장소엔 저장 안 함)
 - 107 시트 뒤로가기 · 약속 화면 조회 3단 · 약속 자동 이름 autoMeetupTitle 하나 · 목록 시간 때 표기 · 링크 복사 반응 · 프로필 리스트 실패 칸만 · 남은 시험
 - 108 새로 고침 · 가져오기 결과에 '등급을 매긴 곳' (사용자 피드백)
-- 남김: [ ] MeetupResults key 경고(재현 안 됨) · [x] (150) pgTAP qa_security 4번이 98 이전 동작을 기대(공개 리스트 직접 읽기) — 시험 고치기 · [ ] saveImportedList 공개 범위 DB 시험 가끔 실패 · R31 · 출시 준비 때 R09 나머지 · R12
+- 남김: [x] (151 key 에 순서) MeetupResults key 경고(재현 안 됨) · [x] (150) pgTAP qa_security 4번이 98 이전 동작을 기대(공개 리스트 직접 읽기) — 시험 고치기 · [ ] saveImportedList 공개 범위 DB 시험 가끔 실패 · R31 · 출시 준비 때 R09 나머지 · R12
