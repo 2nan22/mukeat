@@ -27,7 +27,7 @@ type CharacterLook = Extract<AvatarLook, { character: string }>;
 const STATE: Record<ProfileImageKind, string> = {
   character: "캐릭터와 레벨이 프로필에 보여요",
   photo: "내 사진이 보여요. 캐릭터와 레벨은 숨겼어요",
-  initial: "별명 첫 글자가 보여요. 캐릭터와 레벨은 숨겼어요",
+  initial: "닉네임 첫 글자가 보여요. 캐릭터와 레벨은 숨겼어요",
 };
 
 function CameraIcon({ size = 16, className = "" }: { size?: number; className?: string }) {
@@ -143,7 +143,7 @@ export function ProfileImagePicker({ me, nickname, initial, character, character
                 </span>
               )}
             </Tile>
-            <Tile on={kind === "initial"} disabled={pending} onClick={() => pick("initial")} label="이름 글자" sub="별명 첫 글자">
+            <Tile on={kind === "initial"} disabled={pending} onClick={() => pick("initial")} label="이름 글자" sub="닉네임 첫 글자">
               <AvatarFace name={nickname} size={64} look={null} />
             </Tile>
           </div>
