@@ -1,5 +1,5 @@
 import { honor } from "@/domain/honor";
-import { ogCard } from "@/features/share/ogCard";
+import { brandCard, ogCard } from "@/features/share/ogCard";
 import { getPerson } from "@/features/social/social";
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
 
@@ -11,6 +11,6 @@ export const contentType = "image/png";
 export default async function Image({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const person = await getPerson(createSupabaseAnonClient(), userId);
-  if (!person) return ogCard({});
+  if (!person) return brandCard();
   return ogCard({ title: `${honor(person.nickname)}의 맛집 지도`, meta: ["평가와 리스트"], initial: [...person.nickname][0] });
 }
