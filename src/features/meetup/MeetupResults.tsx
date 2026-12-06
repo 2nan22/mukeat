@@ -286,7 +286,8 @@ export function MeetupResults({
       <div role="tablist" aria-label="추천 지역" className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]">
         {plans.map((p, i) => (
           <button
-            key={p.name}
+            // 만날 곳 근처 칩과 추천 지역 이름이 겹칠 수 있어 순서까지 (151, 97 key 경고)
+            key={`${i}:${p.name}`}
             type="button"
             role="tab"
             aria-selected={i === active}
