@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ImportError, type ImportedList, type ImportedPlace, type PlaceSource } from "@/domain/importedPlace";
 import { recordImportSource, refreshImport } from "./refreshImport";
 import { saveImportedList } from "./saveImportedList";
-import { hasLocalDb, runId as run, signUpTestUser as signUp } from "@/test/localSupabase";
+import { hasLocalDb, runId as run, signUpTestUser as signUp, testAdminClient } from "@/test/localSupabase";
 
 // 로컬 Supabase 에 실제로 쓴다 — `pnpm test:local-db` 로만 돈다
 
@@ -126,7 +126,7 @@ describe.skipIf(!hasLocalDb)("가져온 리스트 새로 고침 (로컬 DB)", ()
     const three = { source: "naver" as const, sourceListId: `vis-${run}`, name: "3스타", memo: "", places: [place(31)], expectedCount: 1, skipped: [] };
     await saveImportedList(supabase, userId, three, mode, "followers");
     await recordImportSource(supabase, userId, three, mode, "followers");
-    await supabase.from("import_sources").update({ last_synced_at: new Date(0).toISOString() }).eq("user_id", userId);
+    await testAdminClient().from("import_sources").update({ last_synced_at: new Date(0).toISOString() }).eq("user_id", userId);
     const more = { ...three, places: [place(31), place(32)], expectedCount: 2 };
     const res = await refreshImport(supabase, userId, { source: "naver", sourceListId: three.sourceListId, mode }, { placeSource: sourceOf(more) });
     expect(res.status).toBe("updated");
@@ -141,7 +141,7 @@ describe.skipIf(!hasLocalDb)("가져온 리스트 새로 고침 (로컬 DB)", ()
     const two = { source: "naver" as const, sourceListId: `memo-${run}`, name: "2스타", memo: "", places: [place(41, { memo: "옛 메모" })], expectedCount: 1, skipped: [] };
     await saveImportedList(supabase, userId, two, mode, "followers", "private");
     await recordImportSource(supabase, userId, two, mode, "followers", "private");
-    await supabase.from("import_sources").update({ last_synced_at: new Date(0).toISOString() }).eq("user_id", userId);
+    await testAdminClient().from("import_sources").update({ last_synced_at: new Date(0).toISOString() }).eq("user_id", userId);
     const changed = { ...two, places: [place(41, { memo: "옛 메모 · 새 내용" }), place(42, { memo: "새 곳 메모" })], expectedCount: 2 };
     await refreshImport(supabase, userId, { source: "naver", sourceListId: two.sourceListId, mode }, { placeSource: sourceOf(changed) });
     const rows = await supabase.from("user_places").select("note, note_visibility").eq("user_id", userId).order("note");

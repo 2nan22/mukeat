@@ -15,11 +15,12 @@ describe.skipIf(!hasLocalDb)("새벽 작업 규칙 (로컬 DB)", () => {
     const row = (id: string, more: Record<string, unknown>) => ({ user_id: me.userId, source: "naver", source_list_id: `due-${runId}-${id}`, mode: "plain", fail_count: 0, status: "ok", ...more });
     const ins = await admin.from("import_sources").insert([
       row("new", { last_synced_at: null }),
-      row("old", { last_synced_at: ago(3 * DAY) }),
+      // 오래된 순으로 500줄까지라, 로컬에 쌓인 원본보다 앞서도록 아주 오래전으로
+      row("old", { last_synced_at: ago(400 * DAY) }),
       row("just", { last_synced_at: ago(1 * HOUR) }),
       row("failed", { last_synced_at: ago(3 * DAY), fail_count: 5 }),
       row("gone-recent", { last_synced_at: ago(2 * DAY), status: "unavailable" }),
-      row("gone-old", { last_synced_at: ago(8 * DAY), status: "unavailable" }),
+      row("gone-old", { last_synced_at: ago(401 * DAY), status: "unavailable" }),
     ]);
     expect(ins.error).toBeNull();
     try {
