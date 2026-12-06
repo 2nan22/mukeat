@@ -51,8 +51,8 @@
 - 고침: R01 · R02 · R03 · R09(닉네임 글자) · R11 · R13 · R14 · R15 — 마이그레이션 20261221100000_security_98 · 시험 safety/security98.db.test.ts
 - 남김 (설계 필요)
     - [ ] R08 차단당한 쪽이 my_block_ids · is_blocked 로 차단 사실을 알 수 있음 — 앱 거르기가 이 함수를 써서 거르기를 서버 함수 안으로 옮겨야 함
-    - [ ] R09 나머지 — nickname_set_at · terms_* 를 함수로만 쓰게(지금 앱이 사용자 클라이언트로 씀)
-    - [ ] R12 import_sources 상태 칸(fail_count · last_synced_at) 직접 쓰기 — 새로 고침 쓰기를 서버 함수 · 서비스 키로
+    - [x] R09 나머지 (150) — nickname_set_at · terms_* 를 함수로만 쓰게(지금 앱이 사용자 클라이언트로 씀)
+    - [x] R12 import_sources (150) — 상태 칸(fail_count · last_synced_at) 직접 쓰기 — 새로 고침 쓰기를 서버 함수 · 서비스 키로
 
 ## 99 결과 (2026-11-29)
 - 고침: R04 · R05 · R06 · R07 — 마이그레이션 20261222100000_sponsored_badge
@@ -75,4 +75,4 @@
 - 106 약속 코스에 내 장소 밖 가게 담기(카카오 검색 · 서버 확인 · 내 장소엔 저장 안 함)
 - 107 시트 뒤로가기 · 약속 화면 조회 3단 · 약속 자동 이름 autoMeetupTitle 하나 · 목록 시간 때 표기 · 링크 복사 반응 · 프로필 리스트 실패 칸만 · 남은 시험
 - 108 새로 고침 · 가져오기 결과에 '등급을 매긴 곳' (사용자 피드백)
-- 남김: [ ] MeetupResults key 경고(재현 안 됨) · [ ] pgTAP qa_security 4번이 98 이전 동작을 기대(공개 리스트 직접 읽기) — 시험 고치기 · [ ] saveImportedList 공개 범위 DB 시험 가끔 실패 · R31 · 출시 준비 때 R09 나머지 · R12
+- 남김: [ ] MeetupResults key 경고(재현 안 됨) · [x] (150) pgTAP qa_security 4번이 98 이전 동작을 기대(공개 리스트 직접 읽기) — 시험 고치기 · [ ] saveImportedList 공개 범위 DB 시험 가끔 실패 · R31 · 출시 준비 때 R09 나머지 · R12
