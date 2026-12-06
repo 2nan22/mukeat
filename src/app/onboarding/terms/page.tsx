@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { safeNextPath, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { AgreeForm } from "@/features/legal/AgreeForm";
 import { needsAgreement, pendingRevisions, revisedDocName } from "@/features/legal/legal";
+import { ReplaceTo } from "@/lib/nav/ReplaceTo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "약관 동의" };
@@ -29,7 +30,8 @@ async function Loader({ searchParams }: { searchParams: Promise<{ next?: string 
   if (!me) redirect(SIGNED_OUT_HOME);
   const profile = await getMyProfileFlags(supabase);
   if (!profile) redirect(SESSION_ENDED);
-  if (!needsAgreement(profile)) redirect(nextPath);
+  // 이미 동의 — 동의 뒤 뒤로가기로 온 것. 기록을 바꿔 끼워 다음 뒤로가기가 같은 화면으로 돌아오지 않게 (152, 3차 QA T10)
+  if (!needsAgreement(profile)) return <ReplaceTo href={nextPath} />;
   // 예전 버전에 동의한 사람은 개정 안내로 (70-5) — 동의한 버전 뒤의 개정을 모두 (152, 3차 QA T02)
   const pending = pendingRevisions(profile.terms_version);
   const revised = pending.length > 0;
