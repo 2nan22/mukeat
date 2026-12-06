@@ -74,9 +74,9 @@ select is(
   (select nickname from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
   'Mango', '남의 프로필 수정 불가');
 select lives_ok(
-  $$update public.profiles set nickname = '맛집탐험가', nickname_set_at = now()
+  $$update public.profiles set nickname = '맛집탐험가'
     where id = '22222222-2222-2222-2222-222222222222'$$,
-  '본인 닉네임은 정할 수 있음');
+  '본인 닉네임은 바꿀 수 있음 (정한 때 · 약관 칸은 서버만, 150)');
 select throws_ok(
   $$update public.profiles set nickname = 'mango' where id = '22222222-2222-2222-2222-222222222222'$$,
   '23505', null, '남이 쓰는 닉네임은 대소문자가 달라도 불가');

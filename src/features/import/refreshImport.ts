@@ -1,3 +1,4 @@
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import { chunks } from "@/lib/supabase/inChunks";
 import { createHash } from "node:crypto";
@@ -26,9 +27,14 @@ export function hashList(list: ImportedList): string {
   return createHash("sha256").update(JSON.stringify([list.name, list.memo, places])).digest("hex");
 }
 
+// 원본 기록은 서버만 쓴다 (150, 97 R12) — 사용자 키로 읽은 때 · 실패 횟수를 되돌려 새벽 몫을 차지하지 못하게. userId 는 부르는 쪽이 로그인으로 확인한 값
+export function importSourcesWriter(client: SupabaseClient): SupabaseClient {
+  return createSupabaseAdminClient() ?? client;
+}
+
 // 가져올 때 · 새로 고칠 때 기록 남기기
 export async function recordImportSource(client: SupabaseClient, userId: string, list: ImportedList, mode: ImportMode, visibility?: RatingVisibility, noteVisibility?: NoteVisibility): Promise<{ error: { code?: string } | null }> {
-  const { error } = await client.from("import_sources").upsert(
+  const { error } = await importSourcesWriter(client).from("import_sources").upsert(
     {
       user_id: userId,
       source: list.source,
@@ -107,7 +113,7 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
 
   const prev = await client.from("import_sources").select("last_hash, list_name").match(where).maybeSingle();
   if (prev.data?.last_hash === hashList(list)) {
-    await client.from("import_sources").update({ last_synced_at: new Date().toISOString(), status: "ok", fail_count: 0 }).match(where);
+    await importSourcesWriter(client).from("import_sources").update({ last_synced_at: new Date().toISOString(), status: "ok", fail_count: 0 }).match(where);
     // 원본은 그대로여도 이미 내 장소였던 곳에 등급을 매겼으면 알린다
     return knownRated > 0 ? { status: "updated", added: 0, removed: 0, memos: 0, rated: knownRated } : { status: "unchanged" };
   }
@@ -200,7 +206,7 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
 async function markFailed(client: SupabaseClient, userId: string, key: ImportSourceKey, status: "unavailable" | "error"): Promise<void> {
   const where = { user_id: userId, source: key.source, source_list_id: key.sourceListId };
   const row = await client.from("import_sources").select("fail_count").match(where).maybeSingle();
-  await client
+  await importSourcesWriter(client)
     .from("import_sources")
     .update({ status, fail_count: ((row.data?.fail_count as number | undefined) ?? 0) + 1, last_synced_at: new Date().toISOString() })
     .match(where);

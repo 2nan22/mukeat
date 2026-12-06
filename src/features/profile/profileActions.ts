@@ -24,7 +24,7 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
   if (!me) redirect(SIGNED_OUT_HOME);
   const { error } = await supabase
     .from("profiles")
-    .update({ nickname: parsed.data.nickname, bio: parsed.data.bio || null, nickname_set_at: new Date().toISOString() })
+    .update({ nickname: parsed.data.nickname, bio: parsed.data.bio || null })
     .eq("id", me);
   if (error) return { error: error.code === "23505" ? "이미 쓰는 닉네임이에요" : "저장하지 못했어요. 다시 시도해 주세요." };
   revalidatePath("/", "layout");

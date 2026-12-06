@@ -7,7 +7,7 @@ import type { PlaceSourceName } from "@/domain/importedPlace";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { IMPORT_TIERS, modeFromValue, type ImportMode } from "./importMode";
-import { refreshImport } from "./refreshImport";
+import { importSourcesWriter, refreshImport } from "./refreshImport";
 
 // 직접 새로 고치기는 이만큼 지나야 다시 — 원본에 몰아서 부르지 않게
 const COOLDOWN_MS = 60 * 60 * 1000;
@@ -58,7 +58,7 @@ async function refreshSource(
     .maybeSingle();
   const last = src.data?.last_synced_at ? new Date(src.data.last_synced_at as string).getTime() : 0;
   if (Date.now() - last < COOLDOWN_MS) return { done: "조금 전에 확인했어요. 잠시 뒤에 다시 눌러 주세요." };
-  if (src.data) await supabase.from("import_sources").update({ fail_count: 0 }).eq("user_id", userId).eq("source", source).eq("source_list_id", sourceListId);
+  if (src.data) await importSourcesWriter(supabase).from("import_sources").update({ fail_count: 0 }).eq("user_id", userId).eq("source", source).eq("source_list_id", sourceListId);
 
   const mode: ImportMode = src.data
     ? src.data.mode === "tier" && src.data.tier
