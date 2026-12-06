@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AvatarFace, forgetAvatarLook } from "@/components/ui/Avatar";
 import { Toast } from "@/components/ui/Toast";
 import type { AvatarLook } from "@/features/growth/actions";
@@ -47,16 +48,29 @@ export function ProfileImagePicker({ me, nickname, initial, character, character
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // 레벨 화면 '프로필 이미지' 줄에서 오면 시트를 바로 연다 (148) — 주소에서는 지움
+  // 라우터로 지워야 저장(서버 액션) 뒤 ?pick=image 가 되살아나지 않는다. 시트는 주소가 바뀐 뒤 연다 —
+  // 열 때 쌓는 기록(useBackClose)을 라우터의 replace 가 덮지 않게 (156, 3차 QA T11)
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const openAfterClear = useRef(false);
+  const picking = params.get("pick") === "image";
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("pick") !== "image") return;
+    if (picking) {
+      openAfterClear.current = true;
+      const rest = new URLSearchParams(params);
+      rest.delete("pick");
+      const q = rest.toString();
+      router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+      return;
+    }
+    if (!openAfterClear.current) return;
     const t = setTimeout(() => {
-      url.searchParams.delete("pick");
-      history.replaceState(history.state, "", url.pathname + url.search);
+      openAfterClear.current = false;
       setOpen(true);
     }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [picking, params, pathname, router]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
