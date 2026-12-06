@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { readPublicEnv } from "@/config/env";
-import { isProtectedPath, NICKNAME_SETUP, ONBOARDED_COOKIE, safeNextPath, SIGNED_OUT_HOME, isPublicView } from "@/features/auth/paths";
+import { ACCOUNT_LINKS, isProtectedPath, NICKNAME_SETUP, ONBOARDED_COOKIE, safeNextPath, SIGNED_OUT_HOME, isPublicView } from "@/features/auth/paths";
 import { needsAgreement, TERMS_VERSION } from "@/features/legal/legal";
 
 // 요청마다 세션을 갱신하고, 로그인 여부로 보호 경로를 가른다
@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
       const step = await onboardingStep(supabase);
       const next = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
       if (step === "nickname") return redirectKeepingCookies(request, response, NICKNAME_SETUP + next);
-      if (step === "terms") return redirectKeepingCookies(request, response, "/onboarding/terms" + next);
+      // 계정 관리(맨 아래 탈퇴)는 동의 전에도 열림 — 다시 동의 화면의 '동의하지 않으면 탈퇴' 안내가 막다른 길이던 것 (152, 3차 QA T03)
+      if (step === "terms" && pathname !== ACCOUNT_LINKS) return redirectKeepingCookies(request, response, "/onboarding/terms" + next);
       if (step === "done") response.cookies.set(ONBOARDED_COOKIE, mark, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
     }
   }

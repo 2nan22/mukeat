@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
+import { ACCOUNT_LINKS } from "@/features/auth/paths";
 import { agreeToTerms, type AgreeState } from "./actions";
 import { AgreeCheck } from "./AgreeCheck";
 import { DOC_NAME, revisedItems, type Revision } from "./legal";
@@ -53,10 +55,14 @@ export function AgreeForm({ next, revisions = [] }: { next: string; revisions?: 
               <p>{revisions[0].effective}</p>
             </div>
           )}
+          {/* 동의 전에도 열리는 계정 관리로 — 탈퇴는 그 맨 아래 (148 · 152, 3차 QA T03) */}
           <p className="text-caption text-muted">
             개정 내용에 동의하지 않으시는 경우에는
             <br />
-            설정에서 직접 회원 탈퇴하실 수 있습니다.
+            <Link href={ACCOUNT_LINKS} className="underline underline-offset-2">
+              계정 관리
+            </Link>
+            에서 직접 회원 탈퇴하실 수 있습니다.
           </p>
         </section>
       ) : (
