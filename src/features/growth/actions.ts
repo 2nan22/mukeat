@@ -53,7 +53,10 @@ export async function avatarLooks(ids: string[]): Promise<Record<string, AvatarL
   ]);
   const out: Record<string, AvatarLook> = {};
   const hidden = new Set<string>();
+  // 프로필이 보이는 사람만 — 나를 차단한 사람은 profiles 에서 빠진다 (153, 3차 QA T06)
+  const seen = new Set(((people ?? []) as { id: string }[]).map((p) => p.id));
   for (const r of (rows ?? []) as { user_id: string; character: string; stage: number; branch: string | null; level: number; shown: boolean }[]) {
+    if (!seen.has(r.user_id)) continue;
     if (r.shown) out[r.user_id] = { character: r.character, stage: r.stage, branch: r.branch, level: r.level };
     else hidden.add(r.user_id);
   }
