@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { isCharacterId } from "@/components/growth/Character";
 import { getMyGrowth, growthSnapOf, publicSnapOf } from "./growth";
@@ -59,9 +60,11 @@ export async function avatarLooks(ids: string[]): Promise<Record<string, AvatarL
   }
   // 줄이 아직 없는 사람은 이 자리에서 채운다 (136) — 로그인한 요청 · 보이는 계정만 (139, 비회원이 계산을 되풀이시키지 않게)
   const visible = ((people ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => !out[p.id]);
+  // 응답을 기다리게 하지 않고 뒤에서 채운다 (154, 3차 QA T13) — 이번 응답에서는 빠지고 다음 조회(Avatar 한 번 더 묻기)부터 캐릭터
+  // 사진이 있는 사람은 채우는 동안 사진으로
   if (claims?.claims?.sub) {
-    const filled = await fillMissingGrowth(visible.filter((p) => !hidden.has(p.id)).map((p) => p.id)).catch(() => new Map<string, GrowthSnap>());
-    for (const [id, s] of filled) out[id] = { character: s.character, stage: s.stage, branch: s.branch, level: s.level };
+    const fill = visible.filter((p) => !hidden.has(p.id)).map((p) => p.id);
+    if (fill.length > 0) after(() => fillMissingGrowth(fill).catch((e: unknown) => console.warn("[growth] 모습 채우기 실패: %s", e instanceof Error ? e.message : "unknown")));
   }
   for (const p of visible) if (!out[p.id] && p.avatar_url) out[p.id] = { photo: avatarUrl(supabase, p.avatar_url) };
   return out;

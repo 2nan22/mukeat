@@ -8,6 +8,8 @@ import { getComments, getReactions, reactionKey } from "@/features/reactions/rea
 import { RatingCard } from "@/features/social/RatingCard";
 import { getRatingDetail } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AvatarLooksProvider } from "@/components/ui/Avatar";
+import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 
 export const metadata = { title: "댓글" };
 
@@ -35,9 +37,11 @@ async function Comments({ params }: { params: Promise<{ placeId: string; userId:
     getComments(supabase, userId, placeId),
   ]);
   if (!rating) notFound();
+  // 평가 주인 · 댓글 쓴 사람의 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
+  const looks = await seedAvatarLooks([userId, ...comments.map((c) => c.authorId)]);
 
   return (
-    <>
+    <AvatarLooksProvider looks={looks}>
       <AppHeader kind="back" title="댓글" fallback={`/p/${placeId}`} />
       <CommentThread
         ownerId={userId}
@@ -46,6 +50,6 @@ async function Comments({ params }: { params: Promise<{ placeId: string; userId:
         viewerIsOwner={userId === me}
         top={<RatingCard rating={rating} showOwner viewerId={me} reaction={reactions.get(reactionKey(userId, placeId)) ?? null} showComments={false} />}
       />
-    </>
+    </AvatarLooksProvider>
   );
 }

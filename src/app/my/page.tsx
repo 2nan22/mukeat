@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
 import { AppHeader } from "@/components/AppHeader";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -17,6 +17,7 @@ import { sharePath } from "@/features/share/shareLinks";
 import { after } from "next/server";
 import { growthSnapOf } from "@/features/growth/growth";
 import { publishGrowth } from "@/features/growth/publish";
+import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 
 export const metadata = { title: "내 정보" };
 
@@ -63,12 +64,14 @@ async function MyContent() {
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub;
   if (!me) redirect(SIGNED_OUT_HOME);
-  const [person, bio, counts, tiers, growth] = await Promise.all([
+  const [person, bio, counts, tiers, growth, looks] = await Promise.all([
     getPerson(supabase, me),
     getBio(supabase, me),
     getFollowCounts(supabase, me),
     countMyTiers(supabase, me),
     getMyGrowth(supabase),
+    // 내 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
+    seedAvatarLooks([me]),
   ]);
   // 프로필에 보이는 레벨을 지금 값으로 — 화면을 그린 뒤 (134)
   const snap = growthSnapOf(growth);
@@ -78,7 +81,7 @@ async function MyContent() {
   const nickname = person?.nickname ?? "";
 
   return (
-    <>
+    <AvatarLooksProvider looks={looks}>
       <section className="flex flex-col gap-4 border-b-8 border-surface px-5 pt-2 pb-5">
         <div className="flex items-center gap-4">
           <Avatar name={nickname} size={56} userId={me} />
@@ -150,6 +153,6 @@ async function MyContent() {
           </Link>
         ))}
       </nav>
-    </>
+    </AvatarLooksProvider>
   );
 }
