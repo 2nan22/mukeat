@@ -85,7 +85,8 @@ export function RecentLists({ lists, covers = {} }: { lists: RecentList[]; cover
               name={l.name}
               photos={l.points.flatMap((p) => (covers[p.placeId] ? [covers[p.placeId]] : [])).slice(0, 4)}
               cuisines={topCuisines(l.points)}
-              meta={[l.ownerNickname, l.saves ? `${l.saves}명 저장` : null]}
+              // 저장 수가 이 줄의 핵심이라 앞에 — MetaLine 은 마지막 항목만 말줄임 (156, 3차 QA T20)
+              meta={[l.saves ? `${l.saves}명 저장` : null, l.ownerNickname]}
             />
           </li>
         ))}
