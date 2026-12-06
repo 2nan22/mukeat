@@ -1,11 +1,10 @@
 import { cacheLife } from "next/cache";
 import { z } from "zod";
 import { parseDayDesc, type OpenDay, type WeeklyHours } from "@/domain/openHours";
-import { KAKAO_FOLDER } from "@/features/import/kakao/config";
-import { fetchOrThrow, findKakaoPlaceId, type Target } from "./menu";
+import { getKakaoPlacePanel, kakaoPlaceIdOf, type Target } from "./kakaoPlace";
 
 // 영업시간 (143, 사용자 '영업시간 · 영업 여부 · 휴일') — 카카오맵 장소 정보의 오늘부터 7일 · 정기 휴무 안내
-// 메뉴와 같은 장소 정보에서 읽고 한 시간 캐시 · 지금 상태는 그릴 때 계산(domain/openHours) · 교체 지점 이 파일
+// 메뉴와 같은 장소 정보(kakaoPlace.ts, 155)에서 읽고 한 시간 캐시 · 지금 상태는 그릴 때 계산(domain/openHours) · 교체 지점 이 파일
 export type OpenHours = { days: OpenDay[]; weekly: WeeklyHours[]; offInfo: string | null; url: string };
 
 const DaySchema = z.object({
@@ -63,10 +62,10 @@ export function parseKakaoHours(json: unknown): Omit<OpenHours, "url"> | null {
 export async function getOpenHours(target: Target): Promise<OpenHours | null> {
   "use cache";
   cacheLife("hours");
-  const kakaoPlaceId = target.kakaoPlaceId ?? (await findKakaoPlaceId(target));
+  const kakaoPlaceId = await kakaoPlaceIdOf(target);
   if (!kakaoPlaceId) return null;
-  const res = await fetchOrThrow(KAKAO_FOLDER.placeUrl(kakaoPlaceId), { headers: KAKAO_FOLDER.placeHeaders });
-  if (!res) return null;
-  const hours = parseKakaoHours(await res.json().catch(() => null));
+  const panel = await getKakaoPlacePanel(kakaoPlaceId);
+  if (!panel) return null;
+  const hours = parseKakaoHours(panel);
   return hours && { ...hours, url: `https://place.map.kakao.com/${kakaoPlaceId}` };
 }

@@ -55,11 +55,11 @@ async function HomeContent() {
   if (!me) redirect(SIGNED_OUT_HOME);
   const requestNow = new Date(feedAsOf()).getTime();
   // 프로필 확인과 화면 데이터를 한 번에 — 차례로 기다리지 않게 (리다이렉트면 결과는 버린다)
-  const [profile, feed, matches, counts, { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, lists] = await Promise.all([
+  const [profile, feed, [counts, matches], { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, lists] = await Promise.all([
     getMyProfileFlags(supabase),
-    getFeed(supabase),
-    getTasteMatches(supabase, 10),
-    getFollowCounts(supabase, me),
+    getFeed(supabase, { homeSlots: true }),
+    // 취향 비슷한 사람은 팔로잉 0명일 때만 보여 그때만 조회 (155, 3차 QA T17)
+    getFollowCounts(supabase, me).then(async (c) => [c, c.following > 0 ? [] : await getTasteMatches(supabase, 10)] as const),
     supabase.from("visit_members").select("id", { count: "exact", head: true }).eq("user_id", me).eq("status", "invited"),
     getHomeMeetup(supabase, me, requestNow),
     countMyTiers(supabase, me),
@@ -92,6 +92,7 @@ async function HomeContent() {
   const empty = total === 0;
   const notices = homeNotices({ meetup, visitTags: visitTags ?? 0, now });
   // 큰 칸은 사진이 있는 최근 평가 먼저, 없으면 가장 최근 평가 · 나머지 둘은 줄로
+  // 사진은 이 셋만 서명해 받았다(homeFeedSlots) — 고르는 기준이 같아 결과는 같다
   const big = feed.find((r) => r.media.some((m) => m.kind === "image")) ?? feed[0] ?? null;
   const more = feed.filter((r) => r !== big).slice(0, 2);
   const date = (r: (typeof feed)[number]) => (r.visitedOn ? `${dateLabel(r.visitedOn)} 방문` : dateLabel(r.ratedAt));

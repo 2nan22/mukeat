@@ -102,8 +102,9 @@ type RatingRow = {
 };
 
 // 사진 주소는 보는 사람 권한으로 서명한다 — 볼 수 없는 평가의 사진은 서명이 거절된다
-async function withMedia(supabase: SupabaseClient, rows: RatingRow[], owner?: Person): Promise<SharedRating[]> {
-  const paths = rows.flatMap((r) => r.media.map((m) => m.path));
+// only: 사진을 서명할 평가만(나머지는 사진 없이) — 홈처럼 일부만 사진을 쓰는 화면
+async function withMedia(supabase: SupabaseClient, rows: RatingRow[], owner?: Person, only?: Set<RatingRow>): Promise<SharedRating[]> {
+  const paths = rows.flatMap((r) => (only && !only.has(r) ? [] : r.media.map((m) => m.path)));
   const signed = await signMedia(supabase, paths);
   return rows.map((r) => ({
     ownerId: r.owner_id ?? owner?.id ?? "",
@@ -147,7 +148,8 @@ export async function getRatingDetail(supabase: SupabaseClient, ownerId: string,
 // after: 앞 쪽 마지막 카드 — 이어 받는 자리(시각 + 사람 + 장소, 70)
 export type FeedCursor = { ratedAt: string; ownerId: string; placeId: string };
 export const FEED_PAGE = 20;
-export async function getFeed(supabase: SupabaseClient, { after, mine = false }: { after?: FeedCursor; mine?: boolean } = {}): Promise<SharedRating[]> {
+// homeSlots: 홈 '팔로잉 새 평가' — 얼굴 줄은 20개 그대로, 사진은 큰 칸 하나와 줄 둘만 서명 (155, 3차 QA T17)
+export async function getFeed(supabase: SupabaseClient, { after, mine = false, homeSlots = false }: { after?: FeedCursor; mine?: boolean; homeSlots?: boolean } = {}): Promise<SharedRating[]> {
   const { data, error } = await supabase.rpc("feed", {
     p_before: after?.ratedAt ?? null,
     p_limit: FEED_PAGE,
@@ -156,7 +158,14 @@ export async function getFeed(supabase: SupabaseClient, { after, mine = false }:
     p_before_place: after?.placeId ?? null,
   });
   if (error) throw new SocialError("feed", error.code);
-  return withMedia(supabase, data as RatingRow[]);
+  const rows = data as RatingRow[];
+  return withMedia(supabase, rows, undefined, homeSlots ? homeFeedSlots(rows) : undefined);
+}
+
+// 홈 큰 칸(사진 있는 최근 평가 먼저, 없으면 가장 최근)과 그다음 둘 — 홈 화면이 고르는 기준과 같게
+export function homeFeedSlots<T extends { media: { kind: string }[] }>(rows: T[]): Set<T> {
+  const big = rows.find((r) => r.media.some((m) => m.kind === "image")) ?? rows[0];
+  return new Set(big ? [big, ...rows.filter((r) => r !== big).slice(0, 2)] : []);
 }
 
 export type Taste = { overlap: number; bothThree: number; similarity: number };
