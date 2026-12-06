@@ -1,9 +1,7 @@
-import { timedFetch } from "@/lib/http/timedFetch";
 import { cacheLife } from "next/cache";
 import { z } from "zod";
-import { isSamePlace } from "@/domain/samePlace";
-import { KAKAO_FOLDER } from "@/features/import/kakao/config";
 import { NAVER_PLACE } from "@/features/import/naver/config";
+import { fetchOrThrow, getKakaoPlacePanel, kakaoPlaceIdOf, type Target } from "./kakaoPlace";
 
 // 메뉴는 카카오맵 장소 정보가 먼저, 없으면 네이버 지도(차선책) — 열 때만 읽고 하루 동안 캐시, 사진은 쓰지 않는다
 // 화면에 출처(어느 지도 기준인지)와 원문 링크를 함께 보여 준다
@@ -34,20 +32,6 @@ const MenuSchema = z.object({
     .optional(),
 });
 
-const SearchSchema = z.object({
-  documents: z.array(z.object({ id: z.string(), place_name: z.string(), x: z.string(), y: z.string() })),
-});
-
-export type Target = { name: string; lat: number; lng: number; kakaoPlaceId: string | null; naverPlaceId?: string | null };
-
-// 실패(시간 초과 · 429 · 5xx)는 던져서 캐시에 넣지 않는다 — '메뉴 없음'으로 하루 굳던 것 (97 R30). 404 는 정말 없는 곳이라 null
-export async function fetchOrThrow(url: string, init: RequestInit): Promise<Response | null> {
-  const res = await timedFetch(url, init);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`menu fetch ${res.status}`);
-  return res;
-}
-
 export async function getMenu(target: Target): Promise<Menu | null> {
   "use cache";
   cacheLife("days");
@@ -57,11 +41,11 @@ export async function getMenu(target: Target): Promise<Menu | null> {
 }
 
 async function getKakaoMenu(target: Target): Promise<Menu | null> {
-  const kakaoPlaceId = target.kakaoPlaceId ?? (await findKakaoPlaceId(target));
+  const kakaoPlaceId = await kakaoPlaceIdOf(target);
   if (!kakaoPlaceId) return null;
-  const res = await fetchOrThrow(KAKAO_FOLDER.placeUrl(kakaoPlaceId), { headers: KAKAO_FOLDER.placeHeaders });
-  if (!res) return null;
-  const parsed = MenuSchema.safeParse(await res.json().catch(() => null));
+  const panel = await getKakaoPlacePanel(kakaoPlaceId);
+  if (!panel) return null;
+  const parsed = MenuSchema.safeParse({ menu: panel.menu ?? undefined });
   const menus = parsed.success ? parsed.data.menu?.menus : undefined;
   const items = (menus?.items ?? []).map((i) => ({
     name: i.name.trim(),
@@ -107,17 +91,4 @@ async function getNaverMenu(naverPlaceId: string): Promise<Menu | null> {
   if (!res) return null;
   const items = parseNaverMenu(await res.text().catch(() => ""));
   return items.length ? { items, updatedAt: null, source: "naver", url: NAVER_PLACE.pageUrl(naverPlaceId) } : null;
-}
-
-// 네이버에서만 가져온 가게 — 카카오 로컬 검색(공식 API)으로 이름 · 위치가 맞는 장소를 찾는다
-export async function findKakaoPlaceId(t: Target): Promise<string | null> {
-  const key = process.env.KAKAO_REST_API_KEY;
-  if (!key) return null;
-  const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(t.name)}&x=${t.lng}&y=${t.lat}&radius=300&size=5`;
-  const res = await fetchOrThrow(url, { headers: { Authorization: `KakaoAK ${key}` } });
-  if (!res) return null;
-  const parsed = SearchSchema.safeParse(await res.json().catch(() => null));
-  if (!parsed.success) return null;
-  const hit = parsed.data.documents.find((d) => isSamePlace(t, { name: d.place_name, lat: Number(d.y), lng: Number(d.x) }));
-  return hit?.id ?? null;
 }
