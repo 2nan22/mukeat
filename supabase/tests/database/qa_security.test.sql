@@ -25,7 +25,7 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select is((select count(*)::int from public.lists where id = 'a9400000-0000-0000-0000-0000000000a1'), 0, '비로그인은 링크 리스트를 직접 못 읽음');
 select is((select count(*)::int from public.list_items where list_id = 'a9400000-0000-0000-0000-0000000000a1'), 0, '비로그인은 링크 리스트 항목도 못 읽음');
 select is((select count(*)::int from public.public_list('a9400000-0000-0000-0000-0000000000a1')), 1, '링크를 아는 사람은 public_list 로 봄');
-select is((select count(*)::int from public.lists where id = 'a9400000-0000-0000-0000-0000000000a2'), 1, '공개 리스트는 직접 읽힘');
+select is((select count(*)::int from public.lists where id = 'a9400000-0000-0000-0000-0000000000a2'), 0, '공개 리스트도 직접은 못 읽음 — 함수로만 (98 R03)');
 select throws_ok($$select public.is_blocked('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222')$$, '42883', null, '비로그인은 차단 여부 함수를 직접 못 부름 (103)');
 select throws_ok($$select terms_version from public.profiles limit 1$$, '42501', null, '프로필 가입 단계 칸은 공개 아님');
 select is((select count(*)::int from public.profiles where id = 'd1111111-1111-1111-1111-111111111111' and nickname is not null), 1, '닉네임은 공개');

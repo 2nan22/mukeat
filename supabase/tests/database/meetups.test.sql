@@ -39,7 +39,9 @@ select throws_ok(
 select throws_ok(
   $$insert into public.meetup_members (meetup_id, user_id) values ('d1111111-0000-0000-0000-000000000001', '74444444-4444-4444-4444-444444444444')$$,
   '42501', null, '참여자 목록은 직접 못 넣음');
-select throws_ok($$select public.invite_to_meetup('d1111111-0000-0000-0000-000000000001', '74444444-4444-4444-4444-444444444444')$$, '42501', null, '만든 사람이 아니면 초대 불가');
+select set_config('request.jwt.claims', '{"sub":"74444444-4444-4444-4444-444444444444","role":"authenticated"}', true);
+select throws_ok($$select public.invite_to_meetup('d1111111-0000-0000-0000-000000000001', '73333333-3333-3333-3333-333333333333')$$, '42501', null, '참여자가 아니면 초대 불가 (110 참여자는 누구나)');
+select set_config('request.jwt.claims', '{"sub":"72222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
 
 -- C: 링크로 참여 → 정원(3) 참
 select set_config('request.jwt.claims', '{"sub":"73333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
@@ -65,7 +67,8 @@ select is((select is_member from public.meetup_status('d1111111-0000-0000-0000-0
 -- 정리 작업: 끝난 약속의 위치 삭제
 reset role;
 update public.meetups set status = 'done' where id = 'd1111111-0000-0000-0000-000000000001';
-select is(public.cleanup_meetup_points(), 2, '끝난 약속의 위치 기록 정리');
+select public.cleanup_meetup_points() as cleaned \gset
+select is((select count(*)::int from public.meetup_points where meetup_id = 'd1111111-0000-0000-0000-000000000001'), 0, '끝난 약속의 위치 기록 정리');
 
 select * from finish();
 rollback;
