@@ -30,7 +30,8 @@ export async function proxy(request: NextRequest) {
   if (!signedIn && isProtectedPath(pathname) && !isPublicView(pathname)) return redirectKeepingCookies(request, response, `${SIGNED_OUT_HOME}?next=${encodeURIComponent(pathname + request.nextUrl.search)}`);
   if (signedIn && pathname === SIGNED_OUT_HOME) return redirectKeepingCookies(request, response, safeNextPath(request.nextUrl.searchParams.get("next")));
   if (signedIn && isProtectedPath(pathname) && !pathname.startsWith("/onboarding")) {
-    const mark = `${data!.claims.sub}:${TERMS_VERSION}`;
+    // 끝의 r152 — 운영에서 옛 동의 계정의 약관 버전을 되돌린 뒤(152, 3차 QA D6) 30일 쿠키가 확인을 건너뛰지 않게 한 번 모두 다시 확인
+    const mark = `${data!.claims.sub}:${TERMS_VERSION}:r152`;
     if (request.cookies.get(ONBOARDED_COOKIE)?.value !== mark) {
       const step = await onboardingStep(supabase);
       const next = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
