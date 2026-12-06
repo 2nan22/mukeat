@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-// 닉네임 규칙 한 곳 — DB 는 길이(2~12)와 중복만 막고, 글자 종류는 여기서 막는다
-export const NICKNAME_RULE = "한글, 영문, 숫자, 밑줄(_)로 2~12자";
-
+// 닉네임 규칙 한 곳 — DB 는 길이(2~12)와 중복만 막고, 글자 종류는 여기서 막는다 · 안내 문구는 nicknameRule.ts
 export const NicknameSchema = z
   .string()
   .trim()

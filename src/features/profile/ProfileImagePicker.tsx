@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { AvatarFace, forgetAvatarLook } from "@/components/ui/Avatar";
 import { Toast } from "@/components/ui/Toast";
 import type { AvatarLook } from "@/features/growth/actions";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useBackClose } from "@/lib/nav/useBackClose";
 import { chooseProfileImage, removePhoto, saveAvatar, type ProfileImageKind } from "./avatarActions";
 
@@ -86,6 +85,8 @@ export function ProfileImagePicker({ me, nickname, initial, character, character
       try {
         const body = await squareJpeg(file);
         const path = `${me}/${Date.now().toString(36)}.jpg`;
+        // supabase-js 는 올릴 때만 받는다 — 프로필 수정 첫 화면을 가볍게 (155, 3차 QA T18)
+        const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
         const supabase = createSupabaseBrowserClient();
         const up = await supabase.storage.from("avatars").upload(path, body, { contentType: "image/jpeg" });
         if (up.error) throw new Error(up.error.message);

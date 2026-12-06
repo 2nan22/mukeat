@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 import { useLeave } from "@/lib/nav/useLeave";
-import { NICKNAME_RULE } from "./nickname";
+import { NICKNAME_RULE } from "./nicknameRule";
 import { saveProfile, type ProfileFormState } from "./profileActions";
 
 export function ProfileForm({ nickname, bio }: { nickname: string; bio: string }) {
