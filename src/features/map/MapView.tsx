@@ -294,6 +294,7 @@ export function MapView({
   // bottomCover: 지도가 멈춘 순간 접힌 시트가 덮은 높이 (이벤트에서 잰다)
   const [viewport, setViewport] = useState<(MapViewport & { bottomCover: number }) | null>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const coverOf = (snapNow: string) => (snapNow === "peek" ? (sheetRef.current?.offsetHeight ?? 0) : PEEK_COVER_PX);
   // 카드 · 목록의 대표 사진 — 화면에 나온 곳만 한 번씩 묻는다
   const [covers, setCovers] = useState<Record<string, string>>({});
   const askedCovers = useRef(new Set<string>());
@@ -316,6 +317,19 @@ export function MapView({
   }
   const [filterOpen, setFilterOpen] = useState(false);
   const [snap, setSnap] = useState<Snap>(process.env.NEXT_PUBLIC_KAKAO_MAP_KEY ? "peek" : "half");
+  // 접힌 시트 높이가 지도가 멈춘 뒤에 바뀌면 덮은 높이도 다시 잰다 (151, 97 QA '이 화면에 N곳'이 새로 고침 앞뒤로 다름)
+  // 새로 고친 직후엔 카드가 그려지기 전 높이로 세고 지도를 옮길 때까지 그대로 남던 것
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el || snap !== "peek" || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (drag.current) return; // 끄는 동안은 놓은 뒤 한 번만
+      const h = el.offsetHeight;
+      setViewport((v) => (v && v.bottomCover !== h ? { ...v, bottomCover: h } : v));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [snap]);
   const listRef = useRef<HTMLUListElement>(null);
   const drag = useRef<{ y: number; h: number; t: number; moved: boolean } | null>(null);
   const frame = useRef(0);
@@ -448,7 +462,7 @@ export function MapView({
           onViewChange={(v) => {
             if (remember) saveLastView(view, { lat: v.center.lat, lng: v.center.lng, level: v.level });
             if (Date.now() < holdViewUntil.current) return;
-            setViewport({ ...v, bottomCover: snap === "peek" ? (sheetRef.current?.offsetHeight ?? 0) : PEEK_COVER_PX });
+            setViewport({ ...v, bottomCover: coverOf(snap) });
           }}
           centerOn={centerOn}
           cluster

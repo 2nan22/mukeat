@@ -95,17 +95,25 @@ export function HomeMapCard({ points, total, footer }: { points: HomePoint[]; to
           </span>
         )}
       </div>
+      {/* 숫자와 '곳'은 한 덩어리 — flex 간격이 사이에 끼지 않게 (156, 3차 QA T19) */}
       <div className="grid grid-cols-3 divide-x divide-line py-2.5 text-meta text-ink-2">
         <span className="flex items-center justify-center gap-1">
-          {view ? "지도에" : "저장"} <b className="text-ink">{counts.saved}</b>곳
+          {view ? "지도에" : "저장"}
+          <span>
+            <b className="text-ink">{counts.saved}</b>곳
+          </span>
         </span>
         <span className="flex items-center justify-center gap-1">
           <TierSpoons tier="three" height={11} />
-          <b className="text-ink">{counts.three}</b>곳
+          <span>
+            <b className="text-ink">{counts.three}</b>곳
+          </span>
         </span>
         <span className="flex items-center justify-center gap-1">
           <TierIcon tier="wantToGo" height={12} />
-          <b className="text-ink">{counts.want}</b>곳
+          <span>
+            <b className="text-ink">{counts.want}</b>곳
+          </span>
         </span>
       </div>
       {/* 지도 · 숫자 위를 덮는 링크 — 지도 안 핀 버튼과 겹치지 않게 형제로 */}

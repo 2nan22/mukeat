@@ -4,10 +4,13 @@ import { scoreCandidate, type Candidate, type Scored } from "./eatScore";
 // 약속 목적 — 음식 종류마다 얼마나 어울리는지 (1 잘 맞음 · 0.5 무난 · 그 아래는 거의 안 맞음)
 // 약속 이름 (96) — 비우면 목적 · 함께하는 사람으로 짓는다
 export const MEETUP_TITLE_MAX = 30;
+const INVISIBLE_TITLE_CHARS = /[\s\u0085\u200B-\u200F\u2060\uFEFF\u3164\u115F\u1160]/g;
 export function cleanMeetupTitle(raw: string | null | undefined): string | null {
   // 폭 없는 공백은 지우고, 글자 단위로 자른다 (이모지 반쪽이 남지 않게)
   const t = Array.from((raw ?? "").replace(/[\u200B\u200C\u2060\uFEFF]/g, "").replace(/\s+/g, " ").trim()).slice(0, MEETUP_TITLE_MAX).join("").trim();
-  return t || null;
+  // 보이는 글자가 없으면 자동 이름으로 — DB 제약 meetups_title_visible 과 같은 글자 묶음 (156, 3차 QA T08)
+  // [:space:] 는 U+0085 도 공백으로 봄 · 잇는 글자(U+200D)는 묶음 이모지에 들어 있어 지우지 않고, 보이는 글자가 있는지만 본다
+  return t.replace(INVISIBLE_TITLE_CHARS, "") ? t : null;
 }
 
 // 이름을 안 붙인 약속의 자동 이름 — 홈 · 상세 · 목록이 같은 말을 쓰게 한 곳에서 (97)

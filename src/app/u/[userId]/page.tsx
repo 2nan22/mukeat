@@ -2,7 +2,6 @@ import { UnblockButton } from "@/features/safety/UnblockButton";
 import { SafetyMenu } from "@/features/safety/SafetyMenu";
 import { getMyLists, VISIBILITY_LABEL } from "@/features/lists/lists";
 import Link from "next/link";
-import { Avatar } from "@/components/ui/Avatar";
 import { AppHeader } from "@/components/AppHeader";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
@@ -27,6 +26,9 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { fillMissingGrowth } from "@/features/growth/publish";
+import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
+import { seedAvatarLooks } from "@/features/growth/avatarSeed";
+import type { GrowthSnap } from "@/features/growth/growthClient";
 
 // 머리말 · 공유 버튼이 같은 요청 안에서 한 번만 읽게
 const loadPerson = cache(async (userId: string) => getPerson(await createSupabaseServerClient(), userId));
@@ -77,7 +79,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub ?? null;
   // 사람 · 평가 · 숫자를 한 번에 — 프로필 id 만 있으면 된다 (닉네임은 아래에서 채움)
-  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, lookRow] = await Promise.all([
+  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, lookRow, seeded] = await Promise.all([
     getPerson(supabase, userId),
     getFollowCounts(supabase, userId),
     me ? isFollowing(supabase, me, userId) : Promise.resolve(false),
@@ -98,12 +100,17 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
       ? supabase.from("blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", userId).maybeSingle().then((r) => Boolean(r.data))
       : Promise.resolve(false),
     supabase.from("growth_public").select("level, shown").eq("user_id", userId).maybeSingle(),
+    // 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
+    seedAvatarLooks([userId]),
   ]);
   // 상대가 나를 차단했으면 프로필이 조회되지 않아 없는 계정과 같은 화면 — 차단 사실이 드러나지 않게 (profiles 정책, 103)
   if (!person) notFound();
   // 줄이 아직 없는 사람은 여기서 채운다 (136) — 있는 사람 · 로그인한 요청만 (139)
   const row = lookRow.data as { level: number; shown: boolean } | null;
-  const look = row ? (row.shown ? row : null) : me ? ((await fillMissingGrowth([userId]).catch(() => new Map())).get(userId) ?? null) : null;
+  const filled = row ? null : me ? ((await fillMissingGrowth([userId]).catch(() => new Map<string, GrowthSnap>())).get(userId) ?? null) : null;
+  const look = row ? (row.shown ? row : null) : filled;
+  // 방금 채운 사람은 원 모습도 그 값으로 — 다시 묻지 않게
+  const looks = filled && !seeded[userId] ? { ...seeded, [userId]: { character: filled.character, stage: filled.stage, branch: filled.branch, level: filled.level } } : seeded;
   const lists = listsOrNull ?? [];
   const listsFailed = listsOrNull === null;
   // 내가 막았으면 해제 안내
@@ -131,7 +138,9 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     <div className="flex flex-col">
       <section className="flex flex-col gap-4 border-b-8 border-surface px-5 pb-5">
         <div className="flex items-center gap-4">
-          <Avatar name={person.nickname} size={56} userId={person.id} />
+          <AvatarLooksProvider looks={looks}>
+            <Avatar name={person.nickname} size={56} userId={person.id} />
+          </AvatarLooksProvider>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-baseline gap-2">

@@ -25,8 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/l/[listId]">): Pr
     title: list.name,
     description,
     openGraph: { title: list.name, description, type: "website" },
-    // 링크 공유 리스트는 검색에 걸리지 않게
-    robots: list.visibility === "public" ? undefined : { index: false },
+    // 검색 제외는 layout 이 맡는다 — 전체 공개도 (142) · 여기서 robots 를 넘기면 layout 값을 덮었다 (153, 3차 QA T07)
   };
 }
 

@@ -5,12 +5,16 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { PlaceSourceName } from "@/domain/importedPlace";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
+import { allowCall } from "@/lib/rateLimit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { IMPORT_TIERS, modeFromValue, type ImportMode } from "./importMode";
 import { importSourcesWriter, refreshImport } from "./refreshImport";
 
 // 직접 새로 고치기는 이만큼 지나야 다시 — 원본에 몰아서 부르지 않게
 const COOLDOWN_MS = 60 * 60 * 1000;
+// 원본(비공식 API) 호출 — 사용자당 1분에 이만큼 (153, 3차 QA T09). '모두 새로 고치기'가 하나씩 차례로 불러도 넉넉한 값
+const REFRESH_CALLS_PER_MINUTE = 30;
+const TOO_FAST = "잠깐만요. 1분쯤 뒤에 다시 시도해 주세요.";
 
 // 가져온 리스트(그냥 저장한 리스트) 화면의 '원본에서 새로 고치기'
 export async function refreshImportedList(listId: string): Promise<{ error?: string; done?: string }> {
@@ -58,6 +62,16 @@ async function refreshSource(
     .maybeSingle();
   const last = src.data?.last_synced_at ? new Date(src.data.last_synced_at as string).getTime() : 0;
   if (Date.now() - last < COOLDOWN_MS) return { done: "조금 전에 확인했어요. 잠시 뒤에 다시 눌러 주세요." };
+  // 기록 없는 원본은 내가 가져온 적 있는 것만 · 1시간에 한 번 — 실패해도 남는 기록이 없어 아무 id 로 외부 조회를 되풀이하던 것 (153, 3차 QA T09)
+  if (!src.data) {
+    const [items, lists] = await Promise.all([
+      supabase.from("imported_items").select("source_place_id").eq("user_id", userId).eq("source", source).eq("source_list_id", sourceListId).limit(1),
+      supabase.from("lists").select("id").eq("owner_id", userId).eq("source", source).eq("source_list_id", sourceListId).limit(1),
+    ]);
+    if (!items.data?.length && !lists.data?.length) return { error: "가져온 리스트가 아니에요." };
+    if (!allowCall(`refresh-new:${userId}:${source}:${sourceListId}`, 1, COOLDOWN_MS)) return { done: "조금 전에 확인했어요. 잠시 뒤에 다시 눌러 주세요." };
+  }
+  if (!allowCall(`refresh:${userId}`, REFRESH_CALLS_PER_MINUTE, 60_000)) return { error: TOO_FAST };
   if (src.data) await importSourcesWriter(supabase).from("import_sources").update({ fail_count: 0 }).eq("user_id", userId).eq("source", source).eq("source_list_id", sourceListId);
 
   const mode: ImportMode = src.data

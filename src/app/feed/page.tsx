@@ -14,6 +14,8 @@ import { dividerIndex, nothingNew } from "@/features/social/feedSeen";
 import { FEED_PAGE, getFeed, getFollowCounts } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MyCharacter } from "@/features/growth/MyCharacter";
+import { AvatarLooksProvider } from "@/components/ui/Avatar";
+import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 
 export const metadata = { title: "피드" };
 
@@ -56,34 +58,36 @@ async function Feed() {
       </div>
     );
   }
-  const reactions = await getReactions(supabase, feed);
+  const [reactions, looks] = await Promise.all([getReactions(supabase, feed), seedAvatarLooks(feed.map((r) => r.ownerId))]);
   const last = feed[feed.length - 1];
   const divider = dividerIndex(feed, seenAt);
   // 지난번 뒤로 남의 새 평가가 없으면 구분선을 붙여 두지 않고 잠깐 안내만 (131)
   const caughtUp = divider !== -1 && nothingNew(feed, divider, me);
   return (
-    <div className="px-5 pb-6">
-      {caughtUp && <FeedCaughtUp />}
-      {/* 내 평가만 있을 때 — 빈 화면 안내 대신 맨 위 한 줄 (68-9) */}
-      {counts.following === 0 && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-btn-s bg-surface px-3.5 py-3">
-          <span className="text-meta leading-normal text-ink-2">사람을 팔로우하면 그 사람 평가도 여기 모여요</span>
-          <Link href="/people" className="shrink-0 text-meta font-bold text-brand">
-            사람 찾기
-          </Link>
-        </div>
-      )}
-      {feed.map((r, i) => (
-        <Fragment key={`${r.ownerId}:${r.placeId}`}>
-          {i === divider && !caughtUp && <FeedDivider />}
-          <RatingCard rating={r} showOwner viewerId={me} reaction={reactions.get(reactionKey(r.ownerId, r.placeId)) ?? null} />
-        </Fragment>
-      ))}
-      <FeedMore
-        key={last ? `${last.ratedAt}:${last.ownerId}:${last.placeId}` : "none"}
-        shown={feed.map((r) => `${r.ownerId}:${r.placeId}`)}
-        seenAt={divider === -1 ? seenAt : null}
-        first={feed.length < FEED_PAGE ? null : { ratedAt: last.ratedAt, ownerId: last.ownerId, placeId: last.placeId }} viewerId={me} pageSize={FEED_PAGE} />
-    </div>
+    <AvatarLooksProvider looks={looks}>
+      <div className="px-5 pb-6">
+        {caughtUp && <FeedCaughtUp />}
+        {/* 내 평가만 있을 때 — 빈 화면 안내 대신 맨 위 한 줄 (68-9) */}
+        {counts.following === 0 && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-btn-s bg-surface px-3.5 py-3">
+            <span className="text-meta leading-normal text-ink-2">사람을 팔로우하면 그 사람 평가도 여기 모여요</span>
+            <Link href="/people" className="shrink-0 text-meta font-bold text-brand">
+              사람 찾기
+            </Link>
+          </div>
+        )}
+        {feed.map((r, i) => (
+          <Fragment key={`${r.ownerId}:${r.placeId}`}>
+            {i === divider && !caughtUp && <FeedDivider />}
+            <RatingCard rating={r} showOwner viewerId={me} reaction={reactions.get(reactionKey(r.ownerId, r.placeId)) ?? null} />
+          </Fragment>
+        ))}
+        <FeedMore
+          key={last ? `${last.ratedAt}:${last.ownerId}:${last.placeId}` : "none"}
+          shown={feed.map((r) => `${r.ownerId}:${r.placeId}`)}
+          seenAt={divider === -1 ? seenAt : null}
+          first={feed.length < FEED_PAGE ? null : { ratedAt: last.ratedAt, ownerId: last.ownerId, placeId: last.placeId }} viewerId={me} pageSize={FEED_PAGE} />
+      </div>
+    </AvatarLooksProvider>
   );
 }

@@ -8,6 +8,7 @@ import { CONTACT_EMAIL } from "@/features/legal/legal";
 import { getMyDefaultVisibility } from "@/features/profile/flags";
 import { PushStateValue } from "@/features/push/PushToggle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { LogoutForm } from "@/features/auth/LogoutForm";
 
 export const metadata = { title: "설정" };
 
@@ -37,11 +38,7 @@ export default function SettingsPage() {
         </div>
       </section>
       <div className="flex-1" />
-      <form action="/auth/logout" method="post" className="flex justify-center px-5 pt-10 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-        <button type="submit" className="h-11 px-3 text-meta text-muted">
-          로그아웃
-        </button>
-      </form>
+      <LogoutForm />
     </main>
   );
 }

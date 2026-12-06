@@ -11,7 +11,7 @@ import Link from "next/link";
 import { AteMenus } from "@/components/ui/AteMenus";
 import { Companions } from "@/components/ui/Companions";
 import { getMyVisits } from "@/features/visit/visit";
-import { Avatar } from "@/components/ui/Avatar";
+import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { GoogleG, KakaoSymbol, NaverN } from "@/components/brand/BrandLogo";
@@ -40,6 +40,7 @@ import { MapAppLink } from "@/components/ui/MapAppLink";
 import { RouteButton } from "@/features/place/RouteButton";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { sharePath } from "@/features/share/shareLinks";
+import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 
 // 공유 링크 미리보기 · 탭 제목 — 가게 이름 · 동네 · 업종만 (평가 · 사진은 싣지 않는다, 115)
 export async function generateMetadata({ params }: PageProps<"/p/[placeId]">): Promise<Metadata> {
@@ -131,7 +132,11 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
   // 담기 시트에 '담김' 표시 — 내 리스트 것만
   const inLists = (listed.data ?? []).map((r) => r.list_id as string);
   const myRated = Boolean(mine && ["three", "two", "one", "notRecommended"].includes(mine.tier));
-  const reactions = me ? await getReactions(supabase, [...others.map((o) => ({ ownerId: o.userId, placeId })), ...(myRated ? [{ ownerId: me, placeId }] : [])]) : new Map<string, Reaction>();
+  // 평가한 사람들의 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
+  const [reactions, looks] = await Promise.all([
+    me ? getReactions(supabase, [...others.map((o) => ({ ownerId: o.userId, placeId })), ...(myRated ? [{ ownerId: me, placeId }] : [])]) : new Map<string, Reaction>(),
+    seedAvatarLooks(others.map((o) => o.userId)),
+  ]);
   const reactionOf = (owner: string) => reactions.get(reactionKey(owner, placeId)) ?? null;
   const seen = new Set<string>();
   const myCompanions = myVisits
@@ -148,7 +153,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
   const rest = others.filter((o) => !o.followed);
 
   return (
-    <>
+    <AvatarLooksProvider looks={looks}>
       <PlaceHeaderMap id={place.id} name={place.name} lat={place.lat} lng={place.lng} tier={mine?.tier ?? "unrated"} cover={covers.get(place.id) ?? null} />
 
       <section className="flex flex-col gap-1 border-b-8 border-surface px-5 pt-4 pb-5">
@@ -278,7 +283,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
       ) : (
         <PublicPlaceBar placeId={place.id} />
       )}
-    </>
+    </AvatarLooksProvider>
   );
 }
 

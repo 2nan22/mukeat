@@ -1,0 +1,560 @@
+{
+ "lead": "네 팀 보고 28건을 합치고 걸러 23건이에요. P0 0건, P1 2건, P2 21건. 비협상 목표(가게 레버 없음 · 평균 점수 없음)를 어긴 것은 없지만, 링크만 열어도 저장되는 T01 은 가게가 저장 수를 늘리는 약한 통로가 될 수 있어 먼저 막아요. 다른 P1 은 밀린 약관 개정을 건너뛰는 T02 예요. 팀 3 의 P1(CSS 빠짐)은 로컬 빌드 캐시 문제로 뺐고, 그 탓에 캐릭터 움직임 · 영업시간 색 · 결산 배너는 이번에 판단하지 못했어요.",
+ "items": [
+  {
+   "id": "T01",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "보안과 데이터",
+    "기능 흐름"
+   ],
+   "screens": [
+    "가게 상세 이어 하기",
+    "평가 작성"
+   ],
+   "title": "로그인한 사람이 ?intent=save|rate 링크를 열기만 해도 저장되고, intent=rate 는 기록에 남아 새로 고침 때 평가 화면이 다시 열림",
+   "problem": "PlaceBottomBar 가 처음 그릴 때 intent 가 있으면 확인 없이 saveWantToGo(가고 싶은 곳) 또는 rateNewPlace(평가 전으로 저장)를 실행해요. 로그인 시트를 거쳤는지는 보지 않아, 누가 보낸 /p/<id>?intent=save 링크를 로그인한 사람이 열면 그 가게가 내 장소에 들어가요(GET 으로 저장, 공개 범위는 기본값). 또 intent=rate 는 router.replace 와 이동이 같은 틱에 겹쳐 주소에서 안 지워지고, 평가를 저장한 뒤 새로 고침하면 평가 화면이 다시 열려요.",
+   "repro": "① 로그인한 계정으로 저장 안 한 가게의 /p/<id>?intent=save 열기 ② 저장 안 한 /p/<id>?intent=rate › 2숟가락 › 저장 › 돌아온 주소가 ?intent=rate › 새로 고침",
+   "evidence": "src/features/place/PlaceBottomBar.tsx:28-41(확인 · 출처 검사 없이 run), src/app/p/[placeId]/page.tsx:118(로그인만 하면 intent 전달), src/features/place/actions.ts:19-28. 팀 2 앱 안 브라우저: 저장 뒤 location.href 에 ?intent=rate 남음, 새로 고침 뒤 /rate/<id> 로 이동",
+   "suggestion": "로그인 시트에서 출발할 때 sessionStorage 에 의도 · 가게 id · 시각(예: 10분)을 남기고, 돌아왔을 때 그 값이 맞을 때만 이어 하기(없으면 intent 는 지우기만). 주소는 처리 전에 먼저 지우고 rate 이동은 router.replace 로",
+   "verified": "확인(코드 · 팀 2 화면). ①의 브라우저 재현은 안 함",
+   "next": "152_resume_terms.md",
+   "lead_note": "팀 1 의 6번과 팀 2 의 1번을 합쳤어요. 팀장이 코드로 다시 확인. 가게가 링크를 뿌려 저장 수를 늘릴 수 있는 약한 레버라 P1 로 올렸어요(평균 점수는 아니어서 비협상 목표 어김까지는 아님)."
+  },
+  {
+   "id": "T02",
+   "priority": "P1",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "약관 다시 동의"
+   ],
+   "title": "다시 동의 화면이 마지막 개정 하나만 받아, 두 번 이상 밀린 계정은 이용약관 제6조 개정(11-27 · 12-02)에 동의하지 않고 최신 버전으로 기록됨",
+   "problem": "terms_version 이 있으면 무조건 REVISED_DOC(개인정보 처리방침) 안내와 privacy 한 칸만 받고, agreeToTerms 는 TERMS_VERSION 2026-12-04 를 적어요. 11-26 이전에 동의한 사람은 '메모 공개 범위'(70-4) · '전체 공개는 비회원도 봄'(118) 이용약관 개정을 안내받지 못한 채 동의한 것으로 남아요.",
+   "repro": "terms_version 이 2026-11-26 인 계정으로 아무 화면 열기 › 처리방침 개정 안내와 체크 한 칸만 나옴",
+   "evidence": "src/app/onboarding/terms/page.tsx:34, src/features/legal/legal.ts:9-10, src/features/legal/actions.ts:12 · 22. 로컬 DB terms_version: 11-22 1명, 11-23 1명, 11-26 3명, 12-02 5명, 12-04 1명",
+   "suggestion": "개정 이력을 버전별 목록(버전, 문서, 받을 항목, 요약)으로 두고 동의한 버전 뒤의 것을 모두 모아 보여 주기. 둘 다면 제목 '이용약관과 개인정보 처리방침 개정 안내'. 운영 DB 에서 12-02 앞 버전 계정 수 확인",
+   "verified": "확인(코드 · DB 값). 해당 버전 계정 화면은 못 봄",
+   "next": "152_resume_terms.md",
+   "lead_note": "팀장이 코드와 DB 로 다시 확인. 공개 범위에 관한 동의라 P1. 운영에 이미 12-04 로 넘어간 옛 버전 계정이 있는지는 따로 봐야 해요."
+  },
+  {
+   "id": "T03",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "약관 다시 동의"
+   ],
+   "title": "다시 동의 안내의 '설정에서 직접 회원 탈퇴' 가 막다른 길",
+   "problem": "동의 전 계정은 proxy 가 /settings/accounts 도 동의 화면으로 되돌려요. 동의 화면에는 로그아웃 · 탈퇴 입구가 없어요.",
+   "repro": "동의가 밀린 계정으로 /settings/accounts 직접 열기",
+   "evidence": "src/proxy.ts:33-38(보호 경로 전부 terms 로), src/features/legal/AgreeForm.tsx:59, 캡처 design/c375_home.png",
+   "suggestion": "동의 화면 아래에 '동의하지 않고 탈퇴하기' · 로그아웃 줄을 두고 계정 관리 화면은 proxy 예외로",
+   "verified": "확인",
+   "next": "152_resume_terms.md",
+   "lead_note": "T02 와 같은 화면이라 함께."
+  },
+  {
+   "id": "T04",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "보안과 데이터",
+    "성능과 코드"
+   ],
+   "screens": [
+    "프로필 이미지(내 사진)"
+   ],
+   "title": "프로필 사진을 기기 줄이기 없이 직접 올리고 프로필 사진으로 지정할 수 있음, 저장 안 한 파일은 공개로 남음",
+   "problem": "avatars 는 공개 버킷이고 올리기 정책은 내 폴더인지만 봐요. avatar_url · photo_path 는 사용자 키로 직접 고칠 수 있어 saveAvatar 를 건너뛸 수 있어요. 위치 정보가 든 원본도 512KB 안의 jpeg · webp 면 올라가 공개 주소로 열려요. 올린 뒤 저장하지 않은 파일, 지우기 실패 파일도 탈퇴 전까지 남아요(remove 결과를 보지 않음).",
+   "repro": "사용자 토큰으로 Storage 에 직접 올린 뒤 REST 로 profiles.avatar_url 을 그 경로로 PATCH(팀 1 실행 뒤 되돌림)",
+   "evidence": "storage.buckets avatars public=t, 512KB, image/webp · image/jpeg. 정책 '프로필 사진 올리기는 내 폴더에만'. 열 권한 authenticated UPDATE avatar_url · photo_path(security_150.sql:7), 제약은 경로 꼴만. src/features/profile/avatarActions.ts:45-55 · 77",
+   "suggestion": "두 칸을 사용자 열 권한에서 빼고 saveAvatar 가 서버에서 파일을 받아 다시 인코딩(크기 · EXIF 제거) 뒤 서비스 키로 쓰기. 내 폴더에서 photo_path 아닌 파일은 저장 때 정리, remove 실패는 로그",
+   "verified": "확인",
+   "next": "153_avatar_privacy.md",
+   "lead_note": "팀장이 버킷 · 정책 · 열 권한을 DB 로 다시 확인. 크기 · 형식 제한은 이미 있어 P2 유지. 권한 거두기라 57 순서 규칙(코드 먼저, 마이그레이션 뒤)."
+  },
+  {
+   "id": "T05",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "프로필 이미지",
+    "프로필"
+   ],
+   "title": "이름 글자 · 캐릭터로 바꿔도 남겨 둔 사진이 예전 공개 주소로 계속 열림",
+   "problem": "144 로 사진은 남겨 두는데 공개 버킷이라 한 번 보였던 주소로 로그인 없이, 차단한 사이에도 열려요.",
+   "repro": "avatar_url 이 비고 photo_path 가 있는 계정의 사진 공개 주소를 쿠키 없이 GET",
+   "evidence": "팀 1 curl 200. src/features/profile/avatarActions.ts:58-66",
+   "suggestion": "결정 1 에 따라. 추천은 보이지 않게 둘 때 파일 이름을 새 이름으로 바꿔(옛 주소 끊기) 두기",
+   "verified": "확인",
+   "next": "153_avatar_privacy.md",
+   "lead_note": "결정 필요(decisions 1)."
+  },
+  {
+   "id": "T06",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "프로필",
+    "차단"
+   ],
+   "title": "레벨 공개 줄(growth_public)이 차단한 사이에도 읽힘",
+   "problem": "profiles 는 차단 사이에 안 읽히는데 growth_public select 정책은 shown 만 봐요. REST 로 차단한 사람의 캐릭터 · 레벨을 읽을 수 있어요. 앱 화면(avatarLooks)은 profiles 에서 보이는 사람만 채우지만 줄이 이미 있는 사람은 그대로 돌려줘요.",
+   "repro": "차단당한 계정 토큰으로 GET /rest/v1/growth_public?user_id=eq.<차단한 사람>",
+   "evidence": "pg_policy '보이기로 둔 캐릭터는 누구나' qual=shown, roles anon · authenticated. src/features/growth/actions.ts:51-57",
+   "suggestion": "authenticated 정책을 shown and not private.hidden_from_me(user_id) 로 나누고 avatarLooks 는 profiles 에서 보이는 id 만 남기기. pgTAP 추가",
+   "verified": "확인",
+   "next": "153_avatar_privacy.md",
+   "lead_note": "팀장이 정책을 DB 로 확인. 비회원도 읽는 값이라 정보 가치는 낮아 P2."
+  },
+  {
+   "id": "T07",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "공유 리스트 /l"
+   ],
+   "title": "전체 공개 리스트에 검색 제외(noindex)가 빠짐",
+   "problem": "142 결정은 u · p · l 모두 noindex 인데 page 의 generateMetadata 가 전체 공개일 때 robots: undefined 를 넘겨 layout 값을 덮어요.",
+   "repro": "쿠키 없이 curl /l/<전체 공개 리스트 id> | grep robots",
+   "evidence": "src/app/l/[listId]/page.tsx:29, src/app/l/layout.tsx:5",
+   "suggestion": "page 의 robots 줄을 지워 layout 을 따르게, 시험 한 줄",
+   "verified": "확인",
+   "next": "153_avatar_privacy.md",
+   "lead_note": "팀장이 코드로 확인."
+  },
+  {
+   "id": "T08",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "새 약속",
+    "약속 이름 바꾸기"
+   ],
+   "title": "채움 문자만 넣은 약속 이름이 자동 이름으로 안 바뀌고 '저장하지 못했어요'로 끝남",
+   "problem": "151 제약은 U+200D ~ 200F · U+3164 · U+115F · U+1160 만으로 된 이름을 거부하는데 cleanMeetupTitle 은 U+200B · 200C · 2060 · FEFF 만 지워요.",
+   "repro": "약속 이름에 U+3164 두 개를 넣고 저장",
+   "evidence": "src/domain/meetup.ts:9, supabase/migrations/20270102100000_meetup_title_visible.sql:4",
+   "suggestion": "지우는 문자 집합을 제약과 같게 맞추고 시험 추가",
+   "verified": "확인",
+   "next": "156_small_fixes.md",
+   "lead_note": "팀장이 코드로 확인. 일부러 넣어야 생기는 경우."
+  },
+  {
+   "id": "T09",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "보안과 데이터"
+   ],
+   "screens": [
+    "가져온 원본 관리"
+   ],
+   "title": "원본 새로 고침 액션에 호출 제한이 없어 기록 없는 원본 id 로 외부 조회를 되풀이할 수 있음",
+   "problem": "import_sources 줄이 없으면 1시간 간격 검사가 통과하고(last=0) tier 를 주면 원본을 바로 읽어요. 실패해도 남는 기록이 없어 다음 호출도 통과해요.",
+   "repro": "코드 근거(외부 호출이라 실행 안 함)",
+   "evidence": "src/features/import/refreshActions.ts:30-56, 비교 src/features/import/actions.ts:34 · 56(allowCall)",
+   "suggestion": "refreshSource 앞에 allowCall, 기록 없는 원본은 줄을 먼저 만들거나 실패도 기록",
+   "verified": "추정(코드로는 확인)",
+   "next": "153_avatar_privacy.md",
+   "lead_note": "팀장이 코드 읽어 같은 결론. 네이버 · 카카오 비공식 통로가 막히는 일을 피하려는 것."
+  },
+  {
+   "id": "T10",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "약관 다시 동의",
+    "가게 상세"
+   ],
+   "title": "다시 동의 뒤 뒤로가기 한 번이 같은 가게로 되돌아옴",
+   "problem": "기록에 약관 화면이 남아 뒤로가기 › 약관 › 이미 동의라 next 로 다시 보내요. 저장은 되풀이되지 않아요.",
+   "repro": "옛 약관 버전 계정으로 /p/<id>?intent=save › 동의 › 저장됨 › 뒤로가기",
+   "evidence": "팀 2 앱 안 브라우저 history.length 3. src/features/legal/actions.ts:28 은 이미 RedirectType.replace, proxy 의 307 이 기록을 쌓는 것으로 보임",
+   "suggestion": "이미 동의한 사람이 /onboarding/terms 에 오면 클라이언트에서 replace, docs/navigation.md 점검표에 줄 추가",
+   "verified": "확인(화면). 원인은 추정",
+   "next": "152_resume_terms.md",
+   "lead_note": "T01 을 고치면 intent 부분은 사라져요."
+  },
+  {
+   "id": "T11",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "프로필 수정",
+    "프로필 이미지 고르기 시트"
+   ],
+   "title": "프로필 이미지를 고르면 주소가 ?pick=image 로 되살아나 새로 고침 때 시트가 다시 열림",
+   "problem": "history.replaceState 로만 지워 Next 라우터가 아는 주소는 그대로라 서버 액션 뒤 되돌아와요.",
+   "repro": "/my/edit?pick=image › '이름 글자' 누름 › 닫기 › 새로 고침",
+   "evidence": "src/features/profile/ProfileImagePicker.tsx:50-59",
+   "suggestion": "router.replace('/my/edit', { scroll: false }) 로 지우기",
+   "verified": "확인",
+   "next": "156_small_fixes.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T12",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "기능 흐름"
+   ],
+   "screens": [
+    "성장 순간"
+   ],
+   "title": "같은 기기에서 계정을 바꾸면 앞 계정의 성장 기억과 견줘 경험치 줄 · 단계 오름이 잘못 뜰 수 있음",
+   "problem": "mukeat-growth-last · mukeat-growth-seen 에 사용자 구분이 없고 로그아웃은 sessionStorage 만 지워요.",
+   "repro": "a 로 평가 저장 › 로그아웃 › 같은 캐릭터의 다른 계정으로 평가 저장(코드 근거)",
+   "evidence": "src/features/growth/growthClient.ts:5-22, GrowthWatcher.tsx:34-43, src/features/auth/LogoutForm.tsx",
+   "suggestion": "기억에 userId 를 넣어 다르면 조용히 기억만",
+   "verified": "추정",
+   "next": "154_avatar_render.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T13",
+   "priority": "P2",
+   "size": "M",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "피드",
+    "프로필",
+    "가게 상세",
+    "팔로우 목록",
+    "댓글"
+   ],
+   "title": "프로필 원이 첫 글자로 그려진 뒤 캐릭터로 바뀌고, 줄 없는 사람 채우기를 응답 안에서 기다림",
+   "problem": "Avatar 는 클라이언트에서 avatarLooks 를 불러야 캐릭터가 돼 서버 HTML 에는 그림이 없어요. 프로필은 Lv.N 을 서버에서 그리면서 원은 첫 글자. 또 avatarLooks 가 fillMissingGrowth(최대 40명)를 await 해 줄 없는 사람이 많은 화면은 전부 늦어져요(로컬 profiles 7958명 중 growth_public 79줄).",
+   "repro": "/feed · /u/<id> 응답 HTML 에서 /growth/ 그림 수를 센다",
+   "evidence": "src/components/ui/Avatar.tsx:36-82, src/features/growth/actions.ts:62-65, publish.ts:23-53. curl /feed: 그림 0개 · 첫 글자 원 20개",
+   "suggestion": "목록 · 프로필 서버 조회에서 look 을 함께 받아 Avatar 초기값으로, 채우기는 after() 로 미루기",
+   "verified": "확인(깜빡임) · 추정(채우기 시간)",
+   "next": "154_avatar_render.md",
+   "lead_note": "팀 4 의 1 · 2번을 합쳤어요. 136 에서 캐릭터를 프로필의 얼굴로 올린 만큼 체감이 큰 항목."
+  },
+  {
+   "id": "T14",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "팔로우 목록"
+   ],
+   "title": "한 화면에 프로필 원이 200명을 넘으면 넘는 사람은 그 탭에서 계속 첫 글자",
+   "problem": "avatarLooks 는 200개로 자르는데 Avatar 는 보낸 id 전부를 null 로 기억해요.",
+   "repro": "팔로워 200명 넘는 계정의 /u/<id>/follows(지금 데이터로는 재현 못 함)",
+   "evidence": "src/features/growth/actions.ts:46, src/components/ui/Avatar.tsx:41-53",
+   "suggestion": "200개씩 나눠 부르기",
+   "verified": "추정",
+   "next": "154_avatar_render.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T15",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "가게 상세"
+   ],
+   "title": "메뉴와 영업시간이 같은 카카오 장소 정보를 따로 불러 외부 호출이 2 ~ 4번",
+   "problem": "getMenu(하루)와 getOpenHours(한 시간)가 각자 panel3 를 받고 카카오 출처 없는 곳은 키워드 검색도 두 번 해요.",
+   "repro": "캐시가 빈 가게를 쿠키 없이 여러 번 curl",
+   "evidence": "src/features/place/menu.ts:51-74, hours.ts:63-72. 첫 요청 0.41초, 이후 0.012초",
+   "suggestion": "panel3 받기를 캐시 함수 하나로, 메뉴 · 영업시간이 나눠 파싱",
+   "verified": "추정",
+   "next": "155_speed.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T16",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "링크 미리보기"
+   ],
+   "title": "미리보기 그림을 요청마다 새로 그리고 글꼴 3MB 를 매번 읽음",
+   "problem": "기본 그림까지 요청마다 그리고 Cache-Control 이 max-age=0 이에요.",
+   "repro": "curl -D - /p/<id>/opengraph-image",
+   "evidence": "src/features/share/ogCard.tsx:9 · 69-71, src/app/opengraph-image.tsx:9-11. 중간값 0.03 ~ 0.04초, 125 회귀 없음",
+   "suggestion": "글꼴은 모듈 변수로 한 번, 기본 그림은 정적, 동적 그림은 s-maxage 1시간",
+   "verified": "확인",
+   "next": "155_speed.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T17",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "홈"
+   ],
+   "title": "홈이 쓰지 않는 조회를 매번 돌림",
+   "problem": "getTasteMatches 는 팔로잉 0명일 때만 쓰는데 늘 부르고, getFeed 는 20개와 사진 서명을 받지만 홈은 3개와 얼굴 줄만 써요.",
+   "repro": "코드 읽기",
+   "evidence": "src/app/home/page.tsx:58-76 · 95-96 · 121, src/features/social/social.ts:107 · 149-153",
+   "suggestion": "취향 조회는 팔로잉 0명일 때만, 홈 피드는 개수를 줄이기",
+   "verified": "추정",
+   "next": "155_speed.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T18",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "프로필 수정",
+    "닉네임 정하기"
+   ],
+   "title": "/my/edit 첫 JS 가 /my 보다 367KB 큼",
+   "problem": "문자열 하나 때문에 zod(108KB)가, 올리기 전부터 supabase-js(263KB)가 딸려 와요.",
+   "repro": "/my/edit 와 /my HTML 의 script 묶음 크기 비교",
+   "evidence": "src/features/profile/ProfileForm.tsx:5, nickname.ts:1-4, ProfileImagePicker.tsx:8. 963KB 대 596KB(raw)",
+   "suggestion": "NICKNAME_RULE 을 zod 없는 파일로, 브라우저 클라이언트는 올릴 때 import()",
+   "verified": "확인",
+   "next": "155_speed.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T19",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "홈 내 지도"
+   ],
+   "title": "홈 내 지도 숫자 줄만 '2 곳'처럼 숫자와 '곳'이 떨어짐",
+   "problem": "flex gap 이 숫자와 단위 사이에도 들어가요.",
+   "repro": "/home 내 지도 카드 아래 숫자 줄",
+   "evidence": "src/features/home/HomeMiniMap.tsx:98-108, 캡처 design/a375_home.png",
+   "suggestion": "숫자와 '곳'을 한 요소로 묶기",
+   "verified": "확인",
+   "next": "156_small_fixes.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T20",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "홈 많이 저장된 리스트"
+   ],
+   "title": "많이 저장된 리스트 카드에서 저장 수가 잘림",
+   "problem": "375px 에서 닉네임이 6자만 돼도 'N명 저장'이 말줄임에 묻혀요. 이 섹션의 핵심 정보예요.",
+   "repro": "/home 맨 아래",
+   "evidence": "캡처 design/a375_home_bottom.png, design/d375_home.png",
+   "suggestion": "저장 수를 앞에 두거나 닉네임만 말줄임",
+   "verified": "확인",
+   "next": "156_small_fixes.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T21",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "프로필 이미지 고르기 시트",
+    "약관 다시 동의"
+   ],
+   "title": "문구 둘 — '별명 첫 글자', 한 칸뿐인 '전체 동의'",
+   "problem": "같은 화면 입력칸은 '닉네임'인데 설명은 '별명'(네이버 별명 배지에 쓰는 말). 다시 동의 화면은 항목이 하나인데 전체 동의 칸이 따로 있어 같은 체크를 두 번 해요.",
+   "repro": "/my/edit?pick=image, 다시 동의 화면",
+   "evidence": "캡처 design/a375_editpick.png, design/c375_home.png",
+   "suggestion": "'닉네임 첫 글자', 항목이 하나면 전체 동의 줄 숨김(T02 로 항목이 둘이 되면 그대로)",
+   "verified": "확인",
+   "next": "156_small_fixes.md",
+   "lead_note": "탈퇴 줄 색은 결정 4 로 뺐어요."
+  },
+  {
+   "id": "T22",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "성능과 코드"
+   ],
+   "screens": [
+    "프로필 이미지",
+    "레벨"
+   ],
+   "title": "growth_public 쓰기 실패 · 캐릭터 그림 받기 실패가 기록 없이 사라짐, 새 서버 액션 시험 없음",
+   "problem": "publishGrowth 는 upsert error 를 안 보고 부르는 쪽은 catch 로 삼켜요. CharacterMotion 은 SVG 받기가 한 번 실패하면 그 탭에서 다시 안 받아요. saveAvatar · chooseProfileImage · removePhoto · agreeToTerms · refreshActions 시험 없음.",
+   "repro": "코드 읽기",
+   "evidence": "src/features/growth/publish.ts:8-14, actions.ts:23 · 38, src/components/growth/CharacterMotion.tsx:26-32",
+   "suggestion": "error 를 사용자 id 만 넣어 로그, 실패한 Promise 는 cache 에서 지우기, 액션 시험 추가",
+   "verified": "추정",
+   "next": "154_avatar_render.md",
+   "lead_note": ""
+  },
+  {
+   "id": "T23",
+   "priority": "P2",
+   "size": "S",
+   "teams": [
+    "디자인과 문구"
+   ],
+   "screens": [
+    "프로필 수정 96px 원",
+    "내 정보 원"
+   ],
+   "title": "상구 9단계가 큰 원에서 양옆 손잡이와 뚜껑이 원에 잘림",
+   "problem": "136-3 배율(대각선 106% 허용)에서 넓적한 그림은 96px · 56px 원 테두리에 걸려요.",
+   "repro": "상구 Lv.9 계정으로 /my/edit, /my",
+   "evidence": "캡처 design/av_edit96.png, design/a375_my.png. src/components/growth/characterFit.ts, Avatar.tsx:98-104",
+   "suggestion": "결정 5 에 따라. 추천은 가로로 넓은 그림만 대각선 상한 100%",
+   "verified": "확인(화면)",
+   "next": "154_avatar_render.md",
+   "lead_note": "136 에서 두 번 조정한 자리라 결정 필요(decisions 5). 배율은 inline transform 이라 로컬 CSS 문제와 무관."
+  }
+ ],
+ "decisions": [
+  {
+   "id": "D1",
+   "item": "T05",
+   "question": "남겨 둔 프로필 사진(이름 글자 · 캐릭터로 바꾼 뒤)을 어떻게 둘까요?",
+   "options": [
+    "A. 보이지 않게 둘 때 파일 이름을 새로 바꿔 옛 주소를 끊기(사진은 그대로 남음)",
+    "B. 비공개 버킷으로 옮기고 사진을 다시 고를 때 공개로 복사",
+    "C. 그대로 두고 시트에 한 줄 안내"
+   ],
+   "recommend": "A — 144 의 '사진은 남겨 두기'를 지키면서 가장 작은 변경"
+  },
+  {
+   "id": "D2",
+   "item": null,
+   "question": "홈 HTML 에 내 장소 핀 전부(1123곳이면 131KB)가 실리는 것을 줄일까요?",
+   "options": [
+    "A. 그대로(65 결정대로, 지금 속도 문제 없음)",
+    "B. 미니 지도가 화면에 들어올 때 따로 받기",
+    "C. 좌표를 짧은 배열로만 줄이기"
+   ],
+   "recommend": "A — R31 처럼 장소가 수천 곳이 될 때 다시. 급하지 않음"
+  },
+  {
+   "id": "D3",
+   "item": null,
+   "question": "없는 가게 주소(/p/<없는 id>)가 404 가 아니라 200 으로 나가는 것을 고칠까요?",
+   "options": [
+    "A. 그대로(화면 · noindex 는 맞음)",
+    "B. Suspense 앞에서 존재를 먼저 확인해 404"
+   ],
+   "recommend": "A — 142 로 검색 제외라 영향이 거의 없고 B 는 첫 그리기를 늦춤. 출시 준비에서 검색을 열 때 다시"
+  },
+  {
+   "id": "D4",
+   "item": null,
+   "question": "계정 관리 맨 아래 '탈퇴하기'를 위험 색(#d92d20)으로 바꿀까요?",
+   "options": [
+    "A. 회색 밑줄 그대로(토스 · 카카오처럼 눈에 덜 띄게, 빨강은 확인 시트에서)",
+    "B. 위험 색 글자로"
+   ],
+   "recommend": "A — 148 에서 정한 모양이고 상용 서비스도 같은 방식"
+  },
+  {
+   "id": "D5",
+   "item": "T23",
+   "question": "상구 9단계처럼 넓적한 캐릭터가 큰 원에서 테두리에 걸리는 것을 줄일까요?",
+   "options": [
+    "A. 가로로 넓은 그림만 대각선 상한 100% 로(조금 작아짐)",
+    "B. 그대로(136-3 절충)",
+    "C. 모든 그림 상한 100%"
+   ],
+   "recommend": "A — 다른 그림 크기는 안 건드림"
+  },
+  {
+   "id": "D6",
+   "item": "T02",
+   "question": "이미 최신 버전으로 넘어간 옛 버전(12-02 앞) 동의 계정에게 이용약관 제6조 개정을 다시 받을까요?",
+   "options": [
+    "A. 운영 DB 에서 수를 본 뒤, 있으면 그 계정만 다시 동의(terms_agreed_at 과 가입 시점으로 가려냄)",
+    "B. 앞으로만 고치고 지난 것은 두기"
+   ],
+   "recommend": "A — 비공개 배포라 대상이 몇 명뿐일 것. 가려낼 수 없으면 B"
+  }
+ ],
+ "dropped": [
+  "팀 3 P1 '빌드 CSS 에 128 뒤 내용 빠짐': 운영(mukeat.com) CSS 에는 recap-float · ch-body · --color-closing · xp- 가 모두 있음(메인 확인). 로컬 프로덕션 빌드의 옛 turbopack 캐시 문제라 제품 결함 아님. 다음 QA 는 .next 를 지우고 빌드할 것",
+  "팀 4 '홈 HTML 의 핀 131KB': 65 결정대로의 동작이라 항목에서 빼고 결정 D2 로",
+  "팀 4 '없는 가게 200': 화면 · noindex 는 맞아 결정 D3 으로",
+  "팀 3 '탈퇴하기 줄 색': 148 에서 정한 모양이라 결정 D4 로",
+  "팀 1 6번 · 팀 2 1번(intent)은 T01 로, 팀 4 1 · 2번(프로필 원)은 T13 으로, 팀 1 3번과 팀 4 10번의 사진 지우기 실패는 T04 로 합침"
+ ],
+ "not_checked": [
+  "캐릭터 움직임 · 단계 오름 장면 · 경험치 줄 · 영업시간 색 점 · 결산 배너 등장: 로컬 빌드 CSS 가 빠져 판단 못 함 — 다시 빌드한 뒤 또는 운영에서",
+  "실기기: 아이폰 홈 화면 앱, 위치 허용 카드(137), 사진 올리기(카메라 원본 줄이기), 공유 시트, 푸시",
+  "terms_version 11-26 이전 계정의 다시 동의 화면(쿠키가 없어 12-02 계정으로만 봄), 운영 DB 의 옛 버전 계정 수",
+  "팔로워 200명 넘는 목록(T14), T01 ①의 브라우저 재현, T09 외부 호출 되풀이(외부 서비스라 실행 안 함)",
+  "팀끼리 같은 서버 · 계정을 써 쿠키 · 약관 버전이 시험 중 바뀜 — 속도 숫자와 일부 흐름 재현은 다음에 팀별 계정으로",
+  "97 남은 것: R31 줄마다 can_view_rating, 홈 미니 지도 첫 자리, saveImportedList DB 시험 가끔 실패(이번 범위 밖)"
+ ],
+ "bundles": [
+  {
+   "file": "152_resume_terms.md",
+   "summary": "가장 먼저. 이어 하기는 로그인 시트를 거친 때만(T01), 밀린 개정 모두 받기(T02), 동의 화면에서 탈퇴 · 로그아웃(T03), 동의 뒤 뒤로가기(T10)"
+  },
+  {
+   "file": "153_avatar_privacy.md",
+   "summary": "프로필 사진 서버 쓰기 · 정리(T04), 남긴 사진 주소(T05, 결정 1), 차단 사이 레벨 줄(T06), 공개 리스트 noindex(T07), 새로 고침 호출 제한(T09). 권한 거두기는 코드 먼저"
+  },
+  {
+   "file": "154_avatar_render.md",
+   "summary": "프로필 원을 서버에서 처음부터 · 채우기 미루기(T13), 200명 넘는 목록(T14), 계정 바꿀 때 성장 기억(T12), 실패 로그 · 시험(T22), 넓적한 캐릭터 배율(T23, 결정 5)"
+  },
+  {
+   "file": "155_speed.md",
+   "summary": "카카오 장소 정보 한 번만(T15), 미리보기 그림 캐시(T16), 홈 안 쓰는 조회(T17), 프로필 수정 묶음 크기(T18)"
+  },
+  {
+   "file": "156_small_fixes.md",
+   "summary": "약속 이름 채움 문자(T08), pick=image 주소(T11), '2 곳' 간격(T19), 저장 수 잘림(T20), 문구 둘(T21)"
+  }
+ ]
+}

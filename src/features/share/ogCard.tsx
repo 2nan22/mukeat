@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
 import { BRAND_NAME, BRAND_NAME_EN, CHOPSTICKS, SPOON_HEAD, SPOON_STICK, SYMBOL_VIEWBOX, TAGLINE } from "@/components/brand/Wordmark";
 
@@ -7,6 +8,20 @@ export const OG_SIZE = { width: 1200, height: 630 };
 
 // 저장소 안 복사본 — node_modules/pretendard 는 pnpm 바로가기라 운영 함수 묶음에서 못 읽어 500 이었음 (125)
 const STATIC = join(process.cwd(), "assets/fonts");
+
+// 글꼴(약 3MB)은 함수가 뜰 때 한 번만 읽는다 — 요청마다 읽던 것 (155, 3차 QA T16). 실패하면 다음 요청에서 다시
+let fonts: Promise<[Buffer, Buffer]> | null = null;
+function loadFonts(): Promise<[Buffer, Buffer]> {
+  fonts ??= Promise.all([readFile(join(STATIC, "Pretendard-ExtraBold.otf")), readFile(join(STATIC, "Pretendard-SemiBold.otf"))]).catch((e: unknown) => {
+    fonts = null;
+    throw e;
+  });
+  return fonts;
+}
+
+// 가게 · 리스트 · 프로필 그림은 CDN 에 10분만 — 리스트를 비공개로 돌리거나 별명을 바꾸면 길어야 10분 뒤 사라지게 (155, 3차 QA T16)
+// 브라우저는 매번 다시 묻는다(max-age=0). 메신저는 자기 쪽에서 따로 캐시한다
+export const OG_CACHE_CONTROL = "public, max-age=0, s-maxage=600";
 
 // 카드 색 — 브랜드 주황을 아주 옅게 깐 따뜻한 바탕, 주황은 수저 심볼 한 곳만
 const C = { bg: "#fbf6f0", arc: "#f8e9dc", plate: "#ffffff", line: "#ecdcce", ink: "#17181c", sub: "#5b5f69", faint: "#9a9ea7", brand: "#c8410b" };
@@ -66,9 +81,8 @@ const PATTERN: [number, number, number, number][] = [
 // title 이 없으면 브랜드만 · art: public/ 아래 그림 경로 · initial: 별명 첫 글자 · meta: 보조 줄 최대 두 칸
 export async function ogCard({ title, meta = [], art, initial }: { title?: string; meta?: string[]; art?: string; initial?: string }) {
   const artPath = art ? join(process.cwd(), "public", art) : null;
-  const [bold, semi, artSrc] = await Promise.all([
-    readFile(join(STATIC, "Pretendard-ExtraBold.otf")),
-    readFile(join(STATIC, "Pretendard-SemiBold.otf")),
+  const [[bold, semi], artSrc] = await Promise.all([
+    loadFonts(),
     artPath
       ? readFile(artPath)
           .then((b) => `data:${artPath.endsWith(".svg") ? "image/svg+xml" : "image/png"};base64,${b.toString("base64")}`)
@@ -140,10 +154,23 @@ export async function ogCard({ title, meta = [], art, initial }: { title?: strin
     ),
     {
       ...OG_SIZE,
+      headers: { "Cache-Control": OG_CACHE_CONTROL },
       fonts: [
         { name: "Pretendard", data: bold, weight: 800, style: "normal" },
         { name: "Pretendard", data: semi, weight: 600, style: "normal" },
       ],
     },
   );
+}
+
+// 브랜드만 있는 기본 그림 — 내용이 바뀌지 않아 빌드 때 한 번 그려 둔다 (155, 3차 QA T16)
+// 없는 가게 · 프로필도 이 그림을 쓴다
+async function brandPng(): Promise<Uint8Array> {
+  "use cache";
+  cacheLife("max");
+  return new Uint8Array(await (await ogCard({})).arrayBuffer());
+}
+
+export async function brandCard(): Promise<Response> {
+  return new Response(await brandPng() as BodyInit, { headers: { "Content-Type": "image/png", "Cache-Control": OG_CACHE_CONTROL } });
 }

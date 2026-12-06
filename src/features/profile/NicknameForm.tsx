@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { saveNickname, type NicknameFormState } from "./actions";
 import { AgreeCheck } from "@/features/legal/AgreeCheck";
-import { NICKNAME_RULE } from "./nickname";
+import { NICKNAME_RULE } from "./nicknameRule";
 
 export function NicknameForm({ suggestion, next }: { suggestion: string; next: string }) {
   const [state, action, pending] = useActionState<NicknameFormState, FormData>(saveNickname, {

@@ -8,9 +8,11 @@ import type { GrowthSnap } from "./growthClient";
 export async function publishGrowth(userId: string, snap: GrowthSnap): Promise<void> {
   const admin = createSupabaseAdminClient();
   if (!admin) return;
-  await admin
+  const { error } = await admin
     .from("growth_public")
     .upsert({ user_id: userId, character: snap.character, stage: snap.stage, branch: snap.branch, level: snap.level, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  // 실패가 기록 없이 사라지지 않게 — 사용자 id 와 코드만 (154, 3차 QA T22)
+  if (error) console.warn("[growth] 공개 모습 저장 실패: user=%s code=%s", userId, error.code);
 }
 
 export async function setGrowthShown(userId: string, shown: boolean): Promise<boolean> {
@@ -41,12 +43,16 @@ export async function fillMissingGrowth(ids: string[]): Promise<Map<string, Grow
     await Promise.all(
       missing.slice(i, i + FILL_PARALLEL).map(async (id) => {
         const { data, error } = await admin.rpc("growth_of", { p_user: id }).single<GrowthRow>();
-        if (error || !data) return;
+        if (error || !data) {
+          console.warn("[growth] 모습 계산 실패: user=%s code=%s", id, error?.code ?? "empty");
+          return;
+        }
         const snap = publicSnapOf(countsOf(data));
         const { error: upsertError } = await admin
           .from("growth_public")
           .upsert({ user_id: id, character: snap.character, stage: snap.stage, branch: snap.branch, level: snap.level, updated_at: new Date().toISOString() }, { onConflict: "user_id", ignoreDuplicates: true });
-        if (!upsertError) out.set(id, snap);
+        if (upsertError) console.warn("[growth] 모습 채우기 저장 실패: user=%s code=%s", id, upsertError.code);
+        else out.set(id, snap);
       }),
     );
   }
