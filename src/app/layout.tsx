@@ -10,7 +10,8 @@ import { BRAND_NAME, ONE_LINER, SEARCH_DESCRIPTION, SEARCH_TITLE, SITE_URL } fro
 // 아이패드 사파리는 맥처럼 알리므로 터치 수로 가른다
 // 아이폰은 홈 화면에 추가할 때 apple-mobile-web-app-title · manifest 이름 대신 탭 제목을 앱 이름으로 써서
 // '먹킷 | 같이 채우는 음식 버킷리스트'가 잘려 붙었다 — 아이폰에서만 기본 제목을 '먹킷'으로 (159, 검색 제목은 그대로)
-const IOS_SCRIPT = `try{var n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||(/Macintosh/.test(n.userAgent)&&n.maxTouchPoints>1)){document.documentElement.dataset.ios="";var d=document,t=function(){if(d.title===${JSON.stringify(SEARCH_TITLE)})d.title=${JSON.stringify(BRAND_NAME)}};t();new MutationObserver(t).observe(d.head,{childList:true,subtree:true,characterData:true})}}catch(e){}`;
+// 함수로 감싼다 — 맨 위 var 는 전역이라 실행 화면 스크립트의 d 를 덮어써 아이폰에서 로고가 안 닫혔다 (161)
+const IOS_SCRIPT = `(function(){try{var n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||(/Macintosh/.test(n.userAgent)&&n.maxTouchPoints>1)){document.documentElement.dataset.ios="";var t=function(){if(document.title===${JSON.stringify(SEARCH_TITLE)})document.title=${JSON.stringify(BRAND_NAME)}};t();new MutationObserver(t).observe(document.head,{childList:true,subtree:true,characterData:true})}}catch(e){}})()`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
