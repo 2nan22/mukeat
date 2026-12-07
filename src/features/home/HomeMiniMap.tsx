@@ -83,7 +83,8 @@ export function HomeMapCard({ points, total, footer }: { points: HomePoint[]; to
   const label = `내 지도 열기${place ? `, ${place}` : ""}, ${view ? "지도에" : "저장"} ${counts.saved}곳, 3숟가락 ${counts.three}곳, 가고 싶은 곳 ${counts.want}곳`;
   return (
     <div className="relative mx-5 flex flex-col overflow-hidden rounded-[16px] border border-line">
-      <div ref={box} inert aria-hidden="true" className="relative isolate h-[132px] w-full bg-map-land">
+      {/* 높이 156 — 132 에선 묶음 핀(36px)이 위 가장자리 · 동네 이름표에 잘리던 것 (157, 96 QA) */}
+      <div ref={box} inert aria-hidden="true" className="relative isolate h-[156px] w-full bg-map-land">
         {seen && <PlaceMap pins={pins} selectedId={null} onSelect={noop} padding={PADDING} cluster focus={focus} refit="hidden" me={me} quiet onViewChange={onView} />}
         {place && (
           <span className="absolute top-2.5 left-2.5 z-10 flex h-7 items-center gap-1 rounded-full bg-white/95 px-2.5 text-meta font-semibold text-ink shadow-float">
@@ -117,7 +118,8 @@ export function HomeMapCard({ points, total, footer }: { points: HomePoint[]; to
         </span>
       </div>
       {/* 지도 · 숫자 위를 덮는 링크 — 지도 안 핀 버튼과 겹치지 않게 형제로 */}
-      <Link href="/map" aria-label={label} className="absolute inset-0" />
+      {/* 지금 보이는 자리 그대로 지도 탭을 연다 (157, 96 QA '미니 지도 첫 자리와 지도 탭 첫 자리가 다름') */}
+      <Link href={view ? `/map?at=${view.center.lat.toFixed(5)},${view.center.lng.toFixed(5)},${view.level}` : "/map"} aria-label={label} className="absolute inset-0" />
       {footer && <div className="relative z-10 border-t border-line bg-white">{footer}</div>}
     </div>
   );

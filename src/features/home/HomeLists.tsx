@@ -67,7 +67,8 @@ export function MyListsRow({ lists, thumbs, saved }: { lists: ListSummary[]; thu
 }
 
 function savedCard(l: SavedList) {
-  return <ListCard key={`s:${l.id}`} href={`/l/${l.id}`} name={l.name} photos={[]} cuisines={l.cuisines} meta={[l.ownerNickname, "저장함"]} fresh={l.newCount} />;
+  // 긴 닉네임이 잘리게 뒤로 — MetaLine 은 마지막 항목만 말줄임 (157, 156 에서 본 것)
+  return <ListCard key={`s:${l.id}`} href={`/l/${l.id}`} name={l.name} photos={[]} cuisines={l.cuisines} meta={["저장함", l.ownerNickname]} fresh={l.newCount} />;
 }
 
 // 저장된 리스트가 하나라도 있으면 '요즘 많이 저장된', 아직 없으면 '새로 올라온' — 제목이 사실과 맞게
