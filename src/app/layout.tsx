@@ -8,7 +8,9 @@ import { LaunchSplash, SPLASH_SCRIPT } from "@/components/brand/LaunchSplash";
 import { BRAND_NAME, ONE_LINER, SEARCH_DESCRIPTION, SEARCH_TITLE, SITE_URL } from "@/components/brand/Wordmark";
 
 // 아이패드 사파리는 맥처럼 알리므로 터치 수로 가른다
-const IOS_SCRIPT = `try{var n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||(/Macintosh/.test(n.userAgent)&&n.maxTouchPoints>1))document.documentElement.dataset.ios=""}catch(e){}`;
+// 아이폰은 홈 화면에 추가할 때 apple-mobile-web-app-title · manifest 이름 대신 탭 제목을 앱 이름으로 써서
+// '먹킷 | 같이 채우는 음식 버킷리스트'가 잘려 붙었다 — 아이폰에서만 기본 제목을 '먹킷'으로 (159, 검색 제목은 그대로)
+const IOS_SCRIPT = `try{var n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||(/Macintosh/.test(n.userAgent)&&n.maxTouchPoints>1)){document.documentElement.dataset.ios="";var d=document,t=function(){if(d.title===${JSON.stringify(SEARCH_TITLE)})d.title=${JSON.stringify(BRAND_NAME)}};t();new MutationObserver(t).observe(d.head,{childList:true,subtree:true,characterData:true})}}catch(e){}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -35,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className="h-full antialiased" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
-        {/* 아이폰 · 아이패드 표시 — 입력칸 확대 막기(globals.css html[data-ios]) */}
+        {/* 아이폰 · 아이패드 표시 — 입력칸 확대 막기(globals.css html[data-ios]) · 홈 화면 앱 이름 */}
         <script dangerouslySetInnerHTML={{ __html: IOS_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">
