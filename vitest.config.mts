@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
+    // 로컬 DB 시험만 — 로컬 Kong 502 한 번 더 보내기 (162)
+    setupFiles: ["src/test/gatewayRetry.ts"],
   },
 });
