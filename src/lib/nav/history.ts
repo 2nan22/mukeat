@@ -30,6 +30,14 @@ export function restartAt(path: string) {
   write([path]);
 }
 
+// 뒤로 대신 상위 화면으로 바꿔 들어갈 때 — 지금 화면을 기록에서 빼야 다음 뒤로가기가 앱 밖으로 나가지 않는다 (158)
+// 빼지 않으면 [지금, 상위]로 쌓여, 상위 화면의 뒤로가 브라우저 뒤로(로그인 페이지 등)가 되어 다시 이 화면으로 돌아왔다
+export function forgetCurrent() {
+  write(read().slice(0, -1));
+}
+
 export function canGoBack(): boolean {
+  // 홈 화면 앱을 다시 열면 저장소는 남고 브라우저 기록은 비는 일이 있다 — 기록이 하나뿐이면 뒤로 갈 곳이 없다 (158)
+  if (typeof window !== "undefined" && window.history.length <= 1) return false;
   return read().length > 1;
 }
