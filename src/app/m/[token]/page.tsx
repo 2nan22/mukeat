@@ -1,4 +1,5 @@
 import { PageLoader } from "@/components/ui/EatingLoader";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Suspense } from "react";
@@ -36,6 +37,7 @@ async function Invite({ params }: { params: Promise<{ token: string }> }) {
         <Wordmark size="sm" />
         <h1 className="text-title font-bold tracking-tight">열 수 없는 약속이에요</h1>
         <p className="text-body leading-relaxed text-ink-2">이미 끝났거나 취소된 약속이에요. 보낸 분에게 새 링크를 부탁해 보세요.</p>
+        <LeaveLink signedIn={signedIn} />
       </section>
     );
   }
@@ -72,7 +74,17 @@ async function Invite({ params }: { params: Promise<{ token: string }> }) {
             <LoginButtons next={`/m/${token}`} />
           </>
         )}
+        {signedIn && <LeaveLink signedIn />}
       </div>
     </>
+  );
+}
+
+// 초대 화면에는 탭 · 뒤로가 없다 — 이 화면에서 홈 화면 앱을 추가하면 열 때마다 여기서 시작해 갇혔다 (159, 아이폰 제보)
+function LeaveLink({ signedIn }: { signedIn: boolean }) {
+  return (
+    <Link replace href={signedIn ? "/home" : "/"} className="flex h-11 items-center justify-center text-meta font-semibold text-ink-2">
+      {signedIn ? "홈으로" : "먹킷 처음 화면으로"}
+    </Link>
   );
 }
