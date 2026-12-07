@@ -25,6 +25,11 @@ export function recordPath(path: string) {
   write(stack);
 }
 
+// 시작(로그인) 화면 — 로그인 뒤 뒤로가기가 이 화면으로 돌아오지 않게 기록을 비운다 (160)
+export function clearPaths() {
+  write([]);
+}
+
 // 외부(소셜 로그인 등)를 거쳐 도착한 화면 — 여기서 앱 기록을 새로 시작해 뒤로가기가 외부 페이지로 가지 않게
 export function restartAt(path: string) {
   write([path]);
