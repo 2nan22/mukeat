@@ -54,9 +54,10 @@ async function MapLoader({ searchParams }: { searchParams: Promise<{ tier?: stri
   ]);
   const places = only ? all.filter((p) => only.placeIds.includes(p.placeId)) : all;
   const initialTiers = TIERS.filter((t) => t === tier);
-  // ?at=위도,경도 — 홈 '근처 가고 싶은 곳'에서 그 위치로
-  const [lat, lng] = typeof at === "string" ? at.split(",").map(Number) : [];
-  const atPoint = Number.isFinite(lat) && Number.isFinite(lng) && lat > 33 && lat < 39 && lng > 124 && lng < 132 ? { lat, lng } : null;
+  // ?at=위도,경도[,레벨] — 홈 '근처 가고 싶은 곳' · 홈 내 지도에서 그 자리로 (레벨은 157, 홈 미니 지도와 같은 배율)
+  const [lat, lng, lv] = typeof at === "string" ? at.split(",").map(Number) : [];
+  const level = Number.isInteger(lv) && lv >= 1 && lv <= 12 ? lv : undefined;
+  const atPoint = Number.isFinite(lat) && Number.isFinite(lng) && lat > 33 && lat < 39 && lng > 124 && lng < 132 ? { lat, lng, level } : null;
   // 주소(리스트 · 위치 · 등급)가 바뀌면 새 화면으로 — 같은 화면을 재사용하면 처음 위치가 다시 정해지지 않아 리스트 자리에 머문다
   return <MapView key={`mine:${typeof list === "string" ? list : ""}:${typeof at === "string" ? at : ""}:${typeof tier === "string" ? tier : ""}`} places={places} initialTiers={initialTiers} remember={!only} at={only ? null : atPoint} lists={only ? [] : lists} />;
 }
