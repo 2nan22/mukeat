@@ -135,7 +135,7 @@ async function HomeContent() {
 
         {top}
         <MyListsRow lists={myLists.slice(0, MY_LISTS)} thumbs={thumbs} saved={saved} />
-        {following.length > 0 && <RecentLists lists={popular} covers={covers} />}
+        {following.length > 0 && <RecentLists lists={popular.filter((l) => !following.some((f) => f.id === l.id))} covers={covers} />}
 
         {follows ? (
           <section className="flex flex-col gap-3">
