@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { LIST_MIN_PLACES } from "@/domain/growth";
+import { markGrowthCheck } from "@/features/growth/growthClient";
 import { useLeave } from "@/lib/nav/useLeave";
 import { createListWithPlaces, type ListFormState } from "./actions";
 import { LIST_NAME_MAX } from "./lists";
@@ -17,8 +19,9 @@ export function NewListForm({ places, initialOrigin, initialName, addPlaceId }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 만든 순간 한 번만
   }, [state]);
 
+  // 점수가 붙는 리스트면 만든 뒤 화면에서 경험치 줄 (173)
   return (
-    <form action={action} className="flex min-h-0 flex-1 flex-col">
+    <form action={action} onSubmit={() => selected.size >= LIST_MIN_PLACES && markGrowthCheck()} className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-col gap-2 px-5 pb-3">
         <label htmlFor="name" className="text-meta font-bold">
           리스트 이름

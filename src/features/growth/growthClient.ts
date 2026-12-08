@@ -50,6 +50,14 @@ export function requestGrowthCheck() {
   window.dispatchEvent(new Event(CHECK_EVENT));
 }
 
+// 저장 뒤 화면이 바뀌는 흐름 — 표시만 해 두고 GrowthWatcher 가 새 화면에서 확인 (173, 리스트 만들기)
+// 바로 알리면 저장이 끝나기 전에 확인해 버린다
+export function markGrowthCheck() {
+  try {
+    sessionStorage.setItem(CHECK_KEY, "1");
+  } catch {}
+}
+
 export function takeGrowthCheck(): boolean {
   try {
     if (sessionStorage.getItem(CHECK_KEY) !== "1") return false;

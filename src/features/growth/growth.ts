@@ -3,7 +3,7 @@ import { branchOf, growthTotal, levelOf, type GrowthCounts } from "@/domain/grow
 import { DEFAULT_CHARACTER, isCharacterId } from "@/components/growth/Character";
 import type { GrowthSnap } from "./growthClient";
 
-export type GrowthRow = { ratings: number; reviews: number; media: number; areas: number; kinds: number; ranked: number; likes_points: number; list_saves: number; visits: number; imported: boolean; top_kind: string | null; growth_character: string | null };
+export type GrowthRow = { ratings: number; reviews: number; media: number; areas: number; kinds: number; ranked: number; likes_points: number; list_saves: number; visits: number; imported: boolean; top_kind: string | null; growth_character: string | null; lists?: number; imported_lists?: number; floor_points?: number };
 
 // 내 캐릭터가 자란 정도 — 개수만 DB 에서, 점수 · 레벨은 domain/growth 가 계산
 export async function getMyGrowth(supabase: SupabaseClient): Promise<GrowthCounts> {
@@ -24,6 +24,10 @@ export function countsOf(data: GrowthRow): GrowthCounts {
     listSaves: data.list_saves,
     visits: data.visits,
     imported: data.imported,
+    // 173 칸 — 마이그레이션 전 함수면 없음(0)
+    lists: data.lists ?? 0,
+    importedLists: data.imported_lists ?? 0,
+    floorPoints: data.floor_points ?? 0,
     topKind: data.top_kind,
     character: data.growth_character,
   };
