@@ -27,15 +27,16 @@ $$;
 revoke all on function public.taste_with_many(uuid[]) from public, anon;
 grant execute on function public.taste_with_many(uuid[]) to authenticated;
 
--- p_filter: null 전체 · following 팔로잉 · taste 취향 일치(같이 평가한 곳 1곳 이상) · media 사진 · 영상
+-- p_filter: 조건 묶음(모두 맞아야 함, null · 빈 배열은 전체) — following 팔로잉 · taste 취향 일치(같이 평가한 곳 1곳 이상) · media 사진 · 영상 (170)
 -- total 은 거르기 전 볼 수 있는 사람 수(평가 N) — 거른 결과가 없으면 줄이 없어 앱이 거르기 없이 다시 묻는다
+-- counts 는 조건 묶음마다 결과 수 — 키는 비트 합(1 팔로잉 · 2 취향 일치 · 4 사진), 필터 시트의 '평가 N개 보기'
 drop function public.place_ratings(uuid);
-create function public.place_ratings(p_place uuid, p_filter text default null)
-returns table(user_id uuid, nickname text, followed boolean, tier public.tier, review text, visited_on date, sponsored boolean, media jsonb, rated_count integer, three_ratio integer, updated_at timestamp with time zone, companions jsonb, menus text[], note text, note_source text, alias text, rated_at timestamp with time zone, taste_overlap integer, taste_similarity numeric, total integer)
+create function public.place_ratings(p_place uuid, p_filter text[] default null)
+returns table(user_id uuid, nickname text, followed boolean, tier public.tier, review text, visited_on date, sponsored boolean, media jsonb, rated_count integer, three_ratio integer, updated_at timestamp with time zone, companions jsonb, menus text[], note text, note_source text, alias text, rated_at timestamp with time zone, taste_overlap integer, taste_similarity numeric, total integer, counts jsonb)
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
-  if p_filter is not null and p_filter not in ('following', 'taste', 'media') then
+  if p_filter is not null and not p_filter <@ array['following', 'taste', 'media'] then
     raise exception 'place_ratings: 모르는 거르기 %', p_filter using errcode = '22023';
   end if;
   return query
@@ -61,15 +62,25 @@ begin
   taste as materialized (
     select * from public.taste_with_many(array(select (s.up).user_id from shown s))
   ),
-  picked as (
-    select s.up, s.nickname, s.followed, t.overlap, t.similarity
+  flagged as materialized (
+    select s.up, s.nickname, s.followed, t.overlap, t.similarity,
+           coalesce(t.overlap, 0) > 0 as tasted,
+           exists (select 1 from public.rating_media m where m.user_id = (s.up).user_id and m.place_id = p_place) as has_media
     from shown s
     left join taste t on t.user_id = (s.up).user_id
-    where p_filter is null
-       or (p_filter = 'following' and s.followed)
-       or (p_filter = 'taste' and coalesce(t.overlap, 0) > 0)
-       or (p_filter = 'media' and exists (select 1 from public.rating_media m where m.user_id = (s.up).user_id and m.place_id = p_place))
-    order by (s.up).rated_at desc, (s.up).user_id
+  ),
+  combo as (
+    select jsonb_object_agg(c, (select count(*) from flagged f
+                                where (c & 1 = 0 or f.followed) and (c & 2 = 0 or f.tasted) and (c & 4 = 0 or f.has_media))) as counts
+    from generate_series(0, 7) c
+  ),
+  picked as (
+    select f.up, f.nickname, f.followed, f.overlap, f.similarity
+    from flagged f
+    where (not 'following' = any(coalesce(p_filter, '{}')) or f.followed)
+      and (not 'taste' = any(coalesce(p_filter, '{}')) or f.tasted)
+      and (not 'media' = any(coalesce(p_filter, '{}')) or f.has_media)
+    order by (f.up).rated_at desc, (f.up).user_id
     limit 50
   )
   select (t.up).user_id, t.nickname, t.followed,
@@ -87,15 +98,16 @@ begin
          (t.up).rated_at,
          t.overlap,
          t.similarity,
-         (select count(*)::int from shown)
+         (select count(*)::int from shown),
+         (select counts from combo)
   from picked t
   cross join lateral public.profile_stats((t.up).user_id) s
   order by (t.up).rated_at desc, (t.up).user_id;
 end;
 $$;
 
-revoke execute on function public.place_ratings(uuid, text) from public;
-grant execute on function public.place_ratings(uuid, text) to anon, authenticated;
+revoke execute on function public.place_ratings(uuid, text[]) from public;
+grant execute on function public.place_ratings(uuid, text[]) to anon, authenticated;
 
 -- 대표 사진 — 모르는 사람(rank 2) 사진은 새 계정이 아닐 때만. 나머지는 그대로
 create or replace function public.place_covers(p_places uuid[])

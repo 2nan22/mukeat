@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isBareRating, listOwnerFirst, ratingWhen } from "./ratingRow";
-import { ratingFilter } from "./place";
-import { ratingFilterHref } from "./RatingFilter";
+import { filterMask, ratingFilterHref, ratingFilters } from "./ratingFilter";
 
 const NOW = new Date("2026-12-08T12:00:00+09:00");
 const bare = { review: "", note: "", alias: "", media: [], menus: [], companions: [] };
@@ -25,20 +24,29 @@ describe("가게 화면 평가 줄", () => {
   });
 });
 
-describe("평가 거르기 주소", () => {
-  it("아는 값만 받고 나머지는 전체", () => {
-    expect(ratingFilter("following")).toBe("following");
-    expect(ratingFilter("taste")).toBe("taste");
-    expect(ratingFilter("media")).toBe("media");
-    expect(ratingFilter("three")).toBeNull();
-    expect(ratingFilter(["media"])).toBeNull();
+describe("평가 필터 주소", () => {
+  it("아는 값만 · 순서는 늘 같게 · 겹침 제거", () => {
+    expect(ratingFilters("following")).toEqual(["following"]);
+    expect(ratingFilters("media,following")).toEqual(["following", "media"]);
+    expect(ratingFilters("taste,taste,three")).toEqual(["taste"]);
+    expect(ratingFilters("three")).toEqual([]);
+    expect(ratingFilters(["media"])).toEqual([]);
+    expect(ratingFilters(undefined)).toEqual([]);
   });
 
-  it("리스트에서 온 표시를 남기고 전체는 f 없이", () => {
+  it("리스트에서 온 표시를 남기고 필터 없으면 f 없이 · 여러 값은 쉼표", () => {
     const P = "11111111-1111-1111-1111-111111111111";
-    expect(ratingFilterHref(P, null, null)).toBe(`/p/${P}`);
-    expect(ratingFilterHref(P, "media", null)).toBe(`/p/${P}?f=media`);
-    expect(ratingFilterHref(P, "following", "l:22222222-2222-2222-2222-222222222222")).toBe(`/p/${P}?from=l%3A22222222-2222-2222-2222-222222222222&f=following`);
+    expect(ratingFilterHref(P, [], null)).toBe(`/p/${P}`);
+    expect(ratingFilterHref(P, ["media"], null)).toBe(`/p/${P}?f=media`);
+    expect(ratingFilterHref(P, ["media", "following"], null)).toBe(`/p/${P}?f=following,media`);
+    expect(ratingFilterHref(P, ["following"], "l:22222222-2222-2222-2222-222222222222")).toBe(`/p/${P}?from=l%3A22222222-2222-2222-2222-222222222222&f=following`);
+  });
+
+  it("결과 수 키는 DB counts 와 같은 비트", () => {
+    expect(filterMask([])).toBe(0);
+    expect(filterMask(["following"])).toBe(1);
+    expect(filterMask(["taste", "media"])).toBe(6);
+    expect(filterMask(["following", "taste", "media"])).toBe(7);
   });
 });
 
