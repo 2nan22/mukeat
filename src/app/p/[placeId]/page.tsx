@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/p/[placeId]">): P
   if (!/^[0-9a-f-]{36}$/.test(placeId)) return { title: "장소" };
   const place = await getPlace(createSupabaseAnonClient(), placeId).catch(() => null);
   if (!place) return { title: "장소" };
-  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 아는 사람이 먹어 봤는지 먹킷에서 봐요`;
+  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 아는 사람이 몇 숟가락 줬는지 먹킷에서 봐요`;
   return { title: place.name, description, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
 }
 
