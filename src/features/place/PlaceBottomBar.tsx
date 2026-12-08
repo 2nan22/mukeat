@@ -87,12 +87,18 @@ export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent =
           </li>
         </ul>
       )}
+      {/* 저장한 곳은 담기가 주황 · 평가는 회색 보조, 저장 안 한 곳은 한 번에 저장되는 '가고 싶은 곳 저장'이 주황 */}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="h-btn-l rounded-btn-l bg-surface text-[16px] font-bold text-ink">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className={saved ? "h-btn-l rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand" : "h-btn-l rounded-btn-l bg-surface text-[16px] font-bold text-ink"}
+        >
           리스트에 담기
         </button>
         {saved ? (
-          <Link href={`/rate/${placeId}?next=/p/${placeId}`} className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
+          <Link href={`/rate/${placeId}?next=/p/${placeId}`} className="flex h-btn-l items-center justify-center rounded-btn-l bg-surface text-[16px] font-bold text-ink">
             {rated ? "평가 수정" : "평가하기"}
           </Link>
         ) : (
@@ -108,7 +114,7 @@ export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent =
       </div>
       {!saved && (
         <button type="button" disabled={pending} onClick={() => run(() => rateNewPlace(placeId), "")} className="h-11 text-meta font-semibold text-ink-2 disabled:opacity-60">
-          다녀왔다면 바로 평가하기
+          다녀온 곳이면 기록하기
         </button>
       )}
     </div>

@@ -5,7 +5,7 @@ import { CUISINE_LABEL } from "@/domain/cuisine";
 import { TierIcon } from "@/components/ui/TierIcon";
 import { TIER_LABEL, type Tier } from "@/domain/tier";
 import { PlaceThumb } from "@/components/ui/PlaceThumb";
-import { ratersLine, type MapPlace } from "./myPlaces";
+import { followingLine, type MapPlace } from "./myPlaces";
 import { MetaLine } from "@/components/ui/MetaLine";
 
 const SHOWN = 10;
@@ -97,7 +97,7 @@ export function PeekCards({
               ) : (
                 <span className="flex items-center gap-1.5 truncate text-meta text-muted">
                   <TierIcon tier={p.tier} height={12} />
-                  <MetaLine className="" items={[p.raters ? ratersLine(p.raters) : TIER_LABEL[p.tier], p.meters !== null ? distance(p.meters) : CUISINE_LABEL[p.cuisine]]} />
+                  <MetaLine className="" items={[p.raters ? followingLine(p) : TIER_LABEL[p.tier], p.meters !== null ? distance(p.meters) : CUISINE_LABEL[p.cuisine]]} />
                 </span>
               )}
             </span>

@@ -5,7 +5,7 @@ import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
-import { addPlaces, removePlaces } from "@/features/lists/lists";
+import { addPlaces, getMyLists, removePlaces } from "@/features/lists/lists";
 
 async function requireUser() {
   const supabase = await createSupabaseServerClient();
@@ -13,6 +13,22 @@ async function requireUser() {
   const me = data?.claims?.sub;
   if (!me) redirect(SIGNED_OUT_HOME);
   return { supabase, me };
+}
+
+// 지도 가게 카드 담기 시트 — 내 리스트와 이 곳이 이미 담긴 리스트
+export async function loadListPicks(placeId: string): Promise<{ lists: { id: string; name: string }[]; inLists: string[] } | { error: string }> {
+  if (!z.uuid().safeParse(placeId).success) return { error: "장소를 찾을 수 없어요." };
+  const { supabase, me } = await requireUser();
+  try {
+    const [lists, listed] = await Promise.all([
+      getMyLists(supabase, me),
+      supabase.from("list_items").select("list_id, lists!inner(owner_id)").eq("place_id", placeId).eq("lists.owner_id", me),
+    ]);
+    if (listed.error) return { error: "리스트를 불러오지 못했어요." };
+    return { lists: lists.map((l) => ({ id: l.id, name: l.name })), inLists: listed.data.map((r) => r.list_id as string) };
+  } catch {
+    return { error: "리스트를 불러오지 못했어요." };
+  }
 }
 
 // 남의 평가로 알게 된 곳 — 내 저장에 '가고 싶은 곳' 으로

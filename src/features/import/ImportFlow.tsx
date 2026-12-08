@@ -28,6 +28,7 @@ import { PeopleToFollow } from "@/features/people/PeopleToFollow";
 import { SenderCard } from "@/features/people/SenderCard";
 import { loadImportFollowUps, type ImportFollowUps } from "./followUpActions";
 import { RatePicks } from "./RatePicks";
+import { ImportShareButton } from "./ImportShareButton";
 
 const VISIBILITY_LABEL: Record<RatingVisibility, string> = { private: "비공개", followers: "팔로워 공개", public: "전체 공개" };
 
@@ -554,7 +555,7 @@ function StatusIcon({ state }: { state: RowStatus["state"] }) {
   );
 }
 
-// 가져오기 끝 (163) — 머리 한 줄 › 링크로 왔으면 보낸 사람 › 실패한 리스트 › 바로 숟가락 › 팔로우할 사람(가입 직후만) › 주황 '홈으로' 하나
+// 가져오기 끝 — 머리 한 줄 › 주황 '지도에서 보기' · 리스트 공유 › 보낸 사람 › 실패한 리스트 › 접힌 '다녀온 곳 표시하기' › 팔로우할 사람(가입 직후만)
 function ImportDone({ rows, status, onRestart, sender, suggestPeople }: { rows: Row[]; status: Record<string, RowStatus>; onRestart: () => void; sender: Sender | null; suggestPeople: boolean }) {
   const finished = rows.flatMap((row) => {
     const s = status[row.listId];
@@ -571,6 +572,8 @@ function ImportDone({ rows, status, onRestart, sender, suggestPeople }: { rows: 
   // 하나도 못 가져왔으면 성공처럼 보이지 않게
   const allFailed = finished.length === 0 && failed.length > 0;
   const newUnrated = finished.flatMap((f) => f.result.newUnratedIds ?? []);
+  // 리스트 하나로 가져왔으면 그 리스트만, 여럿이거나 등급으로 가져왔으면 지도 탭 그대로 · 공유는 리스트 하나일 때만
+  const one = finished.length === 1 && finished[0].result.listId ? { id: finished[0].result.listId, name: finished[0].row.name, visibility: finished[0].result.listVisibility ?? "private" } : null;
 
   // 방식별 곳 수 — 리스트 이름 목록 대신 한 줄
   const groups = new Map<string, { label: string; count: number }>();
@@ -600,11 +603,20 @@ function ImportDone({ rows, status, onRestart, sender, suggestPeople }: { rows: 
         {/* 가져오기를 끝낸 화면 — 체크 대신 내 캐릭터 (133) */}
         {!allFailed && <MyCharacter size={56} />}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 가져왔어요` : rated > 0 ? `${rated}곳에 등급을 매겼어요` : "새로 가져올 곳이 없어요"}</h2>
+          <h2 className="text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 지도에 채웠어요` : rated > 0 ? `${rated}곳에 등급을 매겼어요` : "새로 가져올 곳이 없어요"}</h2>
           {groups.size > 0 && <MetaLine items={[...groups.values()].map((g) => `${g.label} ${g.count}곳`)} />}
           {already > 0 && <span className="text-meta text-muted">{rated > 0 ? `이미 있는 ${already}곳 중 ${rated}곳에 등급을 매겼어요` : `이미 있는 ${already}곳은 건너뛰었어요`}</span>}
         </span>
       </section>
+
+      {!allFailed && (
+        <div className="flex flex-col gap-2 px-5 pb-8">
+          <Link href={one ? `/map?list=${one.id}` : "/map"} className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
+            {one ? "이 리스트 지도에서 보기" : "지도에서 보기"}
+          </Link>
+          {one && <ImportShareButton listId={one.id} title={one.name} visibility={one.visibility} />}
+        </div>
+      )}
 
       <div className="flex flex-col gap-8 pb-6">
         {sender && <SenderCard sender={sender} />}
@@ -639,11 +651,12 @@ function ImportDone({ rows, status, onRestart, sender, suggestPeople }: { rows: 
       </div>
 
       <div className="flex-1" />
-      <div className="sticky bottom-0 z-10 flex flex-col gap-1 bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-        <Link href="/home" className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-1.5 border-t border-line bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        {/* 하나도 못 가져왔으면 주 행동이 없으니 홈으로가 주황 */}
+        <Link href="/home" className={allFailed ? "flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand" : "flex h-btn-m items-center justify-center rounded-btn-m text-[16px] font-semibold text-ink-2"}>
           홈으로
         </Link>
-        <button type="button" onClick={onRestart} className="h-btn-m rounded-btn-m text-meta text-ink-2">
+        <button type="button" onClick={onRestart} className="h-btn-m rounded-btn-m text-meta text-muted">
           {failed.length > 0 ? "다시 시도" : "리스트 더 가져오기"}
         </button>
       </div>
