@@ -20,8 +20,9 @@ import { CUISINE_LABEL } from "@/domain/cuisine";
 import { placeIntent } from "@/features/auth/paths";
 import { regionOf } from "@/domain/region";
 import { getMyLists } from "@/features/lists/lists";
-import { getMyMedia, getMyRaterStanding, getOtherRatings, getPlace, ratingFilter, sourceLinks, type OtherRating } from "@/features/place/place";
-import { RatingFilterChips, ratingFilterHref } from "@/features/place/RatingFilter";
+import { getMyMedia, getMyRaterStanding, getOtherRatings, getPlace, sourceLinks, type OtherRating } from "@/features/place/place";
+import { RatingTools } from "@/features/place/RatingTools";
+import { ratingFilterHref, ratingFilters } from "@/features/place/ratingFilter";
 import { isBareRating, listOwnerFirst, ratingWhen } from "@/features/place/ratingRow";
 import { listOfOrigin } from "@/features/share/listOrigin";
 import { getListMeta } from "@/features/share/savedLists";
@@ -67,11 +68,18 @@ export default function PlacePage({ params, searchParams }: PageProps<"/p/[place
 }
 
 // 거른 결과가 없을 때 — 칩마다
-const EMPTY = {
-  following: "팔로우한 사람 중에는 아직 평가가 없어요",
-  taste: "취향 일치한 사람 중에는 아직 평가가 없어요",
-  media: "사진이 있는 평가는 아직 없어요",
-} as const;
+// 필터에 맞는 평가가 없을 때 — 조건 묶음과 상관없이 한 문구 · 사진 체크까지 모두 풂 (170)
+function FilterEmpty({ href, total }: { href: string; total: number }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-9 text-center">
+      <p className="text-body font-bold">조건에 맞는 평가가 없어요</p>
+      <p className="text-meta text-muted">필터를 풀면 평가 {total}개를 볼 수 있어요</p>
+      <Link href={href} replace scroll={false} className="mt-1.5 flex h-10 items-center rounded-full border border-line-strong px-4 text-meta font-semibold text-ink">
+        필터 초기화
+      </Link>
+    </div>
+  );
+}
 
 function dot(d: string | null): string {
   return d ? `${dateLabel(d)} 방문` : "";
@@ -154,17 +162,17 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
   const me = data?.claims?.sub ?? null;
   if (!/^[0-9a-f-]{36}$/.test(placeId)) notFound();
   const intent = me ? placeIntent(query.intent) : null;
-  // 거르기는 로그인한 사람만 — 비회원은 전체 공개 평가 최근순 하나
-  const filter = me ? ratingFilter(query.f) : null;
+  // 필터 — 비회원은 팔로우 · 취향 일치를 계산할 수 없어 사진만
+  const filters = ratingFilters(query.f).filter((f) => me || f === "media");
   // 리스트에서 연 때(?from=l:<리스트>) — 그 리스트 주인 평가를 맨 위에 꼬리표와 함께
   const fromList = listOfOrigin(query.from);
   const from = fromList ? `l:${fromList}` : null;
   // 장소 id 만 있으면 되는 조회는 한 번에 — 차례로 기다리지 않게
-  const [place, mine, myMedia, { ratings: rated, total }, lists, myVisits, covers, listed, listMeta] = await Promise.all([
+  const [place, mine, myMedia, { ratings: rated, total, counts }, lists, myVisits, covers, listed, listMeta] = await Promise.all([
     getPlace(supabase, placeId),
     me ? getSavedPlace(supabase, me, placeId) : null,
     me ? getMyMedia(supabase, me, placeId) : [],
-    getOtherRatings(supabase, placeId, filter),
+    getOtherRatings(supabase, placeId, filters),
     me ? getMyLists(supabase, me) : [],
     me ? getMyVisits(supabase, placeId) : [],
     getPlaceCovers(supabase, [placeId]),
@@ -317,16 +325,8 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
                 <h2 className="text-section font-bold">평가 {total}</h2>
                 <span className="text-meta text-muted">최근 평가한 순</span>
               </div>
-              <RatingFilterChips placeId={place.id} current={filter} from={from} />
-              {others.length === 0 && (
-                <div className="flex flex-col items-center gap-2 py-9 text-center">
-                  <p className="text-body font-bold">{EMPTY[filter ?? "following"]}</p>
-                  <p className="text-meta text-muted">이 가게를 평가한 사람 {total}명은 전체에서 볼 수 있어요</p>
-                  <Link href={ratingFilterHref(place.id, null, from)} replace scroll={false} className="mt-1.5 flex h-10 items-center rounded-full border border-line-strong px-4 text-meta font-semibold text-ink">
-                    전체 보기
-                  </Link>
-                </div>
-              )}
+              <RatingTools placeId={place.id} filters={filters} from={from} counts={counts} signedIn />
+              {others.length === 0 && <FilterEmpty href={ratingFilterHref(place.id, [], from)} total={total} />}
               {others.map((r) => (
                 <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} listOwner={r.userId === listOwnerId} />
               ))}
@@ -337,7 +337,9 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
         // 로그인 안 한 사람 — 전체 공개 평가만 최근순 한 묶음 · 팔로잉 평가는 막지 않고 알려만 준다
         <section className="flex flex-1 flex-col px-5 pt-4 pb-4">
           <h2 className="text-section font-bold">평가</h2>
-          {others.length === 0 && <p className="py-3 text-meta text-muted">아직 전체 공개된 평가가 없어요</p>}
+          {total > 0 && <RatingTools placeId={place.id} filters={filters} from={from} counts={counts} signedIn={false} />}
+          {total === 0 && <p className="py-3 text-meta text-muted">아직 전체 공개된 평가가 없어요</p>}
+          {total > 0 && others.length === 0 && <FilterEmpty href={ratingFilterHref(place.id, [], from)} total={total} />}
           {others.map((r) => (
             <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon listOwner={r.userId === listOwnerId} />
           ))}

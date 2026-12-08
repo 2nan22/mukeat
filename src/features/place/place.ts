@@ -6,6 +6,7 @@ import type { MediaRef } from "@/features/social/social";
 import { googleRouteLink, googleSearchLink, kakaoPlaceLink, kakaoRouteLink, kakaoSearchLink, naverPlaceLink, naverRouteLink, naverSearchLink, type MapLink, type RouteApp } from "@/domain/mapLinks";
 
 import { signMedia } from "@/features/media/sign";
+import type { RatingCounts, RatingFilter } from "./ratingFilter";
 
 export type PlaceInfo = {
   id: string;
@@ -41,12 +42,6 @@ export type OtherRating = {
   tasteSimilarity: number | null;
 };
 
-// 가게 화면 평가 거르기 — 주소 ?f= 값 그대로 (전체는 null)
-export const RATING_FILTERS = ["following", "taste", "media"] as const;
-export type RatingFilter = (typeof RATING_FILTERS)[number];
-export function ratingFilter(value: unknown): RatingFilter | null {
-  return typeof value === "string" && (RATING_FILTERS as readonly string[]).includes(value) ? (value as RatingFilter) : null;
-}
 
 export async function getPlace(supabase: SupabaseClient, id: string): Promise<PlaceInfo | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
@@ -90,16 +85,22 @@ type Row = {
   sponsored: boolean; media: { path: string; kind: "image" | "video" }[]; rated_count: number; three_ratio: number;
   companions: { id: string; nickname: string; isMe?: boolean }[];
   menus: string[] | null;
-  rated_at: string; taste_overlap: number | null; taste_similarity: number | string | null; total: number;
+  rated_at: string; taste_overlap: number | null; taste_similarity: number | string | null; total: number; counts: RatingCounts;
 };
 
-// 최근 평가한 순 50명 · total 은 거르기 전 볼 수 있는 사람 수(평가 N)
-export async function getOtherRatings(supabase: SupabaseClient, placeId: string, filter: RatingFilter | null = null): Promise<{ ratings: OtherRating[]; total: number }> {
-  const { data, error } = await supabase.rpc("place_ratings", { p_place: placeId, p_filter: filter });
+// 최근 평가한 순 50명 · total 은 필터 전 볼 수 있는 사람 수(평가 N) · counts 는 조건 묶음마다 결과 수(필터 시트)
+export async function getOtherRatings(
+  supabase: SupabaseClient,
+  placeId: string,
+  filters: readonly RatingFilter[] = [],
+): Promise<{ ratings: OtherRating[]; total: number; counts: RatingCounts }> {
+  const { data, error } = await supabase.rpc("place_ratings", { p_place: placeId, p_filter: filters.length ? filters : null });
   if (error) throw new Error(`장소 평가 조회 실패: ${error.code}`);
   const rows = data as Row[];
-  // 거른 결과가 없으면 줄이 없어 수를 모른다 — 거르기 없이 한 번 더
-  const total = rows[0]?.total ?? (filter ? (await getOtherRatings(supabase, placeId)).total : 0);
+  // 거른 결과가 없으면 줄이 없어 수를 모른다 — 필터 없이 한 번 더
+  const whole = rows.length === 0 && filters.length ? await getOtherRatings(supabase, placeId) : null;
+  const total = rows[0]?.total ?? whole?.total ?? 0;
+  const counts = rows[0]?.counts ?? whole?.counts ?? {};
   const paths = rows.flatMap((r) => r.media.map((m) => m.path));
   const signed = await signMedia(supabase, paths);
   const ratings = rows.map((r) => ({
@@ -124,7 +125,7 @@ export async function getOtherRatings(supabase: SupabaseClient, placeId: string,
     ratedAt: r.rated_at,
     tasteSimilarity: r.taste_overlap ? Number(r.taste_similarity) : null,
   }));
-  return { ratings, total };
+  return { ratings, total, counts };
 }
 
 // 내 평가가 가게 화면에 아직 팔로워에게만 보이는지 — 가입 7일 · 평가 5곳 (DB 가 정함)
