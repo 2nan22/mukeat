@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isProtectedPath, isPublicView, placeIntent, safeNextPath } from "./paths";
+import { isProtectedPath, isPublicView, listIntent, placeIntent, safeNextPath } from "./paths";
 
 describe("isProtectedPath", () => {
   it("보호 경로와 그 하위만 막는다", () => {
@@ -60,5 +60,14 @@ describe("isPublicView · placeIntent", () => {
     expect(placeIntent("rate")).toBe("rate");
     expect(placeIntent("delete")).toBeNull();
     expect(placeIntent(["save"])).toBeNull();
+  });
+});
+
+describe("listIntent — 공유 리스트 저장만", () => {
+  it("savelist 만 받고 가게 일 · 다른 값은 거절", () => {
+    expect(listIntent("savelist")).toBe("savelist");
+    expect(listIntent("save")).toBeNull();
+    expect(listIntent(["savelist"])).toBeNull();
+    expect(listIntent(undefined)).toBeNull();
   });
 });
