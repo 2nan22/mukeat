@@ -212,6 +212,14 @@ export async function setDefaultVisibility(visibility: string): Promise<{ error?
   return {};
 }
 
+// 가고 싶은 곳을 팔로워에게 보이기 (164, D3) — 본인 줄만 바꾸는 함수. 프로필 탭은 열 때마다 읽음
+export async function setWishlistShown(on: boolean): Promise<{ error?: string }> {
+  if (typeof on !== "boolean") return { error: SAVE_FAILED };
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("set_wishlist_shown", { p_on: on });
+  return error ? { error: SAVE_FAILED } : {};
+}
+
 // 나만으로 둔 가져온 메모를 평가 공개 범위대로 한 번에 (68-5) — 지도 앱 메모 그대로인 곳만 (DB 함수가 거름). updated_at 그대로
 export async function shareImportedMemos(): Promise<{ error?: string; changed?: number }> {
   const { supabase, userId } = await requireUser();

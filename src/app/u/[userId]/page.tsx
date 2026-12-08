@@ -29,6 +29,9 @@ import { fillMissingGrowth } from "@/features/growth/publish";
 import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
 import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 import type { GrowthSnap } from "@/features/growth/growthClient";
+import { getMyWishlistShown } from "@/features/profile/flags";
+import { getProfileWishlist, type WishPlace } from "@/features/profile/wishlist";
+import { WishlistTab } from "@/features/profile/WishlistTab";
 
 // 머리말 · 공유 버튼이 같은 요청 안에서 한 번만 읽게
 const loadPerson = cache(async (userId: string) => getPerson(await createSupabaseServerClient(), userId));
@@ -79,7 +82,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub ?? null;
   // 사람 · 평가 · 숫자를 한 번에 — 프로필 id 만 있으면 된다 (닉네임은 아래에서 채움)
-  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, lookRow, seeded] = await Promise.all([
+  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, lookRow, seeded, wishOrNull, myWishShown] = await Promise.all([
     getPerson(supabase, userId),
     getFollowCounts(supabase, userId),
     me ? isFollowing(supabase, me, userId) : Promise.resolve(false),
@@ -102,6 +105,14 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     supabase.from("growth_public").select("level, shown").eq("user_id", userId).maybeSingle(),
     // 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
     seedAvatarLooks([userId]),
+    // 가고 싶은 곳 (164) — 켠 사람의 팔로워 · 본인에게만 줄이 온다. 실패하면 탭을 숨긴다
+    me
+      ? getProfileWishlist(supabase, userId).catch((e: unknown) => {
+          console.warn("[profile] 가고 싶은 곳 조회 실패: %s", e instanceof Error ? e.message : "unknown");
+          return null;
+        })
+      : Promise.resolve(null),
+    me === userId ? getMyWishlistShown(supabase).catch(() => false) : Promise.resolve(false),
   ]);
   // 상대가 나를 차단했으면 프로필이 조회되지 않아 없는 계정과 같은 화면 — 차단 사실이 드러나지 않게 (profiles 정책, 103)
   if (!person) notFound();
@@ -127,12 +138,17 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   }
   const ratings = ratingsRaw.map((r) => ({ ...r, ownerNickname: person.nickname }));
   // 평가 탭에서만 좋아요 · 댓글 수 — 로그인한 사람만
-  const reactions = me && tab !== "lists" ? await getReactions(supabase, ratings) : new Map<string, Reaction>();
+  const reactions = me && tab !== "lists" && tab !== "wish" ? await getReactions(supabase, ratings) : new Map<string, Reaction>();
   const rated = stats.three + stats.two + stats.one + stats.notRecommended;
   // 숫자는 집계 값으로 — 아래 목록은 최근 것부터 일부만 불러온다
   const ratedTotal = rated + stats.sponsored;
   const share = (n: number) => (rated ? (n / rated) * 100 : 0);
+  const wish: WishPlace[] = wishOrNull ?? [];
+  // 남에게는 볼 수 있는 줄이 있을 때만 탭(막히면 숫자도 안 보임), 본인은 껐어도 탭과 켜기 안내
+  const hasWishTab = me === person.id ? wishOrNull !== null : wish.length > 0;
+  const showWish = hasWishTab && tab === "wish";
   const showLists = tab === "lists";
+  const showRatings = !showLists && !showWish;
 
   return (
     <div className="flex flex-col">
@@ -216,17 +232,24 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
         )}
       </section>
 
-      <div role="tablist" className="grid grid-cols-2 border-b border-line">
-        <Link role="tab" aria-selected={!showLists} href={`/u/${person.id}`} replace className={`flex h-11 items-center justify-center text-body ${!showLists ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
+      <div role="tablist" className={`grid border-b border-line ${hasWishTab ? "grid-cols-3" : "grid-cols-2"}`}>
+        <Link role="tab" aria-selected={showRatings} href={`/u/${person.id}`} replace className={`flex h-11 items-center justify-center text-body ${showRatings ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
           평가 {ratedTotal}
         </Link>
+        {hasWishTab && (
+          <Link role="tab" aria-selected={showWish} href={`/u/${person.id}?tab=wish`} replace className={`flex h-11 items-center justify-center whitespace-nowrap text-body ${showWish ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
+            가고 싶은 곳 {wish.length}
+          </Link>
+        )}
         <Link role="tab" aria-selected={showLists} href={`/u/${person.id}?tab=lists`} replace className={`flex h-11 items-center justify-center text-body ${showLists ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
           리스트{listsFailed ? "" : ` ${lists.length}`}
         </Link>
       </div>
 
       <div className="px-5">
-        {showLists ? (
+        {showWish ? (
+          <WishlistTab places={wish} nickname={person.nickname} mine={me === person.id} shown={myWishShown} />
+        ) : showLists ? (
           listsFailed ? (
             <p role="status" className="flex flex-col items-center gap-1 py-10 text-center text-meta text-muted">
               <span>리스트를 불러오지 못했어요</span>
