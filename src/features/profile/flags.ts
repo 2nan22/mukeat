@@ -15,3 +15,10 @@ export async function getMyDefaultVisibility(supabase: SupabaseClient): Promise<
   if (error) throw new Error(`기본 공개 범위 조회 실패: ${error.code}`);
   return (data as "private" | "followers" | "public" | null) ?? null;
 }
+
+// 가고 싶은 곳을 팔로워에게 보이는지 (164) — 공개 칸이 아니라 본인 함수로
+export async function getMyWishlistShown(supabase: SupabaseClient): Promise<boolean> {
+  const { data, error } = await supabase.rpc("my_wishlist_shown");
+  if (error) throw new Error(`가고 싶은 곳 공개 조회 실패: ${error.code}`);
+  return data === true;
+}

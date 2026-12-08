@@ -36,6 +36,7 @@ describe.skipIf(!hasLocalDb)("가져오기 저장 (로컬 DB)", () => {
 
     const first = await saveImportedList(supabase, userId, naver, { kind: "plain" });
     expect(first).toMatchObject({ added: 2, alreadySaved: 0, unavailable: 1 });
+    expect(first.newUnratedIds).toHaveLength(2);
     expect(first.listId).not.toBeNull();
 
     const saved = await supabase.from("user_places").select("tier, note, places(category_name, cuisine, available)").eq("user_id", userId).order("note");
@@ -46,7 +47,7 @@ describe.skipIf(!hasLocalDb)("가져오기 저장 (로컬 DB)", () => {
 
     await supabase.from("user_places").update({ tier: "two", note: "고친 메모" }).eq("user_id", userId).eq("note", "한마디 1");
     const again = await saveImportedList(supabase, userId, naver, { kind: "plain" });
-    expect(again).toMatchObject({ listId: first.listId, added: 0, alreadySaved: 2 });
+    expect(again).toMatchObject({ listId: first.listId, added: 0, alreadySaved: 2, newUnratedIds: [] });
 
     const lists = await supabase.from("lists").select("id, visibility").eq("owner_id", userId);
     expect(lists.data).toEqual([{ id: first.listId, visibility: "private" }]);
