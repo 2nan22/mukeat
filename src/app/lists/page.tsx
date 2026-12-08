@@ -73,17 +73,8 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
               </Link>
             </div>
           )}
-          {unrated > 0 && (
-            <Link href="/rate" className="mb-3 flex items-center justify-between gap-3 rounded-[16px] bg-ink px-4 py-3.5 text-white">
-              <span className="flex flex-col gap-0.5">
-                <span className="text-body font-bold">평가 전 {unrated}곳</span>
-                <span className="text-meta text-white/70">등급만 고르면 끝나요</span>
-              </span>
-              <span className="flex h-10 shrink-0 items-center rounded-full bg-white px-4 text-meta font-bold text-ink">빠르게 평가</span>
-            </Link>
-          )}
-          {/* 평가 전은 위 카드가 대신하면 줄에서 뺀다 · 0곳은 빈 지도로 보내지 않는다 */}
-          {TIERS.filter((t) => !(t === "unrated" && unrated > 0)).map((t) => {
+          {/* 평가 전도 다른 등급과 같은 줄 · 0곳은 빈 지도로 보내지 않는다 */}
+          {TIERS.map((t) => {
             const n = tiers[tierToDb(t)] ?? 0;
             const inner = (
               <>
@@ -110,6 +101,16 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
               </div>
             );
           })}
+          {/* 평가는 하고 싶은 사람만 — 권하는 카드 대신 회색 한 줄 */}
+          {unrated > 0 && (
+            <Link href="/rate" className="mt-4 flex min-h-[52px] items-center gap-2 rounded-[14px] bg-surface pr-3 pl-4">
+              <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-ink-2">다녀온 곳 기록하기</span>
+              <span className="shrink-0 text-meta text-muted max-[319px]:hidden">평가 전 {unrated}곳</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            </Link>
+          )}
         </section>
       ) : (
         <>

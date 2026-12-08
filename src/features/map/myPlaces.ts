@@ -4,6 +4,7 @@ import { selectInChunks } from "@/lib/supabase/inChunks";
 import type { PlaceSourceName } from "@/domain/importedPlace";
 import { TIER_LABEL, tierFromDb, type Tier } from "@/domain/tier";
 import type { Cuisine } from "@/domain/cuisine";
+import { honor } from "@/domain/honor";
 import { kakaoPlaceLink, naverPlaceLink, type MapLink } from "@/domain/mapLinks";
 
 export type SourceLink = { source: PlaceSourceName; url: MapLink };
@@ -29,9 +30,12 @@ export type MapPlace = {
   raters?: Rater[];
   // 팔로잉 지도 — 내가 저장했으면 내 등급
   myTier?: Tier | null;
+  // 팔로잉 지도 — 이 곳을 담은 팔로잉의 전체 공개 리스트 (등급 없음)
+  listedBy?: Lister[];
 };
 
 export type Rater = { userId: string; nickname: string; tier: Tier };
+export type Lister = { userId: string; nickname: string; listId: string; listName: string };
 
 type FollowingRow = {
   place_id: string;
@@ -45,9 +49,10 @@ type FollowingRow = {
   raters: { userId: string; nickname: string; tier: string }[];
   my_tier: string | null;
   food_kind: string | null;
+  lists: Lister[];
 };
 
-// 팔로잉 지도 — 팔로우하는 사람이 평가한 곳 (볼 수 있는 평가만 · 협찬 제외). 핀 등급은 그중 가장 높은 실제 평가
+// 팔로잉 지도 — 팔로우하는 사람이 평가한 곳 (볼 수 있는 평가만 · 협찬 제외) + 전체 공개 리스트에 담은 곳. 핀 등급은 평가 중 가장 높은 것
 export async function getFollowingMapPlaces(supabase: SupabaseClient): Promise<MapPlace[]> {
   const { data, error } = await fetchAll<FollowingRow>(
     (from, to) => supabase.rpc("following_map_places").range(from, to) as unknown as PromiseLike<{ data: FollowingRow[] | null; error: { code?: string } | null }>,
@@ -71,8 +76,22 @@ export async function getFollowingMapPlaces(supabase: SupabaseClient): Promise<M
       links: [],
       raters,
       myTier: r.my_tier ? tierFromDb(r.my_tier) : null,
+      listedBy: r.lists,
     };
   });
+}
+
+// 팔로잉 지도 한 줄 — 평가가 있으면 평가, 리스트로만 담겼으면 '민지님 리스트 외 1명'
+export function followingLine(p: MapPlace): string {
+  if (p.raters?.length) return ratersLine(p.raters);
+  const people = [...new Map((p.listedBy ?? []).map((l) => [l.userId, l.nickname])).values()];
+  if (people.length === 0) return "";
+  return people.length === 1 ? `${honor(people[0])} 리스트` : `${honor(people[0])} 리스트 외 ${people.length - 1}명`;
+}
+
+// 팔로잉 지도 — 평가 없이 리스트로만 들어온 곳 (핀은 등급 색 대신 흰 원 + 검정 점)
+export function isListOnly(p: MapPlace): boolean {
+  return Boolean(p.listedBy?.length) && !p.raters?.length;
 }
 
 // '민지 3숟가락 외 2명' — 등급은 사람에 붙인다 (가게 점수처럼 읽히지 않게)

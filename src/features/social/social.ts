@@ -148,8 +148,8 @@ export async function getRatingDetail(supabase: SupabaseClient, ownerId: string,
 // after: 앞 쪽 마지막 카드 — 이어 받는 자리(시각 + 사람 + 장소, 70)
 export type FeedCursor = { ratedAt: string; ownerId: string; placeId: string };
 export const FEED_PAGE = 20;
-// homeSlots: 홈 '팔로잉 새 평가' — 얼굴 줄은 20개 그대로, 사진은 큰 칸 하나와 줄 둘만 서명 (155, 3차 QA T17)
-export async function getFeed(supabase: SupabaseClient, { after, mine = false, homeSlots = false }: { after?: FeedCursor; mine?: boolean; homeSlots?: boolean } = {}): Promise<SharedRating[]> {
+// faces: 홈 '팔로잉 새 평가' 얼굴 줄 — 사진을 쓰지 않아 서명하지 않는다
+export async function getFeed(supabase: SupabaseClient, { after, mine = false, faces = false }: { after?: FeedCursor; mine?: boolean; faces?: boolean } = {}): Promise<SharedRating[]> {
   const { data, error } = await supabase.rpc("feed", {
     p_before: after?.ratedAt ?? null,
     p_limit: FEED_PAGE,
@@ -159,17 +159,12 @@ export async function getFeed(supabase: SupabaseClient, { after, mine = false, h
   });
   if (error) throw new SocialError("feed", error.code);
   const rows = data as RatingRow[];
-  return withMedia(supabase, rows, undefined, homeSlots ? homeFeedSlots(rows) : undefined);
-}
-
-// 홈 큰 칸(사진 있는 최근 평가 먼저, 없으면 가장 최근)과 그다음 둘 — 홈 화면이 고르는 기준과 같게
-export function homeFeedSlots<T extends { media: { kind: string }[] }>(rows: T[]): Set<T> {
-  const big = rows.find((r) => r.media.some((m) => m.kind === "image")) ?? rows[0];
-  return new Set(big ? [big, ...rows.filter((r) => r !== big).slice(0, 2)] : []);
+  return withMedia(supabase, rows, undefined, faces ? new Set() : undefined);
 }
 
 export type Taste = { overlap: number; bothThree: number; similarity: number };
-export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number };
+// saveOverlap: 둘 다 저장한 곳(등급 상관없음) · reason: 점수에서 큰 항 — 가중치는 DB(taste_saves_172) 한 곳 (172)
+export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number; saveOverlap: number; reason: "rating" | "saved" };
 export type ProfileStats = { three: number; two: number; one: number; notRecommended: number; sponsored: number };
 export type ProfileList = { id: string; name: string; count: number };
 
@@ -183,13 +178,15 @@ export async function getTasteWith(supabase: SupabaseClient, other: string): Pro
 export async function getTasteMatches(supabase: SupabaseClient, limit = 10): Promise<TasteMatch[]> {
   const { data, error } = await supabase.rpc("taste_matches", { p_limit: limit });
   if (error) throw new SocialError("taste_matches", error.code);
-  return (data as { user_id: string; nickname: string; overlap: number; both_three: number; similarity: number; three_ratio: number }[]).map((r) => ({
+  return (data as { user_id: string; nickname: string; overlap: number; both_three: number; similarity: number; three_ratio: number; save_overlap: number; reason: string }[]).map((r) => ({
     userId: r.user_id,
     nickname: r.nickname,
     overlap: r.overlap,
     bothThree: r.both_three,
     similarity: Number(r.similarity),
     threeRatio: r.three_ratio,
+    saveOverlap: r.save_overlap,
+    reason: r.reason === "saved" ? "saved" : "rating",
   }));
 }
 

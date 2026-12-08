@@ -16,6 +16,7 @@ import { LIST_NAME_MAX, VISIBILITIES, VISIBILITY_LABEL, type ListSummary } from 
 import { RefreshImportButton } from "@/features/import/RefreshImportButton";
 import type { ImportStatus } from "@/features/import/importStatus";
 import { PlacePicker } from "./PlacePicker";
+import { ListVisibilityOptions } from "./ListVisibilityOptions";
 import { useListSort } from "./ListSortBar";
 import type { PickablePlace } from "./pickablePlaces";
 import type { MapPlace } from "@/features/map/myPlaces";
@@ -196,31 +197,7 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
             ))}
           </div>
         )}
-        {visibilityOpen && (
-          <div role="radiogroup" aria-label="공개 범위" className="flex flex-col overflow-hidden rounded-[16px] border border-line">
-            {VISIBILITIES.map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={list.visibility === v}
-                disabled={pending}
-                onClick={() => act(() => setListVisibility(list.id, v), () => setVisibilityOpen(false))}
-                className="flex min-h-14 items-center justify-between gap-3 border-b border-line px-4 text-left last:border-b-0"
-              >
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-body font-semibold">{v === "link" ? "링크 공유" : VISIBILITY_LABEL[v]}</span>
-                  <span className="text-meta text-muted">{VISIBILITY_HINT[v]}</span>
-                </span>
-                {list.visibility === v && (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-ink" aria-hidden="true">
-                    <path d="M5 12l5 5 9-10" />
-                  </svg>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
+        {visibilityOpen && <ListVisibilityOptions options={VISIBILITIES} value={list.visibility} disabled={pending} onPick={(v) => act(() => setListVisibility(list.id, v), () => setVisibilityOpen(false))} />}
       </section>
 
       {imported && list.source && <RefreshImportButton listId={list.id} source={list.source} status={imported.status} lastSyncedAt={imported.lastSyncedAt} />}
@@ -335,9 +312,3 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
     </div>
   );
 }
-
-const VISIBILITY_HINT: Record<(typeof VISIBILITIES)[number], string> = {
-  private: "나만 볼 수 있어요",
-  link: "링크를 받은 사람만 볼 수 있어요",
-  public: "누구나 볼 수 있어요. 메모는 나만 봐요",
-};

@@ -21,12 +21,14 @@ import { PlaceThumb } from "@/components/ui/PlaceThumb";
 import { loadPlaceCovers } from "@/features/place/coverActions";
 import { MapSearch } from "./MapSearch";
 import { openKakaoPlace, type NewPlaceHit } from "@/features/search/actions";
-import { ratersLine, type MapPlace } from "./myPlaces";
+import { followingLine, isListOnly, type MapPlace } from "./myPlaces";
 import { Avatar } from "@/components/ui/Avatar";
 import { LoaderBubble } from "@/components/ui/EatingLoader";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MapAppLink } from "@/components/ui/MapAppLink";
 import { navStart } from "@/lib/nav/navStart";
+import { Toast } from "@/components/ui/Toast";
+import { ListPickSheet } from "@/features/place/ListPickSheet";
 
 const TIER_FILTERS: Tier[] = ["three", "two", "one", "notRecommended", "wantToGo", "unrated"];
 // 팔로잉 지도는 평가한 곳만이라 평가 등급만
@@ -155,14 +157,18 @@ export function MapView({
         ? allPlaces
         : allPlaces.flatMap((p) => {
             const rs = (p.raters ?? []).filter((r) => people.includes(r.userId));
-            return rs.length ? [{ ...p, raters: rs, tier: rs[0].tier }] : [];
+            const ls = (p.listedBy ?? []).filter((l) => people.includes(l.userId));
+            return rs.length || ls.length ? [{ ...p, raters: rs, listedBy: ls, tier: rs[0]?.tier ?? "unrated" }] : [];
           }),
     [allPlaces, people],
   );
-  // 지도에 나온 팔로잉 — 평가한 곳 많은 순
+  // 지도에 나온 팔로잉 — 평가하거나 리스트에 담은 곳 많은 순
   const raterList = useMemo(() => {
     const m = new Map<string, { userId: string; nickname: string; count: number }>();
-    for (const p of allPlaces) for (const r of p.raters ?? []) m.set(r.userId, { userId: r.userId, nickname: r.nickname, count: (m.get(r.userId)?.count ?? 0) + 1 });
+    for (const p of allPlaces) {
+      const who = new Map([...(p.raters ?? []), ...(p.listedBy ?? [])].map((r) => [r.userId, r.nickname]));
+      for (const [userId, nickname] of who) m.set(userId, { userId, nickname, count: (m.get(userId)?.count ?? 0) + 1 });
+    }
     return [...m.values()].sort((a, b) => b.count - a.count || a.nickname.localeCompare(b.nickname));
   }, [allPlaces]);
   const firstPicked = raterList.find((r) => r.userId === people[0])?.nickname ?? "";
@@ -408,7 +414,7 @@ export function MapView({
   );
   const pins = useMemo(
     () => [
-      ...shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: p.tier, color: byList ? (pinColor(p.placeId) ?? null) : undefined })),
+      ...shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: isListOnly(p) ? null : p.tier, color: byList ? (pinColor(p.placeId) ?? null) : undefined })),
       ...(found ? [{ id: FOUND_PIN, lat: found.lat, lng: found.lng, tier: "unrated" as const, kind: "found" as const }] : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pinColor 는 byList · pickedLists · listsOfPlace 로 정해진다
@@ -484,8 +490,8 @@ export function MapView({
           onOpenChange={setSearchOpen}
           onClear={() => setFound(null)}
           near={viewport ? { lat: (viewport.north + viewport.south) / 2, lng: (viewport.east + viewport.west) / 2 } : null}
-          mineLabel={isFollowing ? "팔로잉이 평가한 곳" : undefined}
-          freshLabel={isFollowing ? "팔로잉이 평가하지 않은 가게" : undefined}
+          mineLabel={isFollowing ? "팔로잉 지도에 있는 곳" : undefined}
+          freshLabel={isFollowing ? "팔로잉 지도에 없는 가게" : undefined}
         />
         <div className={searchOpen || (isFollowing && allPlaces.length === 0) ? "invisible" : ""}>
         <ChipRow label="거르기">
@@ -594,7 +600,7 @@ export function MapView({
           >
             <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
             <div className="flex items-center justify-between">
-              <h2 className="text-section font-bold">누구의 평가를 볼까요?</h2>
+              <h2 className="text-section font-bold">누구의 지도를 볼까요?</h2>
               {people.length > 0 && (
                 <button type="button" onClick={() => setPeople([])} className="h-11 text-meta text-muted">
                   초기화
@@ -628,7 +634,7 @@ export function MapView({
               onClick={() => setPeopleOpen(false)}
               className="h-btn-l shrink-0 rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand disabled:bg-surface disabled:text-subtle disabled:shadow-none"
             >
-              {shown.length > 0 ? `${shown.length}곳 보기` : "평가한 곳이 없어요"}
+              {shown.length > 0 ? `${shown.length}곳 보기` : "고른 곳이 없어요"}
             </button>
           </section>
         </div>
@@ -711,8 +717,8 @@ export function MapView({
         )}
         {isFollowing && allPlaces.length === 0 ? (
           <div className="flex flex-col items-start gap-2 pt-5 pb-1">
-            <span className="text-body font-bold">{following > 0 ? "팔로잉이 평가한 곳이 아직 없어요" : "아직 팔로우한 사람이 없어요"}</span>
-            <span className="text-meta text-muted">{following > 0 ? "팔로우한 사람이 공개한 평가만 보여요." : "취향이 비슷한 사람을 팔로우하면 그 사람의 평가가 지도에 모여요."}</span>
+            <span className="text-body font-bold">{following > 0 ? "팔로잉 지도가 아직 비어 있어요" : "아직 팔로우한 사람이 없어요"}</span>
+            <span className="text-meta text-muted">{following > 0 ? "팔로우한 사람이 공개한 평가와 리스트만 보여요" : "팔로우한 사람이 평가하고 리스트에 담은 곳이 지도에 모여요"}</span>
             <Link href="/people" className="mt-1 flex h-11 items-center rounded-full bg-brand-soft px-4 text-meta font-bold text-brand">
               사람 찾기
             </Link>
@@ -743,7 +749,7 @@ export function MapView({
               </button>
               <div className="flex items-center justify-between">
                 <span className="text-body font-bold">
-                  {!viewport ? `${shown.length}곳` : inView.length ? (isFollowing ? `${whoseLabel} 평가한 곳 ${inView.length}곳` : `이 화면에 ${inView.length}곳`) : isFollowing ? "이 화면에 팔로잉이 평가한 곳이 없어요" : "이 화면에 저장한 곳이 없어요"}
+                  {!viewport ? `${shown.length}곳` : inView.length ? (isFollowing ? `${whoseLabel} 고른 곳 ${inView.length}곳` : `이 화면에 ${inView.length}곳`) : isFollowing ? "이 화면에 팔로잉이 고른 곳이 없어요" : "이 화면에 저장한 곳이 없어요"}
                 </span>
                 <button type="button" onClick={() => setSnap(snap === "peek" ? "half" : "peek")} aria-expanded={listOpen} className="h-btn-m text-meta text-ink-2">
                   {listOpen ? "목록 닫기" : "목록 보기"}
@@ -777,9 +783,9 @@ export function MapView({
                     <PlaceThumb src={covers[p.placeId]} cuisine={p.cuisine} kind={p.kind} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-body font-semibold">{p.name}</span>
-                      <MetaLine items={[p.raters && ratersLine(p.raters), ...placeMeta(p)]} />
+                      <MetaLine items={[isFollowing && followingLine(p), ...placeMeta(p)]} />
                     </span>
-                    {p.raters && p.raters.length > 1 ? <span className="shrink-0 text-meta text-muted">{p.raters.length}명 평가</span> : <TierBadge tier={p.tier} />}
+                    {p.raters && p.raters.length > 1 ? <span className="shrink-0 text-meta text-muted">{p.raters.length}명 평가</span> : isListOnly(p) ? <span className="shrink-0 text-meta text-muted">리스트</span> : <TierBadge tier={p.tier} />}
                   </button>
                 </li>
               ))}
@@ -929,6 +935,8 @@ function FoundCard({ hit, onClose }: { hit: NewPlaceHit; onClose: () => void }) 
 }
 
 function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void }) {
+  const [picking, setPicking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-start justify-between gap-2">
@@ -949,29 +957,31 @@ function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void })
         </button>
       </div>
       {(place.note || place.alias) && <Memo text={place.note} alias={place.alias} source={place.noteSource} />}
+      {/* 주 행동은 리스트에 담기, 평가는 하고 싶은 사람만 — 회색 */}
       <div className="grid grid-cols-2 gap-2 pt-2">
-        {place.links[0] ? (
-          <MapAppLink link={place.links[0].url} className="flex h-btn-m items-center justify-center gap-2 rounded-btn-m border border-line-strong text-body text-ink">
-            <SourceMark source={place.links[0].source} />
-            {SOURCE_LABEL[place.links[0].source]}에서 보기
-          </MapAppLink>
-        ) : (
-          <span />
-        )}
-        <Link
-          href={`/rate/${place.placeId}?next=/map`}
-          className="flex h-btn-m items-center justify-center rounded-btn-m bg-brand text-body font-bold text-white raised-brand"
-        >
+        <button type="button" onClick={() => setPicking(true)} className="flex h-btn-m items-center justify-center rounded-btn-m bg-brand text-body font-bold text-white raised-brand">
+          리스트에 담기
+        </button>
+        <Link href={`/rate/${place.placeId}?next=/map`} className="flex h-btn-m items-center justify-center rounded-btn-m bg-surface text-body font-semibold text-ink">
           {["three", "two", "one", "notRecommended"].includes(place.tier) ? "평가 수정" : "평가하기"}
         </Link>
       </div>
+      {place.links[0] && (
+        <MapAppLink link={place.links[0].url} className="flex h-11 items-center justify-center gap-2 text-meta text-ink-2">
+          <SourceMark source={place.links[0].source} />
+          {SOURCE_LABEL[place.links[0].source]} 지도에서 보기
+        </MapAppLink>
+      )}
+      {picking && <ListPickSheet placeId={place.placeId} placeName={place.name} onClose={() => setPicking(false)} onDone={(m) => (setPicking(false), setNotice(m))} />}
+      {notice && <Toast message={notice} place="top" duration={2500} onClose={() => setNotice(null)} />}
     </div>
   );
 }
 
-// 팔로잉 지도 카드 — 누가 어떤 등급을 줬는지 (평균 없음), 장소 보기
+// 팔로잉 지도 카드 — 누가 어떤 등급을 줬는지 (평균 없음) · 누구 리스트에 있는지, 장소 보기
 function FollowingCard({ place, onClose }: { place: MapPlace; onClose: () => void }) {
   const raters = place.raters ?? [];
+  const listedBy = place.listedBy ?? [];
   const SHOW = 3;
   const [all, setAll] = useState(false);
   return (
@@ -1007,6 +1017,26 @@ function FollowingCard({ place, onClose }: { place: MapPlace; onClose: () => voi
         <button type="button" onClick={() => setAll(true)} className="flex h-11 items-center text-meta font-semibold text-ink-2">
           전체 {raters.length}명 보기
         </button>
+      )}
+      {/* 이 곳을 담은 팔로잉의 전체 공개 리스트 — 등급 없이 누구의 어느 리스트인지만 */}
+      {listedBy.length > 0 && (
+        <ul aria-label="담은 리스트" className="flex flex-col">
+          {listedBy.slice(0, SHOW).map((l) => (
+            <li key={l.listId}>
+              <Link href={`/l/${l.listId}`} className="flex h-11 items-center gap-2.5">
+                <Avatar name={l.nickname} size={24} userId={l.userId} />
+                <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                  <span className="shrink-0 text-body">{honor(l.nickname)} 리스트</span>
+                  <span className="min-w-0 truncate text-meta text-muted">{l.listName}</span>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-subtle">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </Link>
+            </li>
+          ))}
+          {listedBy.length > SHOW && <li className="flex h-9 items-center text-meta text-muted">리스트 {listedBy.length - SHOW}개 더</li>}
+        </ul>
       )}
       <Link
         href={`/p/${place.placeId}`}
