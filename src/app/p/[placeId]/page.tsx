@@ -22,7 +22,9 @@ import { regionOf } from "@/domain/region";
 import { getMyLists } from "@/features/lists/lists";
 import { getMyMedia, getMyRaterStanding, getOtherRatings, getPlace, ratingFilter, sourceLinks, type OtherRating } from "@/features/place/place";
 import { RatingFilterChips, ratingFilterHref } from "@/features/place/RatingFilter";
-import { isBareRating, ratingWhen } from "@/features/place/ratingRow";
+import { isBareRating, listOwnerFirst, ratingWhen } from "@/features/place/ratingRow";
+import { listOfOrigin } from "@/features/share/listOrigin";
+import { getListMeta } from "@/features/share/savedLists";
 import { PlaceBottomBar } from "@/features/place/PlaceBottomBar";
 import { MyRatingMenu } from "@/features/rating/MyRatingMenu";
 import { PlaceHeaderMap } from "@/features/place/PlaceHeaderMap";
@@ -154,8 +156,11 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
   const intent = me ? placeIntent(query.intent) : null;
   // 거르기는 로그인한 사람만 — 비회원은 전체 공개 평가 최근순 하나
   const filter = me ? ratingFilter(query.f) : null;
+  // 리스트에서 연 때(?from=l:<리스트>) — 그 리스트 주인 평가를 맨 위에 꼬리표와 함께
+  const fromList = listOfOrigin(query.from);
+  const from = fromList ? `l:${fromList}` : null;
   // 장소 id 만 있으면 되는 조회는 한 번에 — 차례로 기다리지 않게
-  const [place, mine, myMedia, { ratings: others, total }, lists, myVisits, covers, listed] = await Promise.all([
+  const [place, mine, myMedia, { ratings: rated, total }, lists, myVisits, covers, listed, listMeta] = await Promise.all([
     getPlace(supabase, placeId),
     me ? getSavedPlace(supabase, me, placeId) : null,
     me ? getMyMedia(supabase, me, placeId) : [],
@@ -164,7 +169,10 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
     me ? getMyVisits(supabase, placeId) : [],
     getPlaceCovers(supabase, [placeId]),
     me ? supabase.from("list_items").select("list_id, lists!inner(owner_id)").eq("place_id", placeId).eq("lists.owner_id", me) : { data: [] },
+    fromList ? getListMeta(supabase, fromList).catch(() => null) : null,
   ]);
+  const listOwnerId = listMeta?.ownerId ?? null;
+  const others = listOwnerFirst(rated, listOwnerId);
   if (!place) notFound();
   // 담기 시트에 '담김' 표시 — 내 리스트 것만
   const inLists = (listed.data ?? []).map((r) => r.list_id as string);
@@ -309,18 +317,18 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
                 <h2 className="text-section font-bold">평가 {total}</h2>
                 <span className="text-meta text-muted">최근 평가한 순</span>
               </div>
-              <RatingFilterChips placeId={place.id} current={filter} from={typeof query.from === "string" ? query.from : null} />
+              <RatingFilterChips placeId={place.id} current={filter} from={from} />
               {others.length === 0 && (
                 <div className="flex flex-col items-center gap-2 py-9 text-center">
                   <p className="text-body font-bold">{EMPTY[filter ?? "following"]}</p>
                   <p className="text-meta text-muted">이 가게를 평가한 사람 {total}명은 전체에서 볼 수 있어요</p>
-                  <Link href={ratingFilterHref(place.id, null, typeof query.from === "string" ? query.from : null)} replace scroll={false} className="mt-1.5 flex h-10 items-center rounded-full border border-line-strong px-4 text-meta font-semibold text-ink">
+                  <Link href={ratingFilterHref(place.id, null, from)} replace scroll={false} className="mt-1.5 flex h-10 items-center rounded-full border border-line-strong px-4 text-meta font-semibold text-ink">
                     전체 보기
                   </Link>
                 </div>
               )}
               {others.map((r) => (
-                <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
+                <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} listOwner={r.userId === listOwnerId} />
               ))}
             </>
           )}
@@ -331,7 +339,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
           <h2 className="text-section font-bold">평가</h2>
           {others.length === 0 && <p className="py-3 text-meta text-muted">아직 전체 공개된 평가가 없어요</p>}
           {others.map((r) => (
-            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon />
+            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon listOwner={r.userId === listOwnerId} />
           ))}
           <p className="pt-4 text-meta text-muted">로그인하고 팔로우한 사람의 평가도 확인하세요</p>
         </section>

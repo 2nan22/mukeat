@@ -51,6 +51,8 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
       if (res.error) return setMessage({ text: res.error, error: true });
       setSaved(true);
       setToast({ text: "리스트 탭에 저장했어요", view: true });
+      // 저장(서버 액션) 뒤 라우터가 옛 주소(?intent=)를 되살린다 — 라우터로 한 번 더 지움
+      router.replace(`/l/${list.id}`, { scroll: false });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 그릴 때 한 번
   }, []);

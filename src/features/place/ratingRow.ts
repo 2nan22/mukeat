@@ -11,3 +11,9 @@ export function ratingWhen(r: Pick<OtherRating, "visitedOn" | "ratedAt">, now = 
 export function isBareRating(r: Pick<OtherRating, "review" | "note" | "alias" | "media" | "menus" | "companions">, reaction: Pick<Reaction, "likes" | "comments"> | null): boolean {
   return !r.review && !r.note && !r.alias && r.media.length === 0 && r.menus.length === 0 && r.companions.length === 0 && !(reaction && (reaction.likes > 0 || reaction.comments > 0));
 }
+
+// 리스트에서 연 가게 — 리스트 주인 평가가 있으면 맨 위로, 나머지는 최근순 그대로
+export function listOwnerFirst<T extends { userId: string }>(rows: T[], ownerId: string | null): T[] {
+  const owner = ownerId ? rows.find((r) => r.userId === ownerId) : undefined;
+  return owner ? [owner, ...rows.filter((r) => r !== owner)] : rows;
+}

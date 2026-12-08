@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBareRating, ratingWhen } from "./ratingRow";
+import { isBareRating, listOwnerFirst, ratingWhen } from "./ratingRow";
 import { ratingFilter } from "./place";
 import { ratingFilterHref } from "./RatingFilter";
 
@@ -39,5 +39,16 @@ describe("평가 거르기 주소", () => {
     expect(ratingFilterHref(P, null, null)).toBe(`/p/${P}`);
     expect(ratingFilterHref(P, "media", null)).toBe(`/p/${P}?f=media`);
     expect(ratingFilterHref(P, "following", "l:22222222-2222-2222-2222-222222222222")).toBe(`/p/${P}?from=l%3A22222222-2222-2222-2222-222222222222&f=following`);
+  });
+});
+
+describe("리스트에서 연 가게", () => {
+  const rows = [{ userId: "a" }, { userId: "b" }, { userId: "c" }];
+  it("리스트 주인 평가를 맨 위로, 나머지 순서는 그대로", () => {
+    expect(listOwnerFirst(rows, "c").map((r) => r.userId)).toEqual(["c", "a", "b"]);
+  });
+  it("주인 평가가 없거나 리스트에서 온 게 아니면 그대로", () => {
+    expect(listOwnerFirst(rows, "z")).toBe(rows);
+    expect(listOwnerFirst(rows, null)).toBe(rows);
   });
 });
