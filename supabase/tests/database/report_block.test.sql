@@ -20,6 +20,13 @@ insert into public.follows (follower_id, followee_id) values
 insert into public.lists (id, owner_id, name, visibility) values ('a9300000-0000-0000-0000-0000000000a1', 'c1111111-1111-1111-1111-111111111111', '차단검사리스트', 'public');
 insert into public.meetups (id, host_id, purpose) values ('a9300000-0000-0000-0000-0000000000b1', 'c1111111-1111-1111-1111-111111111111', 'meal');
 
+-- 가게 화면 새 계정 조건(가입 7일 · 평가 5곳, 166) 밖으로 — 이 파일은 그 조건을 묻지 않는다
+update public.profiles set created_at = now() - interval '30 days' where id in ('c1111111-1111-1111-1111-111111111111', 'c2222222-2222-2222-2222-222222222222');
+insert into public.places (id, source, source_place_id, name, lat, lng, cuisine)
+  select gen_random_uuid(), 'kakao', 'rb-settle|' || u || '|' || g, '채움', 33.2, 126.5, 'korean'
+  from unnest(array['c1111111-1111-1111-1111-111111111111', 'c2222222-2222-2222-2222-222222222222']) u, generate_series(1, 5) g;
+insert into public.user_places (user_id, place_id, tier, visibility)
+  select split_part(p.source_place_id, '|', 2)::uuid, p.id, 'one', 'private' from public.places p where p.source_place_id like 'rb-settle|%';
 -- A 가 B 를 차단
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"c1111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
