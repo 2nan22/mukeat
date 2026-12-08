@@ -169,7 +169,8 @@ export function homeFeedSlots<T extends { media: { kind: string }[] }>(rows: T[]
 }
 
 export type Taste = { overlap: number; bothThree: number; similarity: number };
-export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number };
+// saveOverlap: 둘 다 저장한 곳(등급 상관없음) · reason: 점수에서 큰 항 — 가중치는 DB(taste_saves_172) 한 곳 (172)
+export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number; saveOverlap: number; reason: "rating" | "saved" };
 export type ProfileStats = { three: number; two: number; one: number; notRecommended: number; sponsored: number };
 export type ProfileList = { id: string; name: string; count: number };
 
@@ -183,13 +184,15 @@ export async function getTasteWith(supabase: SupabaseClient, other: string): Pro
 export async function getTasteMatches(supabase: SupabaseClient, limit = 10): Promise<TasteMatch[]> {
   const { data, error } = await supabase.rpc("taste_matches", { p_limit: limit });
   if (error) throw new SocialError("taste_matches", error.code);
-  return (data as { user_id: string; nickname: string; overlap: number; both_three: number; similarity: number; three_ratio: number }[]).map((r) => ({
+  return (data as { user_id: string; nickname: string; overlap: number; both_three: number; similarity: number; three_ratio: number; save_overlap: number; reason: string }[]).map((r) => ({
     userId: r.user_id,
     nickname: r.nickname,
     overlap: r.overlap,
     bothThree: r.both_three,
     similarity: Number(r.similarity),
     threeRatio: r.three_ratio,
+    saveOverlap: r.save_overlap,
+    reason: r.reason === "saved" ? "saved" : "rating",
   }));
 }
 

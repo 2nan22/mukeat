@@ -29,3 +29,9 @@ export function reasonText(reason: PersonReason, senderNickname: string | null):
   if (reason.kind === "area") return `${areaName(reason.area)} ${withObject(CUISINE_LABEL[reason.cuisine])} 많이 평가했어요`;
   return `내가 저장한 곳 ${reason.count}곳을 평가했어요`;
 }
+
+// 취향이 비슷한 사람 (172) — 점수에서 큰 항 하나만. 어느 항이 큰지는 DB 가 정한다(taste_matches.reason)
+export function matchReasonText(m: { reason: "rating" | "saved"; overlap: number; bothThree: number; saveOverlap: number }): string {
+  if (m.reason === "saved") return `내가 저장한 곳 ${m.saveOverlap}곳이 겹쳐요`;
+  return m.bothThree > 0 ? `같이 3숟가락 준 곳 ${m.bothThree}곳` : `같이 평가한 곳 ${m.overlap}곳`;
+}
