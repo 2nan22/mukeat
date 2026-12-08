@@ -12,7 +12,7 @@ import type { HomePoint } from "./myHome";
 const PADDING = [12, 24, 56, 24] as const;
 const noop = () => {};
 
-// 홈 맨 아래 내 지도 띠 96px — 제목 없이 이름표 '내 지도 N곳'. 화면에 들어올 때만 지도를 띄우고(SDK · 쿼터 아끼기),
+// 홈 위쪽 회색 줄 아래 내 지도 144px — 제목 없이 이름표 '내 지도 N곳'. 화면에 들어올 때만 지도를 띄우고(SDK · 쿼터 아끼기),
 // inert 로 만지거나 포커스가 들어가지 않게 — 띠 전체를 덮은 링크가 지금 보이는 자리 그대로 지도 탭으로
 // 처음 보이는 곳: 위치 권한을 이미 줬고 둘레 3km 에 내 장소가 있으면 지금 위치, 아니면 장소가 가장 많이 모인 동네
 export function HomeMapStrip({ points }: { points: HomePoint[] }) {
@@ -69,7 +69,7 @@ export function HomeMapStrip({ points }: { points: HomePoint[] }) {
 
   const count = `${points.length.toLocaleString("ko-KR")}곳`;
   return (
-    <div className="relative mx-5 h-24 overflow-hidden rounded-[16px] bg-map-land">
+    <div className="relative mx-5 h-36 overflow-hidden rounded-[16px] bg-map-land">
       <div ref={box} inert aria-hidden="true" className="absolute inset-0 isolate">
         {seen && <PlaceMap pins={pins} selectedId={null} onSelect={noop} padding={PADDING} cluster focus={focus} refit="hidden" me={me} quiet onViewChange={onView} />}
       </div>

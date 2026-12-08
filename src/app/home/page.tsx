@@ -29,8 +29,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const MY_LISTS = 10;
 
-// 홈 — 리스트가 주인공: 찾기 줄 · 알약 셋 · 알림 한 줄 · 회색 줄(다녀온 곳 기록하기 · 결산) › 팔로잉의 리스트(없으면 많이 저장된 리스트)
-// › 내 리스트 › 많이 저장된 리스트 › 팔로잉 새 평가 얼굴 줄 › 내 지도 띠. 섹션 사이 40 · 안 12, 주황 하나 · 검정 알약 하나
+// 홈 — 리스트가 주인공: 찾기 줄 · 알약 셋 · 알림 한 줄 · 회색 줄(다녀온 곳 기록하기 · 결산) › 내 지도(사용자 2026-12-09) › 팔로잉의 리스트(없으면 많이 저장된 리스트)
+// › 내 리스트 › 많이 저장된 리스트 › 팔로잉 새 평가 얼굴 줄. 섹션 사이 40 · 안 12, 주황 하나 · 검정 알약 하나
 export default function HomePage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
@@ -133,6 +133,7 @@ async function HomeContent() {
           )}
         </div>
 
+        <MyMap home={home} />
         {top}
         <MyListsRow lists={myLists.slice(0, MY_LISTS)} thumbs={thumbs} saved={saved} />
         {following.length > 0 && <RecentLists lists={popular.filter((l) => !following.some((f) => f.id === l.id))} covers={covers} />}
@@ -149,7 +150,6 @@ async function HomeContent() {
           </section>
         )}
 
-        <MyMap home={home} />
       </main>
       <div className="sticky bottom-0 z-30">
         {showRecap && <RecapFloat year={recapYear()} />}
