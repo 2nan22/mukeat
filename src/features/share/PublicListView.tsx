@@ -1,7 +1,8 @@
 "use client";
 
 import { useListSort } from "@/features/lists/ListSortBar";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { BackButton } from "@/components/BackButton";
 import { PlaceRow } from "@/components/ui/PlaceRow";
 import { CUISINE_LABEL } from "@/domain/cuisine";
@@ -11,6 +12,9 @@ import { addToWantToGo, setListSaved } from "./actions";
 import type { PublicList } from "./publicList";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { sharePath } from "./shareLinks";
+import { Toast } from "@/components/ui/Toast";
+import { takeIntent } from "@/features/auth/resumeIntent";
+import { placeFromList } from "./listOrigin";
 
 // save: 로그인한 남의 리스트일 때 — 리스트 저장 · 가게를 가고 싶은 곳으로 담기
 // seenAt: 저장해 둔 리스트를 마지막으로 본 때 — 그 뒤 담긴 곳에 '새로 추가'
@@ -19,16 +23,39 @@ type Save = { saved: boolean; savedPlaceIds: string[]; seenAt: string | null };
 // 아래 목록 시트가 없는 지도 — 위는 뒤로 버튼 자리만
 const SHARE_MAP_PADDING = [64, 36, 36, 36] as const;
 
-export function PublicListView({ list, signedIn = false, covers = {}, save = null }: { list: PublicList; signedIn?: boolean; covers?: Record<string, string>; save?: Save | null }) {
+// resume: 주소에 ?intent=savelist — 로그인 시트를 거쳐 돌아온 때만 저장을 이어 한다
+export function PublicListView({ list, signedIn = false, covers = {}, save = null, resume = false }: { list: PublicList; signedIn?: boolean; covers?: Record<string, string>; save?: Save | null; resume?: boolean }) {
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { shown, bar, distanceOf } = useListSort(list.places);
-  // 지도도 거른 곳만 — 거르면 남은 곳에 맞춰 다시 맞춘다
-  const pins = useMemo(() => shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: p.tier ?? "unrated" })), [shown]);
+  // 지도도 거른 곳만 — 거르면 남은 곳에 맞춰 다시 맞춘다 · 주인 평가가 안 보이는 곳은 등급 없는 흰 핀
+  const pins = useMemo(() => shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: p.tier })), [shown]);
   const [saved, setSaved] = useState(save?.saved ?? false);
   const [mine, setMine] = useState<string[]>(save?.savedPlaceIds ?? []);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; view?: boolean } | null>(null);
   const [pending, start] = useTransition();
+
+  // 한 번만 — 주소의 intent 는 먼저 지워 새로 고침 · 뒤로가기에 되풀이되지 않게. 남이 보낸 ?intent= 링크는 지우기만
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!resume || resumed.current) return;
+    resumed.current = true;
+    window.history.replaceState(window.history.state, "", `/l/${list.id}`);
+    if (!signedIn || !takeIntent(list.id, "savelist")) return;
+    // 내 리스트(save 없음)거나 이미 저장했으면 알림만
+    if (!save || save.saved) return start(() => setToast({ text: "이미 저장한 리스트예요" }));
+    start(async () => {
+      const res = await setListSaved(list.id, true);
+      if (res.error) return setMessage({ text: res.error, error: true });
+      setSaved(true);
+      setToast({ text: "리스트 탭에 저장했어요", view: true });
+      // 저장(서버 액션) 뒤 라우터가 옛 주소(?intent=)를 되살린다 — 라우터로 한 번 더 지움
+      router.replace(`/l/${list.id}`, { scroll: false });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 그릴 때 한 번
+  }, []);
   const remaining = list.places.filter((p) => !mine.includes(p.placeId));
 
   function add(ids: string[], key: string) {
@@ -78,10 +105,9 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
         {shown.map((p) => (
           <li key={p.placeId}>
             <PlaceRow
-              // 로그인한 사람은 장소 상세로, 아니면 지도에서 짚어 보기만
-              href={signedIn ? `/p/${p.placeId}` : undefined}
+              // 로그인 없이도 가게 화면까지 — 리스트에서 왔다는 표시로 주인 평가를 맨 위에
+              href={placeFromList(p.placeId, list.id)}
               thumb={covers[p.placeId]}
-              onClick={() => setSelectedId(p.placeId)}
               selected={p.placeId === selectedId}
               name={p.name}
               cuisine={p.cuisine}
@@ -89,8 +115,11 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
               meta={[distanceOf(p), CUISINE_LABEL[p.cuisine], p.categoryName, regionOf(p.address)].filter((v, i, a) => v && v !== "음식점" && a.indexOf(v) === i)}
               note={save?.seenAt && p.addedAt && new Date(p.addedAt) > new Date(save.seenAt) ? <span className="font-bold text-ink">새로 추가</span> : undefined}
               action={
-                save &&
-                (mine.includes(p.placeId) ? (
+                !save ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="shrink-0 text-subtle" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                ) : (mine.includes(p.placeId) ? (
                   // 이미 내 장소에 있음 — 누를 수 없는 표시
                   <span role="img" aria-label="내 장소에 있음" className="flex size-11 shrink-0 items-center justify-center text-ink">
                     {flag(true)}
@@ -138,6 +167,7 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
           </button>
         </div>
       )}
+      {toast && <Toast place="top" message={toast.text} action={toast.view ? "보기" : undefined} onAction={() => router.push("/lists")} onClose={() => setToast(null)} />}
     </>
   );
 }

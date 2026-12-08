@@ -15,6 +15,13 @@ export function placeIntent(value: unknown): PlaceIntent | null {
   return typeof value === "string" && (PLACE_INTENTS as readonly string[]).includes(value) ? (value as PlaceIntent) : null;
 }
 
+// 공유 리스트에서 누른 버튼 — 리스트 저장
+export type ListIntent = "savelist";
+export function listIntent(value: unknown): ListIntent | null {
+  return value === "savelist" ? value : null;
+}
+export type ResumeIntent = PlaceIntent | ListIntent;
+
 export const SIGNED_IN_HOME = "/home";
 export const SIGNED_OUT_HOME = "/";
 export const NICKNAME_SETUP = "/onboarding/nickname";

@@ -82,9 +82,10 @@ declare global {
 }
 
 // color: 리스트로 보기 — 리스트 색 핀(등급 숫자는 그대로) · text 는 그 색 위 글자색 · null 은 어느 리스트에도 없음(흰 빈 핀)
+// tier null: 남의 리스트에서 주인 평가가 안 보이는 곳 — 흰 원 + 검정 점(평가 전 숟가락으로 읽히지 않게)
 // order: 코스 순서 번호(1부터) — 등급 대신 주황 번호 핀 (84)
 // kind meet: 약속 만날 곳 — 검정 원 깃발, label 은 읽어 주기용 · 누를 수 없음 (88-2)
-export type Pin = { id: string; lat: number; lng: number; tier: Tier; kind?: "found" | "meet"; label?: string; color?: { bg: string; text: string } | null; order?: number };
+export type Pin = { id: string; lat: number; lng: number; tier: Tier | null; kind?: "found" | "meet"; label?: string; color?: { bg: string; text: string } | null; order?: number };
 export type MyLocation = { lat: number; lng: number; accuracy: number };
 // 배열의 칸이 모두 같은 값(같은 참조)인지
 function same(a: unknown[] | undefined, b: unknown[]): boolean {
@@ -181,13 +182,15 @@ function pinContent(p: Pin, selected: boolean, onClick: () => void): HTMLElement
   return p.order ? orderElement(p.order, selected, onClick, p.color) : pinElement(p.tier, selected, onClick, p.color);
 }
 
-function pinElement(tier: Tier, selected: boolean, onClick: () => void, color?: Pin["color"]): HTMLElement {
+function pinElement(tier: Tier | null, selected: boolean, onClick: () => void, color?: Pin["color"]): HTMLElement {
   const s: { size: number; bg: string; ring: string; text: string; label: string; dot?: string; icon?: { color: string } } =
-    color === null
-      ? { size: 14, bg: "#ffffff", ring: "#8a8e96", text: "#5b5f69", label: "" }
-      : color
-        ? { size: 20, bg: color.bg, ring: "#ffffff", text: color.text, label: NUMBER[tier] ?? "", dot: NUMBER[tier] ? undefined : color.text }
-        : PIN_STYLE[tier];
+    tier === null
+      ? { size: 18, bg: "#ffffff", ring: "#17181c", text: "#17181c", label: "", dot: "#17181c" }
+      : color === null
+        ? { size: 14, bg: "#ffffff", ring: "#8a8e96", text: "#5b5f69", label: "" }
+        : color
+          ? { size: 20, bg: color.bg, ring: "#ffffff", text: color.text, label: NUMBER[tier] ?? "", dot: NUMBER[tier] ? undefined : color.text }
+          : PIN_STYLE[tier];
   const size = selected ? s.size + 8 : s.size;
   // 빈 원 핀(평가 전)은 커져도 눈에 덜 띄어 검정 테두리로
   const ring = selected && tier === "unrated" ? "#17181c" : s.ring;
@@ -195,7 +198,7 @@ function pinElement(tier: Tier, selected: boolean, onClick: () => void, color?: 
   el.type = "button";
   el.setAttribute("aria-label", "장소 선택");
   el.style.cssText = "padding:0;border:0;background:none;cursor:pointer";
-  el.innerHTML = `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${s.bg};border:${selected ? 3 : 2}px solid ${ring};box-shadow:0 2px 8px rgba(0,0,0,.25);color:${s.text};font:700 11px/1 system-ui">${s.icon ? tierIconSvg(tier, Math.round(size * (tier === "wantToGo" ? 0.55 : 0.6)), s.icon.color) : s.dot ? `<span style="width:${Math.round(size / 3)}px;height:${Math.round(size / 3)}px;border-radius:50%;background:${s.dot}"></span>` : s.label}</span>`;
+  el.innerHTML = `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${s.bg};border:${selected ? 3 : 2}px solid ${ring};box-shadow:0 2px 8px rgba(0,0,0,.25);color:${s.text};font:700 11px/1 system-ui">${s.icon && tier ? tierIconSvg(tier, Math.round(size * (tier === "wantToGo" ? 0.55 : 0.6)), s.icon.color) : s.dot ? `<span style="width:${Math.round(size / 3)}px;height:${Math.round(size / 3)}px;border-radius:50%;background:${s.dot}"></span>` : s.label}</span>`;
   el.addEventListener("click", onClick);
   return el;
 }
@@ -205,8 +208,8 @@ const ME_COLOR = "#2f6fde";
 
 // 평가한 곳이 평가 전 · 가고 싶은 곳 핀에 묻히지 않게 등급 높은 순으로 위에
 const PIN_Z: Record<Tier, number> = { three: 400, two: 300, one: 250, notRecommended: 150, wantToGo: 120, unrated: 100 };
-function zOf(tier: Tier, selected: boolean): number {
-  return selected ? 1000 : PIN_Z[tier];
+function zOf(tier: Tier | null, selected: boolean): number {
+  return selected ? 1000 : PIN_Z[tier ?? "unrated"];
 }
 // 코스 번호 핀은 등급 핀 위 · 앞 번호가 위 — 고르거나 강조해도 같은 규칙 (84 검토)
 function pinZ(p: Pin, selected: boolean): number {
