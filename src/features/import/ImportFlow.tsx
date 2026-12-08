@@ -17,12 +17,17 @@ import {
 } from "./importMode";
 import type { ImportResult } from "./saveImportedList";
 import { TierBadge } from "@/components/ui/TierBadge";
-import { tierFromDb } from "@/domain/tier";
+import { TIER_LABEL, tierFromDb } from "@/domain/tier";
 import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "@/features/rating/rating";
 import { ImportModeSheet, isRatedMode, type RowChoice } from "./ImportModeSheet";
 import { NoteVisibilityPicker } from "@/features/rating/NoteVisibilityPicker";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MyCharacter } from "@/features/growth/MyCharacter";
+import type { Sender } from "@/features/people/onboardingPeople";
+import { PeopleToFollow } from "@/features/people/PeopleToFollow";
+import { SenderCard } from "@/features/people/SenderCard";
+import { loadImportFollowUps, type ImportFollowUps } from "./followUpActions";
+import { RatePicks } from "./RatePicks";
 
 const VISIBILITY_LABEL: Record<RatingVisibility, string> = { private: "비공개", followers: "팔로워 공개", public: "전체 공개" };
 
@@ -44,7 +49,14 @@ function isRow(v: unknown): v is Row {
 const ERROR_TEXT = "text-danger";
 
 // initialLink: 앱 공유 시트에서 넘어온 링크 — 바로 확인한다 · helpOpen: 링크 찾는 법을 펼친 채로 (처음 가입)
-export function ImportFlow({ initialLink = "", helpOpen = false, defaultVisibility = null }: { initialLink?: string; helpOpen?: boolean; defaultVisibility?: RatingVisibility | null } = {}) {
+// suggestPeople: 끝 화면에 팔로우할 사람(가입 직후) · sender: 링크로 가입했으면 보낸 사람 (163)
+export function ImportFlow({
+  initialLink = "",
+  helpOpen = false,
+  defaultVisibility = null,
+  suggestPeople = false,
+  sender = null,
+}: { initialLink?: string; helpOpen?: boolean; defaultVisibility?: RatingVisibility | null; suggestPeople?: boolean; sender?: Sender | null } = {}) {
   // 담은 리스트는 이 기기에 남긴다 — 앱을 오가거나 공유로 다시 들어와도 이어서 담기
   const [draft, setRows] = useImportDraft(isRow);
   // 가져오는 동안 · 끝난 뒤 보여 줄 목록 (담아 둔 목록은 가져오기를 시작하면 비운다)
@@ -94,7 +106,7 @@ export function ImportFlow({ initialLink = "", helpOpen = false, defaultVisibili
       setStatus({});
       setPhase("select");
     };
-    return <ImportDone rows={rows} status={status} onRestart={restart} />;
+    return <ImportDone rows={rows} status={status} onRestart={restart} sender={sender} suggestPeople={suggestPeople} />;
   }
   if (phase === "running") return <ImportRunning rows={rows} status={status} total={total} />;
 
@@ -542,7 +554,8 @@ function StatusIcon({ state }: { state: RowStatus["state"] }) {
   );
 }
 
-function ImportDone({ rows, status, onRestart }: { rows: Row[]; status: Record<string, RowStatus>; onRestart: () => void }) {
+// 가져오기 끝 (163) — 머리 한 줄 › 링크로 왔으면 보낸 사람 › 실패한 리스트 › 바로 숟가락 › 팔로우할 사람(가입 직후만) › 주황 '홈으로' 하나
+function ImportDone({ rows, status, onRestart, sender, suggestPeople }: { rows: Row[]; status: Record<string, RowStatus>; onRestart: () => void; sender: Sender | null; suggestPeople: boolean }) {
   const finished = rows.flatMap((row) => {
     const s = status[row.listId];
     return s?.state === "done" ? [{ row, result: s.result }] : [];
@@ -557,89 +570,80 @@ function ImportDone({ rows, status, onRestart }: { rows: Row[]; status: Record<s
   const unavailable = finished.reduce((sum, f) => sum + f.result.unavailable, 0);
   // 하나도 못 가져왔으면 성공처럼 보이지 않게
   const allFailed = finished.length === 0 && failed.length > 0;
-  const unratedAdded = finished.filter((f) => f.row.mode.kind === "plain").reduce((sum, f) => sum + f.result.added, 0);
+  const newUnrated = finished.flatMap((f) => f.result.newUnratedIds ?? []);
 
-  const groups = new Map<string, { mode: ImportMode; count: number; names: string[] }>();
+  // 방식별 곳 수 — 리스트 이름 목록 대신 한 줄
+  const groups = new Map<string, { label: string; count: number }>();
   for (const { row, result } of finished) {
     const key = modeToValue(row.mode);
-    const g = groups.get(key) ?? { mode: row.mode, count: 0, names: [] };
+    const g = groups.get(key) ?? { label: row.mode.kind === "plain" ? "평가 전" : TIER_LABEL[tierFromDb(row.mode.tier)], count: 0 };
     g.count += result.added + result.alreadySaved;
-    g.names.push(row.name);
     groups.set(key, g);
   }
 
+  const people = suggestPeople || sender !== null;
+  const [followUps, setFollowUps] = useState<ImportFollowUps | { error: string } | null>(null);
+  useEffect(() => {
+    if (allFailed) return;
+    let live = true;
+    loadImportFollowUps(newUnrated, people).then((got) => live && setFollowUps(got));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 끝난 화면을 열 때 한 번
+  }, []);
+  const ready = followUps && !("error" in followUps) ? followUps : null;
+
   return (
-    <div className="flex flex-1 flex-col">
-      <section className="flex flex-col items-start gap-3 px-5 pt-6 pb-7">
+    <div data-import-done className="flex flex-1 flex-col">
+      <section className="flex items-center gap-3 px-5 pt-6 pb-5">
         {/* 가져오기를 끝낸 화면 — 체크 대신 내 캐릭터 (133) */}
-        {!allFailed && <MyCharacter size={80} />}
-        <h2 className="mt-2 text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 가져왔어요` : rated > 0 ? `${rated}곳에 등급을 매겼어요` : "새로 가져올 곳이 없어요"}</h2>
-        {already > 0 && <p className="text-body leading-normal text-ink-2">{rated > 0 ? `이미 있는 ${already}곳 중 ${rated}곳에 등급을 매겼어요.` : `이미 있는 ${already}곳은 건너뛰었어요.`}</p>}
+        {!allFailed && <MyCharacter size={56} />}
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="text-title font-bold tracking-tight">{allFailed ? "가져오지 못했어요" : added > 0 ? `${added}곳을 가져왔어요` : rated > 0 ? `${rated}곳에 등급을 매겼어요` : "새로 가져올 곳이 없어요"}</h2>
+          {groups.size > 0 && <MetaLine items={[...groups.values()].map((g) => `${g.label} ${g.count}곳`)} />}
+          {already > 0 && <span className="text-meta text-muted">{rated > 0 ? `이미 있는 ${already}곳 중 ${rated}곳에 등급을 매겼어요` : `이미 있는 ${already}곳은 건너뛰었어요`}</span>}
+        </span>
       </section>
 
-      {groups.size > 0 && (
-        <ul className="mx-5 rounded-btn-l border border-line px-4 py-1">
-          {[...groups.values()].map((g) => (
-            <li key={modeToValue(g.mode)} className="flex min-h-12 items-center justify-between gap-3 border-b border-line last:border-b-0">
-              {g.mode.kind === "plain" ? (
-                <span className="flex min-w-0 flex-col gap-0.5 py-2">
-                  <span className="text-body">평가 전</span>
-                  <MetaLine items={[`리스트 ${g.names.length}개`, g.names.join(", ")]} />
-                </span>
-              ) : (
-                <ModeChip mode={g.mode} />
-              )}
-              <span className="text-body font-bold">{g.count}곳</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="flex flex-col gap-8 pb-6">
+        {sender && <SenderCard sender={sender} />}
 
-      {unavailable > 0 && (
-        <p className="mx-5 mt-4 rounded-btn-l bg-surface px-4 py-3.5 text-meta leading-normal text-ink-2">
-          {unavailable}곳은 폐업했을 수 있어요
-        </p>
-      )}
+        {(unavailable > 0 || failed.length > 0) && (
+          <div className="flex flex-col gap-3 px-5">
+            {unavailable > 0 && <p className="rounded-btn-l bg-surface px-4 py-3.5 text-meta leading-normal text-ink-2">{unavailable}곳은 폐업했을 수 있어요</p>}
+            {failed.length > 0 && (
+              <section className="flex flex-col gap-1 rounded-btn-l border border-line px-4 py-3">
+                <h3 className="text-body font-bold">가져오지 못한 리스트</h3>
+                <p className="text-meta text-muted">목록에 남겨 뒀어요</p>
+                {failed.map(({ row, error }) => (
+                  <p key={row.listId} className="flex flex-col text-meta leading-normal">
+                    <span>{row.name}</span>
+                    <span className={ERROR_TEXT}>{error}</span>
+                  </p>
+                ))}
+              </section>
+            )}
+          </div>
+        )}
 
-      {unratedAdded > 0 && (
-        <div className="mx-5 mt-4 flex flex-col gap-1 rounded-btn-l bg-surface px-4 py-3.5">
-          <span className="text-body font-bold">평가 전 {unratedAdded}곳이 있어요</span>
-          <span className="text-meta leading-normal text-muted">
-            등급만 고르면 돼요. 나중에 이어서 해도 돼요
-          </span>
-        </div>
-      )}
-
-      {failed.length > 0 && (
-        <section className="mx-5 mt-4 flex flex-col gap-1 rounded-btn-l border border-line px-4 py-3">
-          <h3 className="text-body font-bold">가져오지 못한 리스트</h3>
-          <p className="text-meta text-muted">목록에 남겨 뒀어요</p>
-          {failed.map(({ row, error }) => (
-            <p key={row.listId} className="flex flex-col text-meta leading-normal">
-              <span>{row.name}</span>
-              <span className={ERROR_TEXT}>{error}</span>
-            </p>
-          ))}
-        </section>
-      )}
-
-      <div className="flex-1" />
-      <div className="flex flex-col gap-2 px-5 pt-3 pb-5">
-        {unratedAdded > 0 ? (
-          <>
-            <Link href="/rate" className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
-              빠르게 평가하기
-            </Link>
-            <Link href="/home" className="flex h-btn-m items-center justify-center rounded-btn-m text-body text-ink-2">
-              나중에 할게요
-            </Link>
-          </>
-        ) : (
-          <Link href="/home" className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
-            홈으로
+        {ready && ready.picks.length > 0 && <RatePicks picks={ready.picks} unrated={ready.unrated} defaultVisibility={ready.defaultVisibility} />}
+        {/* 끝 화면 조회가 안 되면 빠르게 평가하기로만 잇는다 */}
+        {followUps && "error" in followUps && newUnrated.length > 0 && (
+          <Link href="/rate" className="mx-5 flex h-11 items-center text-meta font-semibold text-ink">
+            평가 전 {newUnrated.length}곳 빠르게 평가하기
           </Link>
         )}
-        <button type="button" onClick={onRestart} className="h-btn-m rounded-btn-m text-body text-ink-2">
+
+        {ready?.people && <PeopleToFollow people={ready.people} senderNickname={sender?.nickname ?? null} me={ready.me} />}
+      </div>
+
+      <div className="flex-1" />
+      <div className="sticky bottom-0 z-10 flex flex-col gap-1 bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <Link href="/home" className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
+          홈으로
+        </Link>
+        <button type="button" onClick={onRestart} className="h-btn-m rounded-btn-m text-meta text-ink-2">
           {failed.length > 0 ? "다시 시도" : "리스트 더 가져오기"}
         </button>
       </div>

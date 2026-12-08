@@ -5,6 +5,7 @@ import { SourceMark } from "@/components/brand/BrandLogo";
 import { countImportSources } from "@/features/import/importSources";
 import { ImportFlow } from "@/features/import/ImportFlow";
 import { getMyDefaultVisibility } from "@/features/profile/flags";
+import { senderFromCookie } from "@/features/people/onboardingPeople";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TEXT_IMPORT_ENABLED } from "@/features/textImport/enabled";
 
@@ -75,7 +76,11 @@ function SourcesRow({ count }: { count?: number }) {
 }
 
 // 앱 공유 시트로 들어온 링크(?link=)는 바로 확인 · 등급 공개 범위는 계정 기본값으로 미리 골라 둠 (87)
+// 링크로 가입한 사람(가입 콜백 쿠키)은 이 화면 끝에서도 보낸 사람 · 팔로우할 사람 (163, 가입 뒤 그 리스트부터 보고 홈에서 가져오기로 옴)
 async function SharedLink({ searchParams }: { searchParams: Promise<{ link?: string | string[] }> }) {
-  const [{ link }, defaultVisibility] = await Promise.all([searchParams, createSupabaseServerClient().then(getMyDefaultVisibility)]);
-  return <ImportFlow initialLink={typeof link === "string" ? link.slice(0, 500) : ""} defaultVisibility={defaultVisibility} />;
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const me = data?.claims?.sub;
+  const [{ link }, defaultVisibility, sender] = await Promise.all([searchParams, getMyDefaultVisibility(supabase), me ? senderFromCookie(supabase, me) : Promise.resolve(null)]);
+  return <ImportFlow initialLink={typeof link === "string" ? link.slice(0, 500) : ""} defaultVisibility={defaultVisibility} sender={sender} />;
 }

@@ -4,17 +4,20 @@ import { useState } from "react";
 import { Toast } from "./Toast";
 
 // icon 앱 머리 오른쪽 · float 사진이나 지도 위 흰 원 · bar 본문 안 글자 버튼 · tile 아이콘 아래 글자 칸(가게 상세 버튼 줄, 116)
-type Variant = "icon" | "float" | "bar" | "tile";
+// outline 테두리 글자 버튼(가져오기 끝 빈 상태 '내 프로필 보내기', 163)
+type Variant = "icon" | "float" | "bar" | "tile" | "outline";
 
 const SHAPE: Record<Variant, { className: string; size: number; stroke: number }> = {
   icon: { className: "flex size-11 shrink-0 items-center justify-center", size: 22, stroke: 1.8 },
   float: { className: "flex size-11 shrink-0 items-center justify-center rounded-full bg-white shadow-float", size: 20, stroke: 1.6 },
   tile: { className: "flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-surface text-meta font-semibold text-ink", size: 20, stroke: 1.8 },
   bar: { className: "flex h-btn-m flex-1 items-center justify-center gap-1.5 rounded-btn-m bg-surface text-body font-semibold text-ink", size: 16, stroke: 1.8 },
+  outline: { className: "flex h-btn-m flex-1 items-center justify-center gap-1.5 rounded-btn-m border border-line-strong bg-white text-meta font-semibold text-ink", size: 15, stroke: 1.8 },
 };
 
 // 공유는 이 버튼 하나로 — 휴대폰은 시스템 공유 창, 없으면 링크 복사 뒤 알림
-export function ShareButton({ path, title, variant = "icon", label = "공유", className = "" }: { path: string; title: string; variant?: Variant; label?: string; className?: string }) {
+// text: bar · outline 버튼 글자
+export function ShareButton({ path, title, variant = "icon", label = "공유", text, className = "" }: { path: string; title: string; variant?: Variant; label?: string; text?: string; className?: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const shape = SHAPE[variant];
 
@@ -39,11 +42,12 @@ export function ShareButton({ path, title, variant = "icon", label = "공유", c
 
   return (
     <>
-      <button type="button" onClick={share} aria-label={variant === "bar" || variant === "tile" ? undefined : label} className={`${shape.className} ${className}`}>
+      <button type="button" onClick={share} aria-label={variant === "bar" || variant === "tile" || variant === "outline" ? undefined : label} className={`${shape.className} ${className}`}>
         <svg width={shape.size} height={shape.size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={shape.stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" />
         </svg>
-        {variant === "bar" && "공유하기"}
+        {variant === "bar" && (text ?? "공유하기")}
+        {variant === "outline" && (text ?? label)}
         {variant === "tile" && "공유"}
       </button>
       {/* 아래 고정 버튼을 가리지 않게 위에 */}
