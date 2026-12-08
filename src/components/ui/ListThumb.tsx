@@ -12,12 +12,12 @@ export function topCuisines(items: { cuisine: Cuisine }[]): Cuisine[] {
   return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
 }
 
-// 리스트 썸네일 — thumb: 목록 줄 64px · card: 홈 카드(가로 꽉 참 · 개수 표시)
+// 리스트 썸네일 — thumb: 목록 줄 64px · card: 홈 카드(가로 꽉 참 · 개수 표시, frame 으로 높이 · 모서리를 바꿈)
 // 사진 4장 이상: 2×2 사진 · 일부만: 사진 먼저, 남는 칸은 많이 담긴 업종 아이콘 · 사진 없음: 업종 아이콘 두 개 겹치기
-export function ListThumb({ photos, cuisines, size = "thumb", count }: { photos: string[]; cuisines: Cuisine[]; size?: "thumb" | "card"; count?: number }) {
+export function ListThumb({ photos, cuisines, size = "thumb", count, frame = "h-28 rounded-[14px]" }: { photos: string[]; cuisines: Cuisine[]; size?: "thumb" | "card"; count?: number; frame?: string }) {
   const top = cuisines.length ? cuisines : (["other"] as Cuisine[]);
   const card = size === "card";
-  const box = card ? "relative h-28 w-full rounded-[14px]" : "relative size-16 shrink-0 rounded-[10px]";
+  const box = card ? `relative w-full ${frame}` : "relative size-16 shrink-0 rounded-[10px]";
   const badge = card && count !== undefined && (
     <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-caption font-semibold text-ink">{count}곳</span>
   );

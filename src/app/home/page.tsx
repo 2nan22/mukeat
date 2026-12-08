@@ -11,8 +11,12 @@ import { ListSkeleton } from "@/components/ui/Skeleton";
 import { BottomNav } from "@/components/BottomNav";
 import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { needsAgreement } from "@/features/legal/legal";
-import { MatchRow, NoticeLines, PeopleRow, RatingRow, RatingTile, ToolShelf } from "@/features/home/HomeE2";
-import { MyListsRow, RecentLists } from "@/features/home/HomeLists";
+import { cookies } from "next/headers";
+import { Chevron, MatchRow, NoticeLine, PeopleRow, ToolShelf } from "@/features/home/HomeE2";
+import { FollowingListsRow, MyListsRow, RecentLists } from "@/features/home/HomeLists";
+import { getFollowingLists, type FollowingList } from "@/features/home/followingLists";
+import { RateNudge } from "@/features/home/RateNudge";
+import { RATE_NUDGE_COOKIE } from "@/features/home/rateNudgeCookie";
 import { SectionHead } from "@/features/home/HomeSections";
 import { MyMap } from "@/features/home/MyHomeSections";
 import { getMyHome } from "@/features/home/myHome";
@@ -20,14 +24,13 @@ import { getPlaceCovers } from "@/features/place/covers";
 import { getHomeMeetup, homeNotices, homeTools } from "@/features/home/homeMeetup";
 import { countMyTiers, getMyListThumbs, getMyLists } from "@/features/lists/lists";
 import { getMySavedLists } from "@/features/share/savedLists";
-import { dateLabel } from "@/features/social/RatingCard";
-import { getFeed, getFollowCounts, getPopularPublicLists, getTasteMatches } from "@/features/social/social";
+import { getFeed, getFollowCounts, getPopularPublicLists, getTasteMatches, type TasteMatch } from "@/features/social/social";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const MY_LISTS = 10;
 
-// 홈 (128 A안, 96 E2 를 바꿈) — 도구 선반(찾기 줄 · 네 칸 · 알림 줄) › 팔로잉 새 평가 › 내 리스트 › 내 지도 › 많이 저장된 리스트
-// 도구는 위에 한 덩어리, 피드는 제목 아래 끊김 없이 — 피드 사이에 버튼을 끼우지 않는다
+// 홈 — 리스트가 주인공: 찾기 줄 · 알약 셋 · 알림 한 줄 · 회색 줄(다녀온 곳 기록하기 · 결산) › 팔로잉의 리스트(없으면 많이 저장된 리스트)
+// › 내 리스트 › 많이 저장된 리스트 › 팔로잉 새 평가 얼굴 줄 › 내 지도 띠. 섹션 사이 40 · 안 12, 주황 하나 · 검정 알약 하나
 export default function HomePage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
@@ -55,11 +58,13 @@ async function HomeContent() {
   if (!me) redirect(SIGNED_OUT_HOME);
   const requestNow = new Date(feedAsOf()).getTime();
   // 프로필 확인과 화면 데이터를 한 번에 — 차례로 기다리지 않게 (리다이렉트면 결과는 버린다)
-  const [profile, feed, [counts, matches], { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, lists] = await Promise.all([
+  const [profile, feed, [counts, matches, following], { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, popular, jar] = await Promise.all([
     getMyProfileFlags(supabase),
-    getFeed(supabase, { homeSlots: true }),
-    // 취향 비슷한 사람은 팔로잉 0명일 때만 보여 그때만 조회 (155, 3차 QA T17)
-    getFollowCounts(supabase, me).then(async (c) => [c, c.following > 0 ? [] : await getTasteMatches(supabase, 10)] as const),
+    getFeed(supabase, { faces: true }),
+    // 팔로잉이 있으면 팔로잉의 리스트, 없으면 팔로우할 사람 — 쓰는 쪽만 조회
+    getFollowCounts(supabase, me).then(async (c) =>
+      c.following > 0 ? ([c, [] as TasteMatch[], await getFollowingLists(supabase, 6)] as const) : ([c, await getTasteMatches(supabase, 10), [] as FollowingList[]] as const),
+    ),
     supabase.from("visit_members").select("id", { count: "exact", head: true }).eq("user_id", me).eq("status", "invited"),
     getHomeMeetup(supabase, me, requestNow),
     countMyTiers(supabase, me),
@@ -68,16 +73,16 @@ async function HomeContent() {
       if (ok) await supabase.rpc("claim_recap_notice");
       return ok;
     }),
-    // 아래 — 내 리스트(만든 것 · 저장한 것) · 내 지도 · 많이 저장된 리스트 (128)
     getMyHome(supabase, me),
     getMyLists(supabase, me),
     getMySavedLists(supabase),
     getPopularPublicLists(supabase, 6),
+    cookies(),
   ]);
-  // 리스트 카드 사진 — 내 리스트 썸네일과 많이 저장된 리스트 사진을 함께
+  // 리스트 카드 사진 — 내 리스트 썸네일과 팔로잉 · 많이 저장된 리스트 사진을 함께
   const [thumbs, coverMap] = await Promise.all([
     getMyListThumbs(supabase, myLists.slice(0, MY_LISTS).map((l) => l.id)),
-    getPlaceCovers(supabase, lists.flatMap((l) => l.points.map((p) => p.placeId))),
+    getPlaceCovers(supabase, [...following, ...popular].flatMap((l) => l.points.map((p) => p.placeId))),
   ]);
   const covers = Object.fromEntries([...coverMap].map(([id, c]) => [id, c.url]));
   // 프로필이 없으면 지워진 계정의 로그인이 남은 것 — 반복 대신 로그아웃
@@ -90,23 +95,22 @@ async function HomeContent() {
   const total = Object.values(tiers).reduce((n, c) => n + c, 0);
   // 저장한 곳이 하나도 없으면 첫 행동은 가져오기 — 주 버튼(주황)은 이 카드 하나로
   const empty = total === 0;
+  const unrated = tiers.unrated ?? 0;
+  const nudge = unrated > 0 && !jar.has(RATE_NUDGE_COOKIE);
   const notices = homeNotices({ meetup, visitTags: visitTags ?? 0, now });
-  // 큰 칸은 사진이 있는 최근 평가 먼저, 없으면 가장 최근 평가 · 나머지 둘은 줄로
-  // 사진은 이 셋만 서명해 받았다(homeFeedSlots) — 고르는 기준이 같아 결과는 같다
-  const big = feed.find((r) => r.media.some((m) => m.kind === "image")) ?? feed[0] ?? null;
-  const more = feed.filter((r) => r !== big).slice(0, 2);
-  const date = (r: (typeof feed)[number]) => (r.visitedOn ? `${dateLabel(r.visitedOn)} 방문` : dateLabel(r.ratedAt));
-  const following = counts.following > 0;
+  const follows = counts.following > 0;
+  // 팔로잉의 리스트가 없으면 많이 저장된 리스트가 맨 위로 올라오고 아래에서는 빠진다
+  const top = following.length > 0 ? <FollowingListsRow lists={following} covers={covers} /> : <RecentLists lists={popular} covers={covers} />;
 
   return (
     <>
-      <main className="flex flex-1 flex-col gap-8 pt-1 pb-10">
+      <main className="flex flex-1 flex-col gap-10 pt-1 pb-10">
         <div className="flex flex-col gap-3">
           {empty && (
             <section className="mx-5 flex flex-col gap-3 rounded-[20px] border border-line p-5">
               <span className="flex flex-col gap-1">
-                <span className="text-[20px] font-bold tracking-tight">저장해 둔 맛집부터 가져와요</span>
-                <span className="text-meta text-ink-2">네이버 지도나 카카오맵 리스트를 붙이면 지도가 바로 채워져요</span>
+                <span className="text-[20px] leading-[1.3] font-bold tracking-[-0.02em]">저장해 둔 맛집부터 가져와요</span>
+                <span className="text-meta text-muted">네이버 지도나 카카오맵 리스트를 붙이면 지도가 바로 채워져요</span>
               </span>
               <Link href="/import" className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
                 저장한 맛집 가져오기
@@ -114,26 +118,38 @@ async function HomeContent() {
             </section>
           )}
           <ToolShelf tools={homeTools({ empty })} />
-          <NoticeLines notices={notices} />
-        </div>
-
-        <section className="flex flex-col gap-3">
-          {following ? <SectionHead title="팔로잉 새 평가" more="/feed" moreLabel="피드 보기" /> : <SectionHead title="팔로우할 사람" more="/people" moreLabel="사람 찾기" />}
-          {following ? <PeopleRow ratings={feed} now={now} /> : <MatchRow matches={matches} />}
-          {big && <RatingTile rating={big} date={date(big)} />}
-          {following && !big && <p className="px-5 text-meta text-muted">팔로잉의 새 평가가 아직 없어요</p>}
-          {more.length > 0 && (
-            <div className="flex flex-col px-5">
-              {more.map((r) => (
-                <RatingRow key={`${r.ownerId}:${r.placeId}`} rating={r} />
-              ))}
+          <NoticeLine notices={notices} />
+          {(nudge || showRecap) && (
+            <div className="flex flex-col gap-2">
+              {nudge && <RateNudge unrated={unrated} />}
+              {showRecap && (
+                <Link href="/my/recap" className="mx-5 flex min-h-[52px] items-center gap-2 rounded-[14px] bg-surface px-4">
+                  <span className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.015em]">{recapYear()} 먹킷 결산</span>
+                  <span className="shrink-0 text-meta text-muted">보기</span>
+                  <Chevron />
+                </Link>
+              )}
             </div>
           )}
-        </section>
+        </div>
 
+        {top}
         <MyListsRow lists={myLists.slice(0, MY_LISTS)} thumbs={thumbs} saved={saved} />
-        <MyMap home={home} tiers={tiers} />
-        <RecentLists lists={lists} covers={covers} />
+        {following.length > 0 && <RecentLists lists={popular} covers={covers} />}
+
+        {follows ? (
+          <section className="flex flex-col gap-3">
+            <SectionHead title="팔로잉 새 평가" more="/feed" moreLabel="피드 보기" />
+            {feed.length > 0 ? <PeopleRow ratings={feed} now={now} /> : <p className="px-5 text-meta text-muted">팔로잉의 새 평가가 아직 없어요</p>}
+          </section>
+        ) : (
+          <section className="flex flex-col gap-3">
+            <SectionHead title="팔로우할 사람" sub="내가 저장한 곳이 겹치는 사람이에요" more="/people" moreLabel="사람 찾기" />
+            <MatchRow matches={matches} />
+          </section>
+        )}
+
+        <MyMap home={home} />
       </main>
       <div className="sticky bottom-0 z-30">
         {showRecap && <RecapFloat year={recapYear()} />}
