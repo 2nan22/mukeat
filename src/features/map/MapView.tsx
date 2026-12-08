@@ -27,6 +27,8 @@ import { LoaderBubble } from "@/components/ui/EatingLoader";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MapAppLink } from "@/components/ui/MapAppLink";
 import { navStart } from "@/lib/nav/navStart";
+import { Toast } from "@/components/ui/Toast";
+import { ListPickSheet } from "@/features/place/ListPickSheet";
 
 const TIER_FILTERS: Tier[] = ["three", "two", "one", "notRecommended", "wantToGo", "unrated"];
 // 팔로잉 지도는 평가한 곳만이라 평가 등급만
@@ -929,6 +931,8 @@ function FoundCard({ hit, onClose }: { hit: NewPlaceHit; onClose: () => void }) 
 }
 
 function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void }) {
+  const [picking, setPicking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-start justify-between gap-2">
@@ -949,22 +953,23 @@ function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void })
         </button>
       </div>
       {(place.note || place.alias) && <Memo text={place.note} alias={place.alias} source={place.noteSource} />}
+      {/* 주 행동은 리스트에 담기, 평가는 하고 싶은 사람만 — 회색 */}
       <div className="grid grid-cols-2 gap-2 pt-2">
-        {place.links[0] ? (
-          <MapAppLink link={place.links[0].url} className="flex h-btn-m items-center justify-center gap-2 rounded-btn-m border border-line-strong text-body text-ink">
-            <SourceMark source={place.links[0].source} />
-            {SOURCE_LABEL[place.links[0].source]}에서 보기
-          </MapAppLink>
-        ) : (
-          <span />
-        )}
-        <Link
-          href={`/rate/${place.placeId}?next=/map`}
-          className="flex h-btn-m items-center justify-center rounded-btn-m bg-brand text-body font-bold text-white raised-brand"
-        >
+        <button type="button" onClick={() => setPicking(true)} className="flex h-btn-m items-center justify-center rounded-btn-m bg-brand text-body font-bold text-white raised-brand">
+          리스트에 담기
+        </button>
+        <Link href={`/rate/${place.placeId}?next=/map`} className="flex h-btn-m items-center justify-center rounded-btn-m bg-surface text-body font-semibold text-ink">
           {["three", "two", "one", "notRecommended"].includes(place.tier) ? "평가 수정" : "평가하기"}
         </Link>
       </div>
+      {place.links[0] && (
+        <MapAppLink link={place.links[0].url} className="flex h-11 items-center justify-center gap-2 text-meta text-ink-2">
+          <SourceMark source={place.links[0].source} />
+          {SOURCE_LABEL[place.links[0].source]} 지도에서 보기
+        </MapAppLink>
+      )}
+      {picking && <ListPickSheet placeId={place.placeId} placeName={place.name} onClose={() => setPicking(false)} onDone={(m) => (setPicking(false), setNotice(m))} />}
+      {notice && <Toast message={notice} place="top" duration={2500} onClose={() => setNotice(null)} />}
     </div>
   );
 }
