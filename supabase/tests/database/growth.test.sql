@@ -1,7 +1,7 @@
 -- 키우는 캐릭터 점수 — 지금 기록에서 다시 계산: 협찬 · 숨김 제외, 지우면 빠짐, 남은 못 봄
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(12);
 
 insert into auth.users (id, email) values
   ('e9111111-1111-1111-1111-111111111111', 'gr-a@test.local'),
@@ -42,6 +42,36 @@ select is((select ratings from public.my_growth()), 0, '지운 평가는 바로 
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select throws_ok($$select * from public.my_growth()$$, '42501', null, '비로그인은 부를 수 없음');
+
+-- 173 리스트 항 · 바닥 점수
+reset role;
+insert into public.lists (id, owner_id, name, source, source_list_id) values
+  ('b9900000-0000-0000-0000-000000000001', 'e9222222-2222-2222-2222-222222222222', '세 곳', null, null),
+  ('b9900000-0000-0000-0000-000000000002', 'e9222222-2222-2222-2222-222222222222', '두 곳', null, null),
+  ('b9900000-0000-0000-0000-000000000003', 'e9222222-2222-2222-2222-222222222222', '가져온 리스트', 'naver', 'gr-n1');
+insert into public.list_items (list_id, place_id) values
+  ('b9900000-0000-0000-0000-000000000001', 'a9900000-0000-0000-0000-000000000001'),
+  ('b9900000-0000-0000-0000-000000000001', 'a9900000-0000-0000-0000-000000000002'),
+  ('b9900000-0000-0000-0000-000000000001', 'a9900000-0000-0000-0000-000000000003'),
+  ('b9900000-0000-0000-0000-000000000002', 'a9900000-0000-0000-0000-000000000001'),
+  ('b9900000-0000-0000-0000-000000000002', 'a9900000-0000-0000-0000-000000000002'),
+  ('b9900000-0000-0000-0000-000000000003', 'a9900000-0000-0000-0000-000000000001'),
+  ('b9900000-0000-0000-0000-000000000003', 'a9900000-0000-0000-0000-000000000002'),
+  ('b9900000-0000-0000-0000-000000000003', 'a9900000-0000-0000-0000-000000000003');
+insert into public.imported_items (user_id, source, source_list_id, source_place_id, place_id) values
+  ('e9222222-2222-2222-2222-222222222222', 'naver', 'gr-n1', 'p1', 'a9900000-0000-0000-0000-000000000001'),
+  ('e9222222-2222-2222-2222-222222222222', 'naver', 'gr-n1', 'p2', 'a9900000-0000-0000-0000-000000000002'),
+  ('e9222222-2222-2222-2222-222222222222', 'kakao', 'gr-k1', 'p1', 'a9900000-0000-0000-0000-000000000001');
+insert into public.growth_floor (user_id, points) values ('e9222222-2222-2222-2222-222222222222', 480);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e9222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+select is((select lists from public.my_growth()), 1, '직접 만든 리스트는 3곳 이상 담은 것만 · 가져온 원본 리스트는 빼고');
+select is((select imported_lists from public.my_growth()), 2, '가져온 리스트는 출처 · 원본 리스트마다 한 번');
+select is((select floor_points from public.my_growth()), 480, '바닥 점수는 내 것');
+select throws_ok($$select * from public.growth_floor$$, '42501', null, '바닥 점수 표는 사용자가 못 읽음');
+select set_config('request.jwt.claims', '{"sub":"e9111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+select is((select floor_points from public.my_growth()), 0, '바닥 점수가 없으면 0');
 
 select * from finish();
 rollback;

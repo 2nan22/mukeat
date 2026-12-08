@@ -5,7 +5,7 @@ import { ListSkeleton } from "@/components/ui/Skeleton";
 import { Character, CHARACTER_INFO, isCharacterId } from "@/components/growth/Character";
 import { CharacterPicker } from "@/features/growth/CharacterPicker";
 import { RememberGrowth } from "@/features/growth/RememberGrowth";
-import { BRANCH_LABEL, branchOf, growthItems, growthTotal, ITEM_LABEL, levelOf, nextHint, POINTS } from "@/domain/growth";
+import { BRANCH_LABEL, branchOf, growthItems, growthTotal, ITEM_LABEL, levelOf, LIST_MIN_PLACES, nextHint, POINTS } from "@/domain/growth";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { getMyGrowth } from "@/features/growth/growth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -28,14 +28,17 @@ export default function GrowthPage() {
 
 // 받은 점수 내역 · 점수 받는 법 — 숫자는 domain/growth 의 규칙 그대로
 const HOW: [string, string][] = [
+  [`${LIST_MIN_PLACES}곳 이상 담은 리스트 만들기`, `+${POINTS.list}점, ${POINTS.listCap}개까지`],
+  ["남이 내 리스트를 저장", `+${POINTS.listSave}점, ${POINTS.listSaveCap}번까지`],
+  ["첫 가져오기", `+${POINTS.firstImport}점`],
+  ["가져온 리스트", `+${POINTS.importList}점, ${POINTS.importListCap}개까지`],
   ["평가", `${POINTS.rating}점, ${POINTS.ratingCap}곳이 넘으면 ${POINTS.ratingAfterCap}점`],
-  ["한 줄 평가 10자 이상", `+${POINTS.review}점`],
-  ["직접 찍은 사진, 영상", `+${POINTS.media}점`],
+  ["한 줄 평가 10자 이상", `+${POINTS.review}점, ${POINTS.reviewCap}곳까지`],
+  ["직접 찍은 사진, 영상", `+${POINTS.media}점, ${POINTS.mediaCap}곳까지`],
   ["처음 평가한 동네", `+${POINTS.area}점`],
   ["처음 먹어 본 메뉴 종류", `+${POINTS.kind}점`],
   ["나만의 맛집 순위 정하기", `+${POINTS.ranked}점, 10위까지`],
   ["받은 좋아요", "+2점, 평가 하나에 20점까지"],
-  ["남이 내 리스트를 저장", `+${POINTS.listSave}점`],
   ["함께 간 사람이 수락", `+${POINTS.visit}점`],
 ];
 
@@ -107,7 +110,7 @@ async function Growth() {
             <span className="shrink-0 text-ink">{pts}</span>
           </p>
         ))}
-        <p className="pt-2 text-caption leading-normal text-muted">협찬 표시 평가와 신고로 가려진 평가는 세지 않아요. 프로필 이미지를 캐릭터로 두면 다른 사람도 내 캐릭터와 레벨을 봐요.</p>
+        <p className="pt-2 text-caption leading-normal text-muted">협찬 표시 평가와 신고로 가려진 평가는 세지 않아요. 점수 기준이 바뀌어도 그전에 받은 점수 아래로는 내려가지 않아요. 프로필 이미지를 캐릭터로 두면 다른 사람도 내 캐릭터와 레벨을 봐요.</p>
       </section>
     </>
   );
