@@ -3,6 +3,8 @@ import { getPlaceCovers } from "@/features/place/covers";
 import { Wordmark } from "@/components/brand/Wordmark";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { listIntent } from "@/features/auth/paths";
+import { PublicListSaveBar } from "@/features/share/PublicListSaveBar";
 import { Suspense } from "react";
 import { cache } from "react";
 import { getPublicList } from "@/features/share/publicList";
@@ -29,19 +31,19 @@ export async function generateMetadata({ params }: PageProps<"/l/[listId]">): Pr
   };
 }
 
-export default function PublicListPage({ params }: PageProps<"/l/[listId]">) {
+export default function PublicListPage({ params, searchParams }: PageProps<"/l/[listId]">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <Suspense fallback={<PageLoader />}>
-        <PublicListLoader params={params} />
+        <PublicListLoader params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
 // 링크로 들어온 사람은 로그인 없이 본다 — 공개 통로(public_list)만 쓴다
-async function PublicListLoader({ params }: { params: Promise<{ listId: string }> }) {
-  const { listId } = await params;
+async function PublicListLoader({ params, searchParams }: { params: Promise<{ listId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ listId }, query] = await Promise.all([params, searchParams]);
   const supabase = await createSupabaseServerClient();
   const [list, { data: claims }, meta] = await Promise.all([loadPublicList(listId), supabase.auth.getClaims(), getListMeta(supabase, listId).catch(() => null)]);
   const me = claims?.claims?.sub ?? null;
@@ -87,14 +89,9 @@ async function PublicListLoader({ params }: { params: Promise<{ listId: string }
         signedIn={signedIn}
         covers={Object.fromEntries([...covers].map(([id, c]) => [id, c.url]))}
         save={saveable && meta ? { saved: meta.saved, savedPlaceIds, seenAt } : null}
+        resume={listIntent(query.intent) !== null}
       />
-      {!signedIn && (
-        <div className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-[480px] bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-sheet">
-          <Link href={`/?next=${encodeURIComponent(`/l/${listId}`)}`} className="flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
-            먹킷에서 내 리스트 만들기
-          </Link>
-        </div>
-      )}
+      {!signedIn && <PublicListSaveBar listId={listId} ownerNickname={list.ownerNickname} />}
     </>
   );
 }

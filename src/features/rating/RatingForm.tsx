@@ -18,6 +18,8 @@ import { CompareSheet } from "@/features/rank/CompareSheet";
 import type { RankPlace } from "@/features/rank/rank";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { VISIBILITY, VisibilitySheet } from "./VisibilitySheet";
+import { FirstVisibilitySheet } from "./FirstVisibilitySheet";
+import { asksFirstVisibility } from "./firstVisibility";
 import { NoteVisibilityPicker } from "./NoteVisibilityPicker";
 import { effectiveNote } from "./noteAudience";
 
@@ -49,8 +51,12 @@ export function RatingForm({ place, next, userId, visits, menuOptions, defaultVi
   // 고르기 전에는 — 처음 평가하는 곳이면 계정 기본값(87), 없으면 지난번 값, 아니면 저장된 값
   const last = useSyncExternalStore(noSubscribe, () => readLastVisibility(userId), () => null);
   const [chosen, setVisibility] = useState<RatingVisibility | null>(null);
-  const visibility = chosen ?? (rated ? place.visibility : (defaultVisibility ?? last ?? place.visibility));
+  // 기본값이 없는 계정은 저장 누를 때 한 번 묻는다 (164) — 새 평가는 팔로워 공개를 미리 골라 둠, 고쳐 쓰는 평가는 지금 값
+  const firstAsk = defaultVisibility === null;
+  const visibility = chosen ?? (rated ? place.visibility : (defaultVisibility ?? (firstAsk ? "followers" : (last ?? place.visibility))));
   const [visOpen, setVisOpen] = useState(false);
+  const [firstOpen, setFirstOpen] = useState(false);
+  const [makeDefault, setMakeDefault] = useState(false);
   // 메모 공개 범위 — 기본 평가와 같게 (68-5)
   const [noteVis, setNoteVis] = useState(place.noteVisibility);
   const [sponsored, setSponsored] = useState(place.sponsored);
@@ -106,12 +112,22 @@ export function RatingForm({ place, next, userId, visits, menuOptions, defaultVi
   return (
     <>
       {compare && <CompareSheet target={compare.target} ranked={compare.ranked} afterOf={compare.afterOf} scope={compare.scope} onDone={() => leave()} />}
-      <form ref={form} action={action} className="flex flex-1 flex-col">
+      <form
+        ref={form}
+        action={action}
+        onSubmit={(e) => {
+          if (makeDefault || !asksFirstVisibility(defaultVisibility, tier)) return;
+          e.preventDefault();
+          setFirstOpen(true);
+        }}
+        className="flex flex-1 flex-col"
+      >
         <input type="hidden" name="placeId" value={place.placeId} />
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="tier" value={tier} />
         <input type="hidden" name="visibility" value={visibility} />
         <input type="hidden" name="noteVisibility" value={noteVis} />
+        {makeDefault && <input type="hidden" name="makeDefault" value="1" />}
         {state.error && step === "tier" && (
           <p role="alert" className="px-5 pt-2 text-meta text-danger">
             {state.error}
@@ -233,6 +249,20 @@ export function RatingForm({ place, next, userId, visits, menuOptions, defaultVi
           </div>
         </div>
       </form>
+      {firstOpen && (
+        <FirstVisibilitySheet
+          initial={visibility}
+          onSave={(v) => {
+            flushSync(() => {
+              setVisibility(v);
+              setMakeDefault(true);
+              setFirstOpen(false);
+            });
+            form.current?.requestSubmit();
+          }}
+          onClose={() => setFirstOpen(false)}
+        />
+      )}
       {visOpen && (
         <VisibilitySheet
           noteVis={place.note || place.alias ? noteVis : undefined}

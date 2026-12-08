@@ -4,9 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { TAGLINE, Wordmark } from "@/components/brand/Wordmark";
 import { ImportArt, RateArt, TrustArt } from "./IntroArt";
 
-// 시작하기 화면 소개 3장 — 가져오기 → 내 기준으로 평가 → 믿는 사람의 평가. 옆으로 넘긴다 (자동 넘김 없음)
+// 시작하기 화면 소개 3장 — 누가 몇 숟가락 줬는지 → 가져오기 → 숟가락 뜻. 옆으로 넘긴다 (자동 넘김 없음)
 // 그림은 실제 화면을 본뜬 장식 — 화면 낭독기는 제목 · 설명만 읽는다
 const SLIDES = [
+  {
+    title: "이 집, 누가\n몇 숟가락 줬을까",
+    body: "아는 사람이 준 숟가락을 이름과 함께 보여 줘요.",
+    art: <TrustArt />,
+    tint: "bg-[#eceef3]",
+  },
   {
     title: "저장해 둔 맛집,\n지도로 꺼내요",
     body: "네이버 지도나 카카오맵 리스트를 링크 하나로 가져와요.",
@@ -14,16 +20,10 @@ const SLIDES = [
     tint: "bg-[#eaeee6]",
   },
   {
-    title: "별점 대신\n숟가락 3, 2, 1",
-    body: "나만 알고 싶은 곳에 3숟가락을 줘요.",
+    title: "3숟가락은\n나만 알고 싶은 곳",
+    body: "또 가도 좋으면 2숟가락, 한 번이면 충분하면 1숟가락.",
     art: <RateArt />,
     tint: "bg-[#f8ece3]",
-  },
-  {
-    title: "별점 평균 대신\n누가 줬는지",
-    body: "아는 사람의 등급만 보여요. 광고는 없어요.",
-    art: <TrustArt />,
-    tint: "bg-[#eceef3]",
   },
 ] as const;
 

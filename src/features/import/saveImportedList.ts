@@ -22,6 +22,8 @@ export type ImportResult = {
   unavailable: number;
   skipped: number;
   expected: number;
+  // 이번에 새로 저장한 평가 전 곳 — 가져오기 끝 화면의 바로 숟가락 (163)
+  newUnratedIds: string[];
 };
 
 export class ImportSaveError extends Error {
@@ -45,7 +47,7 @@ export async function saveImportedList(
   const places = dedupeBySourceId(list.places);
   const placeIds = await upsertPlaces(places);
   await saveImportedItems(supabase, userId, list, places, placeIds);
-  const { alreadySaved, rated } = await saveUserPlaces(supabase, userId, places, placeIds, mode, visibility);
+  const { alreadySaved, rated, newUnratedIds } = await saveUserPlaces(supabase, userId, places, placeIds, mode, visibility);
   const listId = mode.kind === "plain" ? await saveList(supabase, userId, list, [...new Set(placeIds.values())]) : null;
   // 가져온 메모에 고른 공개 범위를 — 다녀온 등급 · 가져온 메모 그대로인 곳만(DB 함수가 거름, 직접 쓴 메모는 그대로)
   if (mode.kind === "tier" && RATED_DB_TIERS.includes(mode.tier)) {
@@ -61,6 +63,7 @@ export async function saveImportedList(
     unavailable: places.filter((p) => !p.available).length,
     skipped: list.skipped.length,
     expected: list.expectedCount,
+    newUnratedIds,
   };
 }
 
@@ -203,12 +206,13 @@ async function saveUserPlaces(
   placeIds: Map<string, string>,
   mode: ImportMode,
   visibility?: RatingVisibility,
-): Promise<{ alreadySaved: number; rated: number }> {
+): Promise<{ alreadySaved: number; rated: number; newUnratedIds: string[] }> {
   const tier = mode.kind === "tier" ? mode.tier : "unrated";
   // 공개 범위는 다녀온 등급(3 · 2 · 1숟가락 · 추천 안 함)일 때만 뜻이 있다
   const vis = visibility && mode.kind === "tier" && RATED_DB_TIERS.includes(mode.tier) ? { visibility } : {};
   let alreadySaved = 0;
   let rated = 0;
+  const newUnratedIds: string[] = [];
 
   for (const part of chunks(places)) {
     const ids = part.map((p) => placeIds.get(p.sourcePlaceId)).filter((id): id is string => !!id);
@@ -234,11 +238,12 @@ async function saveUserPlaces(
         .from("user_places")
         .upsert(rows, { onConflict: "user_id,place_id", ignoreDuplicates: true });
       if (insert.error) throw new ImportSaveError("user_places", insert.error.code);
+      if (tier === "unrated") newUnratedIds.push(...rows.map((r) => r.place_id).filter((id): id is string => !!id));
     }
 
     if (saved.size > 0) rated += await applyToSavedPlaces(supabase, userId, part, placeIds, saved, mode, false, vis.visibility);
   }
-  return { alreadySaved, rated };
+  return { alreadySaved, rated, newUnratedIds };
 }
 
 // 이미 내 장소인 곳에 원본을 다시 맞춤 (54) — 가져올 때 · 새로 고칠 때마다(원본에 그대로 있는 곳 포함)

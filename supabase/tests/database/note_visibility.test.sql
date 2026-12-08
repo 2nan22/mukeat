@@ -22,6 +22,13 @@ insert into public.user_places (user_id, place_id, tier, note, visibility, note_
 insert into public.imported_items (user_id, source, source_list_id, source_place_id, place_id, list_name, memo) values
   ('f1111111-1111-1111-1111-111111111111', 'naver', 'l', 'nv-3', 'f9000000-0000-0000-0000-000000000003', '리스트', '가져온 메모');
 
+-- 가게 화면 새 계정 조건(가입 7일 · 평가 5곳, 166) 밖으로 — 이 파일은 그 조건을 묻지 않는다
+update public.profiles set created_at = now() - interval '30 days' where id in ('f1111111-1111-1111-1111-111111111111');
+insert into public.places (id, source, source_place_id, name, lat, lng, cuisine)
+  select gen_random_uuid(), 'kakao', 'nv-settle|' || u || '|' || g, '채움', 33.2, 126.5, 'korean'
+  from unnest(array['f1111111-1111-1111-1111-111111111111']) u, generate_series(1, 5) g;
+insert into public.user_places (user_id, place_id, tier, visibility)
+  select split_part(p.source_place_id, '|', 2)::uuid, p.id, 'one', 'private' from public.places p where p.source_place_id like 'nv-settle|%';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f3333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
 select is((select note from public.place_ratings('f9000000-0000-0000-0000-000000000001') limit 1), '같게 메모', '평가와 같게 — 전체 공개 평가면 누구나');

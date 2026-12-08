@@ -1,7 +1,8 @@
 import { getMyProfileFlags } from "@/features/profile/flags";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { ACCOUNT_LINKS, NICKNAME_SETUP, safeNextPath, SIGNED_IN_HOME, ONBOARDING_CHARACTER, ONBOARDING_IMPORT } from "@/features/auth/paths";
+import { ACCOUNT_LINKS, NICKNAME_SETUP, safeNextPath } from "@/features/auth/paths";
+import { afterSignup, REF_COOKIE, REF_MAX_AGE_S, refCookieValue, referrerOf } from "@/features/auth/referrer";
 import { isLoginProvider, LAST_LOGIN_COOKIE } from "@/features/auth/providers";
 
 // 소셜 공급자 → Supabase → 여기로 돌아온 code 를 세션으로 바꾼다 (로그인 · 계정 연결 공용)
@@ -34,10 +35,14 @@ export async function GET(request: NextRequest) {
   const profile = await getMyProfileFlags(supabase);
   if (!profile?.nickname_set_at) {
     const setup = new URL(NICKNAME_SETUP, request.url);
-    // 처음 가입이면 닉네임 다음에 캐릭터 고르기 → '저장해 둔 맛집 가져오기'(둘 다 건너뛰기 가능)
-    setup.searchParams.set("next", next === SIGNED_IN_HOME ? `${ONBOARDING_CHARACTER}?next=${encodeURIComponent(ONBOARDING_IMPORT)}` : next);
+    // 처음 가입이면 닉네임 다음에 캐릭터 고르기 → '저장해 둔 맛집 가져오기'(둘 다 건너뛰기 가능) · 링크로 왔으면 그 화면 먼저
+    setup.searchParams.set("next", afterSignup(next));
     setup.searchParams.set("from", "auth");
-    return remember(NextResponse.redirect(setup));
+    const res = remember(NextResponse.redirect(setup));
+    // 공유 리스트 · 프로필로 가입했으면 가져오기 끝 화면에서 보낸 사람을 권한다 (163)
+    const ref = referrerOf(next);
+    if (ref) res.cookies.set(REF_COOKIE, refCookieValue(ref), { path: "/", httpOnly: true, sameSite: "lax", maxAge: REF_MAX_AGE_S });
+    return res;
   }
   // 외부 로그인 페이지를 거쳐 왔다는 표시 — 앱이 여기서 기록을 새로 시작한다 (lib/nav/NavTracker)
   const target = new URL(next, request.url);

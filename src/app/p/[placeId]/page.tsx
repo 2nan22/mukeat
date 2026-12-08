@@ -2,7 +2,7 @@ import { PublicPlaceBar } from "@/features/place/PublicPlaceBar";
 import { createSupabaseAnonClient } from "@/lib/supabase/anon";
 import type { Metadata } from "next";
 import { SafetyMenu } from "@/features/safety/SafetyMenu";
-import { Memo } from "@/components/ui/Memo";
+import { EyeIcon, Memo } from "@/components/ui/Memo";
 import { ReactionBar } from "@/features/reactions/ReactionBar";
 import { getReactions, reactionKey, type Reaction } from "@/features/reactions/reactions";
 import { getPlaceCovers } from "@/features/place/covers";
@@ -20,7 +20,12 @@ import { CUISINE_LABEL } from "@/domain/cuisine";
 import { placeIntent } from "@/features/auth/paths";
 import { regionOf } from "@/domain/region";
 import { getMyLists } from "@/features/lists/lists";
-import { getMyMedia, getOtherRatings, getPlace, sourceLinks, type OtherRating } from "@/features/place/place";
+import { getMyMedia, getMyRaterStanding, getOtherRatings, getPlace, sourceLinks, type OtherRating } from "@/features/place/place";
+import { RatingTools } from "@/features/place/RatingTools";
+import { ratingFilterHref, ratingFilters } from "@/features/place/ratingFilter";
+import { isBareRating, listOwnerFirst, ratingWhen } from "@/features/place/ratingRow";
+import { listOfOrigin } from "@/features/share/listOrigin";
+import { getListMeta } from "@/features/share/savedLists";
 import { PlaceBottomBar } from "@/features/place/PlaceBottomBar";
 import { MyRatingMenu } from "@/features/rating/MyRatingMenu";
 import { PlaceHeaderMap } from "@/features/place/PlaceHeaderMap";
@@ -48,7 +53,7 @@ export async function generateMetadata({ params }: PageProps<"/p/[placeId]">): P
   if (!/^[0-9a-f-]{36}$/.test(placeId)) return { title: "장소" };
   const place = await getPlace(createSupabaseAnonClient(), placeId).catch(() => null);
   if (!place) return { title: "장소" };
-  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 아는 사람이 먹어 봤는지 먹킷에서 봐요`;
+  const description = `${[regionOf(place.address), CUISINE_LABEL[place.cuisine]].filter(Boolean).join(" ")}, 아는 사람이 몇 숟가락 줬는지 먹킷에서 봐요`;
   return { title: place.name, description, openGraph: { title: place.name, description, siteName: "먹킷", type: "website", locale: "ko_KR" } };
 }
 
@@ -59,6 +64,20 @@ export default function PlacePage({ params, searchParams }: PageProps<"/p/[place
         <PlaceDetail params={params} searchParams={searchParams} />
       </Suspense>
     </main>
+  );
+}
+
+// 거른 결과가 없을 때 — 칩마다
+// 필터에 맞는 평가가 없을 때 — 조건 묶음과 상관없이 한 문구 · 사진 체크까지 모두 풂 (170)
+function FilterEmpty({ href, total }: { href: string; total: number }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-9 text-center">
+      <p className="text-body font-bold">조건에 맞는 평가가 없어요</p>
+      <p className="text-meta text-muted">필터를 풀면 평가 {total}개를 볼 수 있어요</p>
+      <Link href={href} replace scroll={false} className="mt-1.5 flex h-10 items-center rounded-full border border-line-strong px-4 text-meta font-semibold text-ink">
+        필터 초기화
+      </Link>
+    </div>
   );
 }
 
@@ -82,18 +101,45 @@ function MediaStrip({ media }: { media: MediaRef[] }) {
   );
 }
 
-function OtherRow({ r, placeId, reaction, anon = false }: { r: OtherRating; placeId: string; reaction: Reaction | null; anon?: boolean }) {
+// 이름 옆 꼬리표 — 리스트 주인 › 팔로잉 › 취향 일치(프로필과 같은 값)
+function RaterTag({ r, listOwner }: { r: OtherRating; listOwner: boolean }) {
+  if (listOwner || r.followed)
+    return <span className="flex h-[18px] shrink-0 items-center rounded-[4px] border border-line-strong px-[5px] text-caption font-semibold text-ink-2">{listOwner ? "리스트 주인" : "팔로잉"}</span>;
+  if (r.tasteSimilarity === null) return null;
+  return <span className="flex h-[18px] shrink-0 items-center rounded-[4px] bg-brand-soft px-[5px] text-caption font-semibold text-brand">취향 일치 {Math.round(r.tasteSimilarity * 100)}%</span>;
+}
+
+function OtherRow({ r, placeId, reaction, anon = false, listOwner = false }: { r: OtherRating; placeId: string; reaction: Reaction | null; anon?: boolean; listOwner?: boolean }) {
+  const sponsored = r.sponsored && <span className="rounded border border-line-strong px-1.5 text-caption text-muted">협찬</span>;
+  if (isBareRating(r, reaction))
+    return (
+      <div className="flex min-h-12 items-center gap-2.5 border-b border-line py-1.5">
+        <Link href={`/u/${r.userId}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Avatar name={r.nickname} size={28} userId={r.userId} />
+          <span className="truncate text-body font-semibold">{r.nickname}</span>
+          {/* 한 줄 줄은 이름이 먼저 — 꼬리표는 리스트 주인만 */}
+          {listOwner && <RaterTag r={r} listOwner />}
+          <span className="ml-auto shrink-0 text-meta text-muted">{ratingWhen(r)}</span>
+        </Link>
+        {sponsored}
+        <TierBadge tier={r.tier} />
+        {!anon && <SafetyMenu userId={r.userId} nickname={r.nickname} placeId={placeId} />}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-2 border-b border-line pt-3 pb-1">
       <div className="flex items-center gap-2.5">
         <Link href={`/u/${r.userId}`} className="flex min-w-0 flex-1 items-center gap-2.5">
           <Avatar name={r.nickname} size={40} userId={r.userId} />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-body font-bold">{r.nickname}</span>
-            <MetaLine items={[`평가 ${r.ratedCount}곳`, `3숟가락 ${r.threeRatio}%`]} />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-body font-bold">{r.nickname}</span>
+              <RaterTag r={r} listOwner={listOwner} />
+            </span>
+            <MetaLine items={[`평가 ${r.ratedCount}곳`, ratingWhen(r)]} />
           </span>
         </Link>
-        {r.sponsored && <span className="rounded border border-line-strong px-1.5 text-caption text-muted">협찬</span>}
+        {sponsored}
         <TierBadge tier={r.tier} />
         {!anon && <SafetyMenu userId={r.userId} nickname={r.nickname} placeId={placeId} />}
       </div>
@@ -102,7 +148,6 @@ function OtherRow({ r, placeId, reaction, anon = false }: { r: OtherRating; plac
       <AteMenus menus={r.menus} />
       <Companions people={r.companions} />
       <MediaStrip media={r.media} />
-      {r.visitedOn && <span className="text-meta text-muted">{dot(r.visitedOn)}</span>}
       {reaction && <ReactionBar ownerId={r.userId} placeId={placeId} reaction={reaction} mine={false} />}
     </div>
   );
@@ -117,21 +162,31 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
   const me = data?.claims?.sub ?? null;
   if (!/^[0-9a-f-]{36}$/.test(placeId)) notFound();
   const intent = me ? placeIntent(query.intent) : null;
+  // 필터 — 비회원은 팔로우 · 취향 일치를 계산할 수 없어 사진만
+  const filters = ratingFilters(query.f).filter((f) => me || f === "media");
+  // 리스트에서 연 때(?from=l:<리스트>) — 그 리스트 주인 평가를 맨 위에 꼬리표와 함께
+  const fromList = listOfOrigin(query.from);
+  const from = fromList ? `l:${fromList}` : null;
   // 장소 id 만 있으면 되는 조회는 한 번에 — 차례로 기다리지 않게
-  const [place, mine, myMedia, others, lists, myVisits, covers, listed] = await Promise.all([
+  const [place, mine, myMedia, { ratings: rated, total, counts }, lists, myVisits, covers, listed, listMeta] = await Promise.all([
     getPlace(supabase, placeId),
     me ? getSavedPlace(supabase, me, placeId) : null,
     me ? getMyMedia(supabase, me, placeId) : [],
-    getOtherRatings(supabase, placeId),
+    getOtherRatings(supabase, placeId, filters),
     me ? getMyLists(supabase, me) : [],
     me ? getMyVisits(supabase, placeId) : [],
     getPlaceCovers(supabase, [placeId]),
     me ? supabase.from("list_items").select("list_id, lists!inner(owner_id)").eq("place_id", placeId).eq("lists.owner_id", me) : { data: [] },
+    fromList ? getListMeta(supabase, fromList).catch(() => null) : null,
   ]);
+  const listOwnerId = listMeta?.ownerId ?? null;
+  const others = listOwnerFirst(rated, listOwnerId);
   if (!place) notFound();
   // 담기 시트에 '담김' 표시 — 내 리스트 것만
   const inLists = (listed.data ?? []).map((r) => r.list_id as string);
   const myRated = Boolean(mine && ["three", "two", "one", "notRecommended"].includes(mine.tier));
+  // 전체 공개로 평가했는데 새 계정이라 가게 화면엔 아직 팔로워에게만 — 본인에게만 알림 (팔로워 공개 · 비공개는 조건과 무관)
+  const standing = myRated && mine?.visibility === "public" ? await getMyRaterStanding(supabase) : null;
   // 평가한 사람들의 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
   const [reactions, looks] = await Promise.all([
     me ? getReactions(supabase, [...others.map((o) => ({ ownerId: o.userId, placeId })), ...(myRated ? [{ ownerId: me, placeId }] : [])]) : new Map<string, Reaction>(),
@@ -149,8 +204,6 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
     });
   const links = sourceLinks(place);
   const kakaoSource = place.sources.find((s) => s.source === "kakao" && !s.sourcePlaceId.startsWith("N"));
-  const following = others.filter((o) => o.followed);
-  const rest = others.filter((o) => !o.followed);
 
   return (
     <AvatarLooksProvider looks={looks}>
@@ -236,6 +289,15 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
             <MediaStrip media={myMedia} />
             {(mine.note || mine.alias) && <Memo tone="white" text={mine.note} alias={mine.alias} source={mine.noteSource} audience={effectiveNote(mine.visibility, mine.noteVisibility)} />}
             {reactionOf(me!) && <ReactionBar ownerId={me!} placeId={place.id} reaction={reactionOf(me!)!} mine />}
+            {standing?.isNew && (
+              <div className="flex flex-col gap-1">
+                <span className="flex items-center gap-1.5 text-meta text-ink-2">
+                  <EyeIcon off={false} />
+                  지금은 팔로워에게만 보여요
+                </span>
+                <span className="text-caption leading-normal text-muted">평가 5곳을 채우고 가입 7일이 지나면 가게 화면에서도 누구나 봐요. 지금 {standing.rated}곳</span>
+              </div>
+            )}
           </div>
         ) : mine ? (
           <div className="flex flex-col gap-2">
@@ -252,27 +314,34 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
 
       {me ? (
         <section className="flex flex-1 flex-col px-5 pt-4 pb-4">
-          <h2 className="text-section font-bold">팔로잉 평가</h2>
-          {following.length === 0 && <p className="py-3 text-meta text-muted">팔로잉 중에는 아직 평가한 사람이 없어요</p>}
-          {following.map((r) => (
-            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
-          ))}
-          {rest.length > 0 && (
+          {total === 0 ? (
             <>
-              <h2 className="pt-5 text-section font-bold">다른 사람 평가</h2>
-              {rest.map((r) => (
-                <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} />
+              <h2 className="text-section font-bold">평가</h2>
+              <p className="py-3 text-meta text-muted">아직 평가가 없어요</p>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <h2 className="text-section font-bold">평가 {total}</h2>
+                <span className="text-meta text-muted">최근 평가한 순</span>
+              </div>
+              <RatingTools placeId={place.id} filters={filters} from={from} counts={counts} signedIn />
+              {others.length === 0 && <FilterEmpty href={ratingFilterHref(place.id, [], from)} total={total} />}
+              {others.map((r) => (
+                <OtherRow key={r.userId} r={r} placeId={place.id} reaction={reactionOf(r.userId)} listOwner={r.userId === listOwnerId} />
               ))}
             </>
           )}
         </section>
       ) : (
-        // 로그인 안 한 사람 — 전체 공개 평가만 한 묶음 · 팔로잉 평가는 막지 않고 알려만 준다
+        // 로그인 안 한 사람 — 전체 공개 평가만 최근순 한 묶음 · 팔로잉 평가는 막지 않고 알려만 준다
         <section className="flex flex-1 flex-col px-5 pt-4 pb-4">
           <h2 className="text-section font-bold">평가</h2>
-          {others.length === 0 && <p className="py-3 text-meta text-muted">아직 전체 공개된 평가가 없어요</p>}
+          {total > 0 && <RatingTools placeId={place.id} filters={filters} from={from} counts={counts} signedIn={false} />}
+          {total === 0 && <p className="py-3 text-meta text-muted">아직 전체 공개된 평가가 없어요</p>}
+          {total > 0 && others.length === 0 && <FilterEmpty href={ratingFilterHref(place.id, [], from)} total={total} />}
           {others.map((r) => (
-            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon />
+            <OtherRow key={r.userId} r={r} placeId={place.id} reaction={null} anon listOwner={r.userId === listOwnerId} />
           ))}
           <p className="pt-4 text-meta text-muted">로그인하고 팔로우한 사람의 평가도 확인하세요</p>
         </section>
