@@ -14,6 +14,8 @@ import { loadNextUnrated, setTier } from "./actions";
 import type { NoteVisibility, RatingVisibility, SavedPlace, UnratedCursor } from "./rating";
 import { VISIBILITY, VisibilitySheet } from "./VisibilitySheet";
 import { NoteVisibilityPicker } from "./NoteVisibilityPicker";
+import { FirstVisibilitySheet } from "./FirstVisibilitySheet";
+import { asksFirstVisibility } from "./firstVisibility";
 import { MetaLine } from "@/components/ui/MetaLine";
 
 // 평가 화면 ① 과 같은 줄 — 숟가락 아이콘 배지 + 뜻 (68-4, 색 카드 넷 대신)
@@ -33,6 +35,9 @@ export function QuickRate({ initial, total, defaultVisibility = null }: { initia
   // 이번에 고른 공개 범위 — 고르기 전엔 계정 기본값(87), 없으면 장소마다 저장된 값 그대로 (68-4)
   const [visibility, setVisibility] = useState<RatingVisibility | null>(defaultVisibility);
   const [visOpen, setVisOpen] = useState(false);
+  // 기본값이 없으면 첫 등급을 누를 때 한 번 묻는다 (164) — 누른 등급은 시트의 '이대로 저장'으로 함께 저장
+  const [accountDefault, setAccountDefault] = useState(defaultVisibility);
+  const [firstTier, setFirstTier] = useState<Tier | null>(null);
   // 이 장소 메모 공개 범위 — 장소가 바뀌면 그 장소 값으로
   const [noteChoice, setNoteChoice] = useState<{ placeId: string; vis: NoteVisibility } | null>(null);
   const leave = useLeave("/my");
@@ -50,11 +55,16 @@ export function QuickRate({ initial, total, defaultVisibility = null }: { initia
   }
 
   function rate(tier: Tier) {
+    if (asksFirstVisibility(accountDefault, tier)) return setFirstTier(tier);
+    save(tier, visibility, false);
+  }
+
+  function save(tier: Tier, vis: RatingVisibility | null, makeDefault: boolean) {
     if (!place) return;
     const current = place;
     startTransition(async () => {
       const noteVisibility = noteChoice?.placeId === current.placeId ? noteChoice.vis : undefined;
-      const res = await setTier(current.placeId, tier, { visibility: visibility ?? undefined, noteVisibility });
+      const res = await setTier(current.placeId, tier, { visibility: vis ?? undefined, noteVisibility, makeDefault });
       if (res.error) return setError(res.error);
       setError(null);
       setDone((d) => [...d, current]);
@@ -237,6 +247,18 @@ export function QuickRate({ initial, total, defaultVisibility = null }: { initia
             )}
           </div>
         </section>
+      )}
+      {firstTier && (
+        <FirstVisibilitySheet
+          initial={visibility ?? "followers"}
+          onSave={(v) => {
+            setVisibility(v);
+            setAccountDefault(v);
+            setFirstTier(null);
+            save(firstTier, v, true);
+          }}
+          onClose={() => setFirstTier(null)}
+        />
       )}
       {visOpen && (
         <VisibilitySheet

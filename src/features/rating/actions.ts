@@ -67,6 +67,8 @@ export async function saveRating(_prev: RatingFormState, formData: FormData): Pr
   const { placeId, ...rating } = parsed.data;
   const result = await runUpdate(() => updateUserPlace(supabase, userId, placeId, rating));
   if (result) return { error: result };
+  // 첫 숟가락 시트에서 고른 값 — 앞으로 저장하는 곳의 기본값으로도 (164)
+  if (formData.get("makeDefault") === "1" && VISITED_TIERS.includes(rating.tier)) await rememberDefault(supabase, rating.visibility);
 
   // 함께 간 사람 — 다녀온 등급일 때만 맞춘다. 남이 만든 방문은 '피드에 보이기'만
   const companions = parseCompanions(formData.get("companions"));
@@ -92,19 +94,43 @@ const TierInput = z.object({
   tier: z.enum(TIERS),
   visibility: z.enum(RATING_VISIBILITIES).optional(),
   noteVisibility: z.enum(NOTE_VISIBILITIES).optional(),
+  // 첫 숟가락 시트에서 고른 공개 범위를 계정 기본값으로도 (164)
+  makeDefault: z.boolean().optional(),
 });
+type TierOpts = { visibility?: RatingVisibility; noteVisibility?: NoteVisibility; makeDefault?: boolean };
 
 // 빠르게 평가하기 — 등급(과 고른 경우 공개 범위 · 메모 공개 범위)만 바꾼다 (되돌리기는 unrated 로)
-export async function setTier(placeId: string, tier: Tier, opts: { visibility?: RatingVisibility; noteVisibility?: NoteVisibility } = {}): Promise<{ error?: string }> {
-  const parsed = TierInput.safeParse({ placeId, tier, ...opts });
-  if (!parsed.success) return { error: SAVE_FAILED };
-  const { supabase, userId } = await requireUser();
-  const { placeId: id, tier: t, visibility, noteVisibility } = parsed.data;
-  const error = await runUpdate(() => updateUserPlace(supabase, userId, id, { tier: t, visibility, noteVisibility }));
+export async function setTier(placeId: string, tier: Tier, opts: TierOpts = {}): Promise<{ error?: string }> {
+  const error = await applyTier(placeId, tier, opts);
   if (error) return { error };
   // 돌아간 홈 · 리스트의 평가 전 · 등급 숫자가 낡지 않게
   revalidatePath("/", "layout");
   return {};
+}
+
+// 가져오기 끝 화면의 바로 숟가락 (163) — 이 화면은 다시 그리지 않는다(가입 직후 화면은 장소가 생기면 홈으로 보내는 확인이 있어서)
+export async function rateImported(placeId: string, tier: Tier, opts: TierOpts = {}): Promise<{ error?: string }> {
+  const error = await applyTier(placeId, tier, opts);
+  if (error) return { error };
+  revalidatePath("/home");
+  return {};
+}
+
+async function applyTier(placeId: string, tier: Tier, opts: TierOpts): Promise<string | null> {
+  const parsed = TierInput.safeParse({ placeId, tier, ...opts });
+  if (!parsed.success) return SAVE_FAILED;
+  const { supabase, userId } = await requireUser();
+  const { placeId: id, tier: t, visibility, noteVisibility, makeDefault } = parsed.data;
+  const error = await runUpdate(() => updateUserPlace(supabase, userId, id, { tier: t, visibility, noteVisibility }));
+  if (error) return error;
+  if (makeDefault && visibility && VISITED_TIERS.includes(t)) await rememberDefault(supabase, visibility);
+  return null;
+}
+
+// 평가는 이미 저장됐으니 기본값 저장 실패는 다음 평가 때 다시 묻는 것으로 끝난다
+async function rememberDefault(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, visibility: RatingVisibility) {
+  const { error } = await supabase.rpc("set_default_visibility", { p_vis: visibility });
+  if (error) console.warn("[rating] 첫 평가 기본 공개 범위 저장 실패: code=%s", error.code);
 }
 
 const Cursor = z.object({ savedAt: z.iso.datetime({ offset: true }), placeId: z.uuid() }).nullable();
