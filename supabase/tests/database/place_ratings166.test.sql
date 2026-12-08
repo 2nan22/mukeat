@@ -2,7 +2,7 @@
 -- 새 계정 조건은 가게 화면(place_ratings) · 대표 사진(place_covers)에만, can_view_rating 은 그대로
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(29);
 
 -- O 보는 사람 · S 오래된 계정(평가 6곳) · N 가입 1일(평가 6곳) · F 가입 30일(평가 4곳) · B 오래된 계정인데 O 를 차단
 insert into auth.users (id, email) values
@@ -55,10 +55,10 @@ select is((select path from public.place_covers(array['16610000-0000-0000-0000-0
 select is((select taste_overlap from public.place_ratings('16610000-0000-0000-0000-000000000001')), 1, '취향 일치 — S 와 x1 을 같이 평가');
 select is((select (overlap, both_three, similarity)::text from public.taste_with_many(array['1660000b-0000-0000-0000-000000000000'::uuid])),
   (select (overlap, both_three, similarity)::text from public.taste_with('1660000b-0000-0000-0000-000000000000')), 'taste_with_many 는 taste_with 와 같은 값');
-select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', 'taste')), 1, '거르기 취향 일치');
-select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', 'following')), 0, '거르기 팔로잉 — 아무도 안 팔로우');
-select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', 'media')), 1, '거르기 사진');
-select throws_ok($$select * from public.place_ratings('16610000-0000-0000-0000-000000000001', 'tier')$$, '22023', null, '모르는 거르기는 거절');
+select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', array['taste'])), 1, '거르기 취향 일치');
+select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', array['following'])), 0, '거르기 팔로잉 — 아무도 안 팔로우');
+select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', array['media'])), 1, '거르기 사진');
+select throws_ok($$select * from public.place_ratings('16610000-0000-0000-0000-000000000001', array['tier'])$$, '22023', null, '모르는 거르기는 거절');
 
 -- O 가 N · F 를 팔로우 — 팔로워에게는 새 계정 평가도
 reset role;
@@ -69,9 +69,13 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"1660000a-0000-0000-0000-000000000000","role":"authenticated"}', true);
 select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001')), array['prc', 'prd', 'prb'],
   '팔로워에게는 새 계정 평가도 · 최근 평가한 순(N › F › S)');
-select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001', 'following')), array['prc', 'prd'], '거르기 팔로잉');
-select is((select total from public.place_ratings('16610000-0000-0000-0000-000000000001', 'following') limit 1), 3, 'total 은 거르기 전 수');
-select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001', 'media')), array['prc', 'prb'], '거르기 사진 — 최근순');
+select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001', array['following'])), array['prc', 'prd'], '거르기 팔로잉');
+select is((select total from public.place_ratings('16610000-0000-0000-0000-000000000001', array['following']) limit 1), 3, 'total 은 거르기 전 수');
+select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001', array['media'])), array['prc', 'prb'], '거르기 사진 — 최근순');
+select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001', array['following', 'media'])), array['prc'], '조건 둘은 모두 맞아야 — 팔로잉이면서 사진');
+select is((select counts from public.place_ratings('16610000-0000-0000-0000-000000000001') limit 1),
+  '{"0": 3, "1": 2, "2": 1, "3": 0, "4": 2, "5": 1, "6": 1, "7": 0}'::jsonb, '조건 묶음마다 결과 수(1 팔로잉 · 2 취향 · 4 사진)');
+select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', array[]::text[])), 3, '빈 배열은 전체');
 select is((select path from public.place_covers(array['16610000-0000-0000-0000-000000000001'::uuid])),
   '1660000c-0000-0000-0000-000000000000/16610000-0000-0000-0000-000000000001/n.jpg', '팔로우하는 새 계정 사진은 대표로');
 
@@ -101,7 +105,7 @@ update public.profiles set created_at = now() - interval '1 day' where id = '166
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select is((select array_agg(nickname) from public.place_ratings('16610000-0000-0000-0000-000000000001')), array['prd', 'prb', 'pre'], '비회원 — 새 계정(N)만 빠짐 · 차단은 보는 사람이 있을 때만');
-select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', 'following')), 0, '비회원 거르기 팔로잉은 빈 결과');
+select is((select count(*)::int from public.place_ratings('16610000-0000-0000-0000-000000000001', array['following'])), 0, '비회원 거르기 팔로잉은 빈 결과');
 select is((select path from public.place_covers(array['16610000-0000-0000-0000-000000000001'::uuid])),
   '1660000b-0000-0000-0000-000000000000/16610000-0000-0000-0000-000000000001/s.jpg', '비회원 대표 사진도 새 계정 것 건너뜀');
 select throws_ok($$select * from public.my_rater_standing()$$, '42501', null, '비회원은 내 조건 함수를 못 부름');
