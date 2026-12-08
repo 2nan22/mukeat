@@ -36,7 +36,17 @@ export type OtherRating = {
   threeRatio: number;
   companions: { id: string; nickname: string; isMe?: boolean }[];
   menus: string[];
+  ratedAt: string;
+  // 같이 평가한 곳이 있을 때만 — 프로필 '취향 일치'와 같은 값(0 ~ 1)
+  tasteSimilarity: number | null;
 };
+
+// 가게 화면 평가 거르기 — 주소 ?f= 값 그대로 (전체는 null)
+export const RATING_FILTERS = ["following", "taste", "media"] as const;
+export type RatingFilter = (typeof RATING_FILTERS)[number];
+export function ratingFilter(value: unknown): RatingFilter | null {
+  return typeof value === "string" && (RATING_FILTERS as readonly string[]).includes(value) ? (value as RatingFilter) : null;
+}
 
 export async function getPlace(supabase: SupabaseClient, id: string): Promise<PlaceInfo | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
@@ -80,15 +90,19 @@ type Row = {
   sponsored: boolean; media: { path: string; kind: "image" | "video" }[]; rated_count: number; three_ratio: number;
   companions: { id: string; nickname: string; isMe?: boolean }[];
   menus: string[] | null;
+  rated_at: string; taste_overlap: number | null; taste_similarity: number | string | null; total: number;
 };
 
-export async function getOtherRatings(supabase: SupabaseClient, placeId: string): Promise<OtherRating[]> {
-  const { data, error } = await supabase.rpc("place_ratings", { p_place: placeId });
+// 최근 평가한 순 50명 · total 은 거르기 전 볼 수 있는 사람 수(평가 N)
+export async function getOtherRatings(supabase: SupabaseClient, placeId: string, filter: RatingFilter | null = null): Promise<{ ratings: OtherRating[]; total: number }> {
+  const { data, error } = await supabase.rpc("place_ratings", { p_place: placeId, p_filter: filter });
   if (error) throw new Error(`장소 평가 조회 실패: ${error.code}`);
   const rows = data as Row[];
+  // 거른 결과가 없으면 줄이 없어 수를 모른다 — 거르기 없이 한 번 더
+  const total = rows[0]?.total ?? (filter ? (await getOtherRatings(supabase, placeId)).total : 0);
   const paths = rows.flatMap((r) => r.media.map((m) => m.path));
   const signed = await signMedia(supabase, paths);
-  return rows.map((r) => ({
+  const ratings = rows.map((r) => ({
     userId: r.user_id,
     nickname: r.nickname,
     followed: r.followed,
@@ -107,7 +121,18 @@ export async function getOtherRatings(supabase: SupabaseClient, placeId: string)
     threeRatio: r.three_ratio,
     companions: r.companions ?? [],
     menus: r.menus ?? [],
+    ratedAt: r.rated_at,
+    tasteSimilarity: r.taste_overlap ? Number(r.taste_similarity) : null,
   }));
+  return { ratings, total };
+}
+
+// 내 평가가 가게 화면에 아직 팔로워에게만 보이는지 — 가입 7일 · 평가 5곳 (DB 가 정함)
+export async function getMyRaterStanding(supabase: SupabaseClient): Promise<{ rated: number; isNew: boolean } | null> {
+  const { data, error } = await supabase.rpc("my_rater_standing");
+  if (error) throw new Error(`내 평가 조건 조회 실패: ${error.code}`);
+  const r = (data as { rated: number; is_new: boolean }[])[0];
+  return r ? { rated: r.rated, isNew: r.is_new } : null;
 }
 
 export async function getMyMedia(supabase: SupabaseClient, me: string, placeId: string): Promise<MediaRef[]> {
