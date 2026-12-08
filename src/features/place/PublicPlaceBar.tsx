@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import type { PlaceIntent } from "@/features/auth/paths";
+import type { PlaceIntent, ResumeIntent } from "@/features/auth/paths";
 import { forgetIntent, rememberIntent } from "@/features/auth/resumeIntent";
 import { LoginSheet } from "@/features/onboarding/LoginSheet";
 
-// 로그인 안 한 사람의 가게 아래 버튼 (117) — 로그인 사람과 같은 자리 · 누르면 하려던 일을 제목에 단 로그인 시트
-const TITLE: Record<PlaceIntent, string> = {
+// 로그인 시트 제목 — 하려던 일 (공유 리스트 저장 바도 이 표를 쓴다)
+export const LOGIN_TITLE: Record<ResumeIntent, string> = {
   list: "로그인하고 리스트에 담아요",
   save: "로그인하고 이 가게를 저장해요",
   rate: "로그인하고 평가를 남겨요",
+  savelist: "로그인하고 이 리스트를 저장해요",
 };
+
+// 로그인 안 한 사람의 가게 아래 버튼 (117) — 로그인 사람과 같은 자리 · 누르면 하려던 일을 제목에 단 로그인 시트
 
 export function PublicPlaceBar({ placeId }: { placeId: string }) {
   const [intent, setOpenIntent] = useState<PlaceIntent | null>(null);
@@ -33,7 +36,7 @@ export function PublicPlaceBar({ placeId }: { placeId: string }) {
       <button type="button" onClick={() => setIntent("rate")} className="h-11 text-meta font-semibold text-ink-2">
         다녀왔다면 바로 평가하기
       </button>
-      {intent && <LoginSheet title={TITLE[intent]} next={`/p/${placeId}?intent=${intent}`} onClose={() => setIntent(null)} />}
+      {intent && <LoginSheet title={LOGIN_TITLE[intent]} next={`/p/${placeId}?intent=${intent}`} onClose={() => setIntent(null)} />}
     </div>
   );
 }

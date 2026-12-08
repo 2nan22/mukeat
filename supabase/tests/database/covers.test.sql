@@ -19,6 +19,13 @@ insert into public.rating_media (user_id, place_id, path, kind, created_at) valu
   ('b3333333-3333-3333-3333-333333333333', 'a9200000-0000-0000-0000-000000000001', 'cv-c/1.jpg', 'image', now() - interval '1 day');
 insert into public.follows (follower_id, followee_id) values ('b3333333-3333-3333-3333-333333333333', 'b2222222-2222-2222-2222-222222222222');
 
+-- 가게 화면 새 계정 조건(가입 7일 · 평가 5곳, 166) 밖으로 — 이 파일은 그 조건을 묻지 않는다
+update public.profiles set created_at = now() - interval '30 days' where id in ('b2222222-2222-2222-2222-222222222222', 'b3333333-3333-3333-3333-333333333333');
+insert into public.places (id, source, source_place_id, name, lat, lng, cuisine)
+  select gen_random_uuid(), 'kakao', 'cv-settle|' || u || '|' || g, '채움', 33.2, 126.5, 'korean'
+  from unnest(array['b2222222-2222-2222-2222-222222222222', 'b3333333-3333-3333-3333-333333333333']) u, generate_series(1, 5) g;
+insert into public.user_places (user_id, place_id, tier, visibility)
+  select split_part(p.source_place_id, '|', 2)::uuid, p.id, 'one', 'private' from public.places p where p.source_place_id like 'cv-settle|%';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"b1111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
 select is((select path from public.place_covers(array['a9200000-0000-0000-0000-000000000001'::uuid])), 'cv-a/1.jpg', '내 사진이 먼저 (나만 공개여도)');

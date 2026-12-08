@@ -18,6 +18,7 @@ const PALETTE = [
 
 const SIZE = {
   24: "size-6 text-[11px]",
+  28: "size-7 text-[12px]",
   32: "size-8 text-[13px]",
   40: "size-10 text-[15px]",
   56: "size-14 text-[20px]",

@@ -9,7 +9,7 @@ export const TAGLINE = { ko: "같이 채우는 음식 버킷리스트", en: "EAT
 export const ONE_LINER = "광고도 별점 평균도 없이, 먹고 싶던 곳과 먹어 본 곳을 아는 사람과 나눠요";
 // 검색 결과 — 제목은 '이름 | 태그라인', 설명은 무엇을 할 수 있는지 (138, 캐치테이블 · 테이블링 · 당근 틀)
 export const SEARCH_TITLE = `${BRAND_NAME} | ${TAGLINE.ko}`;
-export const SEARCH_DESCRIPTION = "네이버 지도, 카카오맵에 저장한 맛집을 링크 하나로 가져와 지도로 봐요. 아는 사람이 준 숟가락 등급만 보여요. 광고도 별점 평균도 없어요.";
+export const SEARCH_DESCRIPTION = "네이버 지도, 카카오맵에 저장한 맛집을 링크 하나로 지도에 모아요. 가게 점수 대신 아는 사람이 몇 숟가락 줬는지 봐요. 광고는 없어요.";
 // 사이트 주소 — 검색 · 미리보기 절대 주소, 구조화 데이터
 export const SITE_URL = "https://mukeat.com";
 

@@ -41,4 +41,14 @@ describe("이어 하기는 로그인 시트를 거친 때만 (152 T01)", () => {
     forgetIntent(s);
     expect(takeIntent(A, "save", s, 0)).toBe(false);
   });
+
+  it("리스트 저장도 같은 규칙 — 그 리스트에서 시트를 연 때만", () => {
+    const s = memory();
+    rememberIntent(A, "savelist", s, 0);
+    expect(takeIntent(B, "savelist", s, 0)).toBe(false);
+    rememberIntent(A, "savelist", s, 0);
+    expect(takeIntent(A, "save", s, 0)).toBe(false);
+    rememberIntent(A, "savelist", s, 0);
+    expect(takeIntent(A, "savelist", s, 0)).toBe(true);
+  });
 });

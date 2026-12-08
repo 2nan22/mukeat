@@ -47,7 +47,7 @@ function Pin({ n, x, y, big }: { n: 1 | 2 | 3 | 0; x: number; y: number; big?: b
   );
 }
 
-// 1장 — 네이버 · 카카오 리스트가 내 지도로
+// 2장 — 네이버 · 카카오 리스트가 내 지도로
 export function ImportArt() {
   return (
     <>
@@ -103,8 +103,8 @@ function ListCard({ source, name, count, className }: { source: "naver" | "kakao
   );
 }
 
-// 2 · 3장이 같은 가게를 이어서 보여준다
-function PlaceHead() {
+// 1 · 3장 그림의 가게 머리 줄
+function PlaceHead({ name, kind, area }: { name: string; kind: string; area: string }) {
   return (
     <div className="flex shrink-0 items-center gap-2.5 px-4 pt-1.5 pb-3">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-tier-2-soft text-tier-2">
@@ -113,8 +113,8 @@ function PlaceHead() {
         </svg>
       </span>
       <span className="flex flex-col">
-        <span className="text-[14px] leading-tight font-bold tracking-tight text-ink">영남 순대국</span>
-        <MetaLine className="text-[11px] leading-snug text-muted" items={["순대국", "을지로"]} />
+        <span className="text-[14px] leading-tight font-bold tracking-tight text-ink">{name}</span>
+        <MetaLine className="text-[11px] leading-snug text-muted" items={[kind, area]} />
       </span>
     </div>
   );
@@ -124,12 +124,12 @@ const Star = () => <BrandSymbol height={11} className="fill-current" />;
 
 const RATE_ROWS: Tier[] = ["three", "two", "one", "notRecommended"];
 
-// 2장 — 가게 하나에 내 등급
+// 3장 — 가게 하나에 내 등급
 export function RateArt() {
   return (
     <>
       <Phone>
-        <PlaceHead />
+        <PlaceHead name="영남 순대국" kind="순대국" area="을지로" />
         <div className="flex flex-col gap-1.5 px-3">
           {RATE_ROWS.map((t, i) => (
             <div key={t} className={`flex h-[46px] shrink-0 items-center gap-2.5 rounded-[12px] px-3 ${i === 0 ? "bg-ink text-white" : "bg-surface text-ink"}`}>
@@ -163,44 +163,30 @@ export function RateArt() {
   );
 }
 
-const RATERS: { name: string; tier: Tier; line: string; mine?: boolean }[] = [
-  { name: "민지", tier: "three", line: "이 국물 때문에 을지로까지 가요" },
-  { name: "준호", tier: "two", line: "점심 줄이 길어도 기다릴 만해요" },
-  { name: "서연", tier: "one", line: "근처에서 한 끼 하기 좋아요" },
-  { name: "도윤", tier: "two", line: "수육은 꼭 같이 시키세요" },
+const RATERS: { name: string; tier: Tier }[] = [
+  { name: "지은", tier: "three" },
+  { name: "수아", tier: "two" },
+  { name: "민호", tier: "three" },
 ];
 
-// 3장 — 가게 평균 없이 사람 · 등급
+// 1장 — 가게 평균 칸이 지워지고 아는 사람의 숟가락이 그 자리를 채움
 export function TrustArt() {
   return (
     <>
       <Phone>
-        <PlaceHead />
-        <div className="flex shrink-0 items-center justify-between border-t border-line px-4 pt-3 pb-1">
-          <span className="text-[12px] font-bold text-ink">팔로잉 평가 4</span>
-          <span className="text-[10.5px] text-subtle">협찬 평가 제외</span>
-        </div>
-        <div className="flex flex-col px-4">
+        <PlaceHead name="성수 소반" kind="한식" area="성수동" />
+        <div className="flex flex-col border-t border-line px-4">
           {RATERS.map((r) => (
             <div key={r.name} className="flex shrink-0 items-center gap-2.5 border-b border-line py-2.5">
               <Avatar name={r.name} size={32} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex items-center gap-1.5">
-                  <span className="text-[12px] leading-tight font-bold text-ink">{r.name}</span>
-                  <TierBadge tier={r.tier} />
-                </span>
-                <span className="truncate text-[11px] leading-snug text-muted">{r.line}</span>
-              </span>
+              <span className="min-w-0 flex-1 truncate text-[13px] leading-tight font-bold text-ink">{r.name}</span>
+              <TierBadge tier={r.tier} />
             </div>
           ))}
         </div>
       </Phone>
-      <div className={`${FLOAT} top-[64px] right-2.5 flex items-center gap-2 py-2 pr-3 pl-2 [@media(max-height:700px)]:top-[50px]`}>
-        <Avatar name="민지" size={24} />
-        <span className="flex flex-col">
-          <span className="text-[12px] leading-tight font-bold text-ink">취향 일치 82%</span>
-          <MetaLine className="text-[10.5px] leading-snug text-muted" items={["민지", "팔로잉"]} />
-        </span>
+      <div className={`${FLOAT} top-[66px] right-2.5 px-3 py-2 opacity-75 [@media(max-height:700px)]:top-[58px]`}>
+        <span className="text-[15px] font-bold text-subtle line-through">평균 4.3</span>
       </div>
     </>
   );
