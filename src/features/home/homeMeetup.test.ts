@@ -5,12 +5,12 @@ const none: HomeMeetup = { invites: { count: 0, meetupId: null, host: null }, ne
 const now = new Date("2026-11-28T03:00:00Z").getTime();
 
 describe("homeTools", () => {
-  it("알약 셋, 주황은 뭐 먹지 하나 — 가져오기는 홈에서 뺌", () => {
+  it("네 칸, 주황은 뭐 먹지 하나", () => {
     const tools = homeTools({ empty: false });
     expect(tools.filter((t) => t.primary).map((t) => t.title)).toEqual(["뭐 먹지"]);
-    expect(tools.map((t) => t.href)).toEqual(["/eat", "/meet/new", "/lists/new"]);
+    expect(tools.map((t) => t.href)).toEqual(["/eat", "/meet/new", "/lists/new", "/import"]);
   });
-  it("저장 0곳이면 알약 모두 회색 — 가져오기 카드가 주황", () => {
+  it("저장 0곳이면 네 칸 모두 회색 — 가져오기 카드가 주황", () => {
     expect(homeTools({ empty: true }).some((t) => t.primary)).toBe(false);
   });
 });

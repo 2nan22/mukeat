@@ -50,13 +50,15 @@ export async function getHomeMeetup(supabase: SupabaseClient, me: string, now = 
 }
 
 // 도구 알약 셋 — 주황은 하나: 기본은 뭐 먹지, 저장 0곳이면 가져오기 카드가 주황이라 셋 모두 회색 (가져오기는 리스트 탭 · 내 정보에서)
-export type ToolPill = { href: string; title: string; primary: boolean };
+export type ToolTile = { href: string; icon: "eat" | "people" | "list" | "import"; title: string; primary: boolean };
 
-export function homeTools({ empty }: { empty: boolean }): ToolPill[] {
+// 도구 네 칸 (128 으로 되돌림, 사용자 2026-12-09 '알약이 거르기 버튼 같다') — 주황은 하나: 기본 뭐 먹지, 저장 0곳이면 가져오기 카드가 주황이라 모두 회색
+export function homeTools({ empty }: { empty: boolean }): ToolTile[] {
   return [
-    { href: "/eat", title: "뭐 먹지", primary: !empty },
-    { href: "/meet/new", title: "약속 잡기", primary: false },
-    { href: "/lists/new", title: "새 리스트", primary: false },
+    { href: "/eat", icon: "eat", title: "뭐 먹지", primary: !empty },
+    { href: "/meet/new", icon: "people", title: "약속 잡기", primary: false },
+    { href: "/lists/new", icon: "list", title: "새 리스트", primary: false },
+    { href: "/import", icon: "import", title: "가져오기", primary: false },
   ];
 }
 

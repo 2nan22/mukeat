@@ -65,7 +65,7 @@ export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; c
 }
 
 // 내 리스트 — 만든 리스트와 저장한 리스트를 한 줄에. 저장한 리스트에 새로 담긴 곳이 있으면 맨 앞
-// 하나도 없으면 만들기 안내 한 줄 — 위 '새 리스트' 알약과 같은 곳으로
+// 하나도 없으면 만들기 안내 한 줄 — 위 '새 리스트' 칸과 같은 곳으로
 export function MyListsRow({ lists, thumbs, saved }: { lists: ListSummary[]; thumbs: Map<string, Thumb>; saved: SavedList[] }) {
   const fresh = saved.filter((l) => l.newCount > 0);
   const rest = saved.filter((l) => l.newCount === 0);
