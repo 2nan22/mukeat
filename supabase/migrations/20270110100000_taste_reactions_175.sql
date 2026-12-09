@@ -5,7 +5,7 @@
 --      + 0.4 × ln(1 + 그 사람 리스트에서 내가 저장한 곳)   ← 새 항 taste_list_term
 -- 가중치는 이 네 함수에만. 점수 · 이유 고르기도 아래 두 함수 한 곳(taste_score · taste_reason)
 -- 0 이 되는 것 — 차단 사이 · 내가 별로예요를 누른 리스트의 주인(누른 쪽에서만, 주인 쪽 추천에는 영향 없음 — 별로예요가 새지 않게)
--- 좋아요 항은 가입 7일 미만이거나 저장 0곳인 계정이 누른 것을 뺌 (166 새 계정 조건의 '가입 7일' 틀 · 저장 기준)
+-- 새 계정 좋아요는 거르지 않음 — 내가 누른 좋아요는 내 추천만 바꿔 남의 추천을 움직일 수 없음, 거르면 새 사람 첫 추천만 늦어짐 (사용자 2026-12-09)
 -- 받은 좋아요 수는 여기서만 쓴다 — 공개 숫자 · 성장 점수에는 쓰지 않음
 
 create function private.taste_like_term(p_liked int)
@@ -34,13 +34,6 @@ returns text language sql immutable set search_path = '' as $$
   select case greatest(r, s, l, ls) when r then 'rating' when s then 'saved' when l then 'liked' else 'list_saved' end from t
 $$;
 
--- 좋아요를 취향 계산에 쓰는 계정인가 — 가입 7일이 지났고 저장 1곳 이상
-create function private.taste_likes_count(p_user uuid)
-returns boolean language sql stable set search_path = '' as $$
-  select exists (select 1 from public.profiles pr where pr.id = p_user and pr.created_at <= now() - interval '7 days')
-     and exists (select 1 from public.user_places up where up.user_id = p_user)
-$$;
-
 -- 나와 리스트 주인 사이의 리스트 반응 두 항 — p_others 가 null 이면 모든 주인
 --   liked: 내가 좋아요한 그 사람 리스트 수(지금도 링크 · 전체 공개인 것만)
 --   list_saved: 그 사람 리스트에 담긴 뒤 내가 저장한 곳 수 — 볼 수 있던 리스트만(전체 공개, 링크는 내가 저장 · 반응한 것)
@@ -56,7 +49,6 @@ language sql stable set search_path = '' as $$
     select l.owner_id, count(*)::int as n
     from public.list_reactions r join public.lists l on l.id = r.list_id
     where r.user_id = p_me and r.kind = 'like' and l.visibility in ('link', 'public')
-      and private.taste_likes_count(p_me)
       and (p_others is null or l.owner_id = any (p_others))
     group by l.owner_id
   ),
@@ -93,7 +85,6 @@ revoke all on function private.taste_like_term(int) from public, anon;
 revoke all on function private.taste_list_term(int) from public, anon;
 revoke all on function private.taste_score(int, numeric, int, int, int) from public, anon;
 revoke all on function private.taste_reason(int, numeric, int, int, int) from public, anon;
-revoke all on function private.taste_likes_count(uuid) from public, anon;
 revoke all on function private.taste_list_signals(uuid, uuid[]) from public, anon;
 revoke all on function private.taste_disliked_owners(uuid) from public, anon;
 

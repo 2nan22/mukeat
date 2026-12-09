@@ -1,4 +1,4 @@
--- 취향 일치 새 식 (175) — 리스트 좋아요 · 리스트에서 저장 항 · 별로예요는 누른 쪽만 0 · 차단 0 · 새 계정 좋아요 제외 · 이유 고르기
+-- 취향 일치 새 식 (175) — 리스트 좋아요 · 리스트에서 저장 항 · 별로예요는 누른 쪽만 0 · 차단 0 · 새 계정 좋아요도 셈 · 이유 고르기
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
@@ -9,8 +9,8 @@ insert into auth.users (id, email) values
   ('a1750003-0000-0000-0000-000000000000', 'r175-list@test.local'),   -- 이 사람 리스트에서 내가 2곳 저장(저장 자체는 나만 공개)
   ('a1750004-0000-0000-0000-000000000000', 'r175-block@test.local'),  -- 리스트를 좋아요했지만 차단 사이
   ('a1750005-0000-0000-0000-000000000000', 'r175-dis@test.local'),    -- 저장 겹침 2곳, 내가 이 사람 리스트에 별로예요
-  ('a1750006-0000-0000-0000-000000000000', 'r175-new@test.local'),    -- 가입 직후 계정 — 좋아요를 눌러도 안 셈
-  ('a1750007-0000-0000-0000-000000000000', 'r175-zero@test.local'),   -- 가입 30일이지만 저장 0곳 — 좋아요를 눌러도 안 셈
+  ('a1750006-0000-0000-0000-000000000000', 'r175-new@test.local'),    -- 가입 직후 계정 — 좋아요도 셈(거르지 않음)
+  ('a1750007-0000-0000-0000-000000000000', 'r175-zero@test.local'),   -- 가입 30일 · 저장 0곳 — 좋아요도 셈
   ('a1750008-0000-0000-0000-000000000000', 'r175-one@test.local');    -- 리스트 1개를 내가 좋아요 · 저장 겹침 2곳(이유 비교)
 update public.profiles set created_at = now() - interval '30 days'
   where id in ('a1750001-0000-0000-0000-000000000000', 'a1750007-0000-0000-0000-000000000000');
@@ -92,11 +92,11 @@ select results_eq(
   $$select save_overlap, reason from public.taste_matches() where user_id = 'a1750001-0000-0000-0000-000000000000'$$,
   $$values (2, 'saved')$$, '별로예요를 받은 주인 쪽 추천에는 누른 사람이 그대로');
 
--- 새 계정 · 저장 0곳 계정의 좋아요는 안 셈
+-- 새 계정 · 저장 0곳 계정의 좋아요도 셈 — 내 추천만 바뀌므로 거르지 않음(사용자 2026-12-09)
 select set_config('request.jwt.claims', '{"sub":"a1750006-0000-0000-0000-000000000000","role":"authenticated"}', true);
-select ok(not exists (select 1 from public.taste_matches() where user_id = 'a1750002-0000-0000-0000-000000000000'), '가입 7일 미만 계정의 좋아요는 안 셈');
+select ok(exists (select 1 from public.taste_matches() where user_id = 'a1750002-0000-0000-0000-000000000000' and reason = 'liked'), '가입 7일 미만 계정의 좋아요도 셈');
 select set_config('request.jwt.claims', '{"sub":"a1750007-0000-0000-0000-000000000000","role":"authenticated"}', true);
-select ok(not exists (select 1 from public.taste_matches() where user_id = 'a1750002-0000-0000-0000-000000000000'), '저장 0곳 계정의 좋아요는 안 셈');
+select ok(exists (select 1 from public.taste_matches() where user_id = 'a1750002-0000-0000-0000-000000000000' and reason = 'liked'), '저장 0곳 계정의 좋아요도 셈');
 
 select throws_ok($$select private.taste_score(0, null, 0, 1, 0)$$, '42501', null, '가중치 함수는 앱에서 직접 못 부름');
 
