@@ -21,23 +21,25 @@ const ReportInput = z.object({
   userId: z.uuid(),
   placeId: z.uuid().nullable(),
   commentId: z.uuid().nullable().default(null),
+  listId: z.uuid().nullable().default(null),
   reason: z.enum(REPORT_REASONS),
   note: z.string().trim().max(300),
 });
 
-// 사람 또는 그 사람의 한 평가(사진 포함) 신고 — 같은 대상은 한 번만
+// 사람 · 그 사람의 한 평가(사진 포함) · 댓글 · 리스트 신고 — 같은 대상은 한 번만
 export async function report(input: z.input<typeof ReportInput>): Promise<Result> {
   const parsed = ReportInput.safeParse(input);
   if (!parsed.success) return { error: "신고하지 못했어요." };
   const { supabase, me } = await requireUser();
   const p = parsed.data;
-  if (p.userId === me) return { error: "내 평가는 신고할 수 없어요." };
-  // 댓글 신고는 댓글만 가리킨다 (평가 숨김에 세지 않음)
+  if (p.userId === me) return { error: p.listId ? "내 리스트는 신고할 수 없어요." : "내 평가는 신고할 수 없어요." };
+  // 댓글 신고는 댓글만, 리스트 신고는 리스트만 가리킨다 (평가 숨김에 세지 않음)
   const { error } = await supabase.from("reports").insert({
     reporter_id: me,
     target_user: p.userId,
-    target_place: p.commentId ? null : p.placeId,
-    target_comment: p.commentId,
+    target_place: p.commentId || p.listId ? null : p.placeId,
+    target_comment: p.listId ? null : p.commentId,
+    target_list: p.listId,
     reason: p.reason,
     note: p.note,
   });

@@ -14,7 +14,12 @@ import { ShareButton } from "@/components/ui/ShareButton";
 import { sharePath } from "./shareLinks";
 import { Toast } from "@/components/ui/Toast";
 import { takeIntent } from "@/features/auth/resumeIntent";
+import type { ListIntent } from "@/features/auth/paths";
+import { SafetyMenu } from "@/features/safety/SafetyMenu";
 import { placeFromList } from "./listOrigin";
+import { ReactionButtons, useListReaction } from "./ListLikes";
+import type { ListReaction } from "./listReactions";
+import { setListReaction } from "./reactionActions";
 
 // save: 로그인한 남의 리스트일 때 — 리스트 저장 · 가게를 가고 싶은 곳으로 담기
 // seenAt: 저장해 둔 리스트를 마지막으로 본 때 — 그 뒤 담긴 곳에 '새로 추가'
@@ -23,8 +28,23 @@ type Save = { saved: boolean; savedPlaceIds: string[]; seenAt: string | null };
 // 아래 목록 시트가 없는 지도 — 위는 뒤로 버튼 자리만
 const SHARE_MAP_PADDING = [64, 36, 36, 36] as const;
 
-// resume: 주소에 ?intent=savelist — 로그인 시트를 거쳐 돌아온 때만 저장을 이어 한다
-export function PublicListView({ list, signedIn = false, covers = {}, save = null, resume = false }: { list: PublicList; signedIn?: boolean; covers?: Record<string, string>; save?: Save | null; resume?: boolean }) {
+// resume: 주소의 ?intent= (savelist · like · dislike) — 로그인 시트를 거쳐 돌아온 때만 이어 한다
+// owner: 로그인한 남의 리스트일 때 신고 ⋯ (174)
+export function PublicListView({
+  list,
+  signedIn = false,
+  covers = {},
+  save = null,
+  resume = null,
+  owner = null,
+}: {
+  list: PublicList;
+  signedIn?: boolean;
+  covers?: Record<string, string>;
+  save?: Save | null;
+  resume?: ListIntent | null;
+  owner?: { id: string; nickname: string } | null;
+}) {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { shown, bar, distanceOf } = useListSort(list.places);
@@ -34,8 +54,28 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
   const [mine, setMine] = useState<string[]>(save?.savedPlaceIds ?? []);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);
-  const [toast, setToast] = useState<{ text: string; view?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; view?: boolean; undo?: boolean } | null>(null);
   const [pending, start] = useTransition();
+  // 좋아요 · 별로예요 — 머리 줄과 같은 값 (ListReactionProvider)
+  const reaction = useListReaction();
+  const myReaction = reaction?.mine ?? null;
+  const [reacting, startReact] = useTransition();
+
+  // 같은 것을 다시 누르면 취소 · 좋아요와 별로예요는 하나만. 별로예요는 위쪽 알림 5초(되돌리기 = 다시 누르기)
+  function react(kind: ListReaction, from: ListReaction | null = myReaction) {
+    if (!reaction) return;
+    const next = from === kind ? null : kind;
+    reaction.setMine(next);
+    setMessage(null);
+    startReact(async () => {
+      const res = await setListReaction(list.id, next);
+      if (res.error) {
+        reaction.setMine(from);
+        return setMessage({ text: res.error, error: true });
+      }
+      setToast(next === "dislike" ? { text: "이런 리스트는 덜 보여 드릴게요", undo: true } : null);
+    });
+  }
 
   // 한 번만 — 주소의 intent 는 먼저 지워 새로 고침 · 뒤로가기에 되풀이되지 않게. 남이 보낸 ?intent= 링크는 지우기만
   const resumed = useRef(false);
@@ -43,7 +83,12 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
     if (!resume || resumed.current) return;
     resumed.current = true;
     window.history.replaceState(window.history.state, "", `/l/${list.id}`);
-    if (!signedIn || !takeIntent(list.id, "savelist")) return;
+    if (!signedIn || !takeIntent(list.id, resume)) return;
+    // 좋아요 · 별로예요 — 내 리스트(save 없음)면 버림, 이미 그 반응이면 그대로
+    if (resume !== "savelist") {
+      if (save && myReaction !== resume) start(() => react(resume, myReaction));
+      return;
+    }
     // 내 리스트(save 없음)거나 이미 저장했으면 알림만
     if (!save || save.saved) return start(() => setToast({ text: "이미 저장한 리스트예요" }));
     start(async () => {
@@ -90,7 +135,10 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
         </div>
         <BackButton fallback="/" className="absolute top-3 left-3 z-10 rounded-full bg-white shadow-float" />
         {/* 링크 공유 리스트는 받은 사람만 보는 약속이라 다시 보내는 버튼을 두지 않는다 */}
-        {list.visibility === "public" && <ShareButton variant="float" path={sharePath.list(list.id)} title={list.name} label="리스트 공유" className="absolute top-3 right-3 z-10" />}
+        <div className="absolute top-3 right-3 z-10 flex gap-2">
+          {list.visibility === "public" && <ShareButton variant="float" path={sharePath.list(list.id)} title={list.name} label="리스트 공유" />}
+          {owner && <SafetyMenu userId={owner.id} nickname={owner.nickname} listId={list.id} triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-float" />}
+        </div>
       </div>
       {save && remaining.length > 0 && (
         <div className="flex items-center justify-between px-5 pt-3">
@@ -152,11 +200,13 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
               </button>
             )}
           </div>
+          <div className="flex items-center gap-2">
+          {reaction && <ReactionButtons mine={myReaction} onPick={(k) => react(k)} disabled={reacting} />}
           <button
             type="button"
             disabled={pending && busy === null}
             onClick={toggleSave}
-            className={`flex h-btn-l items-center justify-center gap-1.5 rounded-btn-l text-[16px] font-bold ${saved ? "border border-line-strong bg-white text-ink" : "bg-brand text-white raised-brand"}`}
+            className={`flex h-btn-l min-w-0 flex-1 items-center justify-center gap-1.5 rounded-btn-l text-[16px] font-bold ${saved ? "border border-line-strong bg-white text-ink" : "bg-brand text-white raised-brand"}`}
           >
             {saved && (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -165,9 +215,24 @@ export function PublicListView({ list, signedIn = false, covers = {}, save = nul
             )}
             {saved ? "저장한 리스트" : "리스트 저장"}
           </button>
+          </div>
         </div>
       )}
-      {toast && <Toast place="top" message={toast.text} action={toast.view ? "보기" : undefined} onAction={() => router.push("/lists")} onClose={() => setToast(null)} />}
+      {toast && (
+        <Toast
+          place="top"
+          message={toast.text}
+          action={toast.view ? "보기" : toast.undo ? "되돌리기" : undefined}
+          onAction={() => {
+            if (toast.undo) {
+              setToast(null);
+              return react("dislike", "dislike");
+            }
+            router.push("/lists");
+          }}
+          onClose={() => setToast(null)}
+        />
+      )}
     </>
   );
 }

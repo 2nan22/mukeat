@@ -1,7 +1,7 @@
 -- 리스트 좋아요 · 별로예요 (174) — 별로예요는 본인만 · 좋아한 사람은 주인만 · 남에게는 팔로잉만 · 누를 수 없는 곳 · 알림 · 푸시 · 추천 제외
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('a174000a-0000-0000-0000-000000000000', 'lr174-o@test.local'),  -- 리스트 주인
@@ -72,6 +72,7 @@ select is((select row(mine, following_likes, faces, likes)::text from public.lis
   '(dislike,1,{a174000b-0000-0000-0000-000000000000},)', '남에게는 내 반응 · 좋아한 팔로잉 수 · 얼굴만, 전체 수 없음');
 select set_config('request.jwt.claims', '{"sub":"a174000f-0000-0000-0000-000000000000","role":"authenticated"}', true);
 select is((select liked_following from public.following_public_lists() where id = 'c1740000-0000-0000-0000-000000000001'), 1, '홈 카드 좋아한 팔로잉 수');
+select is((select liked_faces from public.following_public_lists() where id = 'c1740000-0000-0000-0000-000000000001'), array['a174000b-0000-0000-0000-000000000000'::uuid], '홈 카드 얼굴은 좋아한 팔로잉만');
 
 -- 추천 제외 — 별로예요 누른 리스트 · 협찬 섞인 리스트
 select is((select array_agg(name) from public.following_public_lists()), array['공개'], '협찬 평가가 섞인 리스트는 팔로잉의 리스트에서 뺌');

@@ -7,6 +7,7 @@ import type { SavedList } from "@/features/share/savedLists";
 import type { RecentList } from "@/features/social/social";
 import type { FollowingList } from "./followingLists";
 import { SectionHead } from "./HomeSections";
+import { LikedLine } from "@/features/share/ListLikes";
 
 const MAX = 10;
 type Covers = Record<string, string>;
@@ -53,6 +54,8 @@ export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; c
               <ListThumb size="card" frame="aspect-[7/5] rounded-[16px]" photos={coverPhotos(l, covers)} cuisines={topCuisines(l.points)} />
               <span className={NAME}>{l.name}</span>
               <MetaLine items={[l.ownerNickname, `${l.count}곳`, l.fresh > 0 ? `새로 담긴 곳 ${l.fresh}` : null]} />
+              {/* 좋아한 팔로잉이 있을 때만 — 버튼은 /l 에만 (174 A안) */}
+              <LikedLine followingLikes={l.likedFollowing} faces={l.likedFaces} />
             </Link>
           </li>
         ))}

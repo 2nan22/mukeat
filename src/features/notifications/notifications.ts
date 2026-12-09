@@ -1,8 +1,9 @@
 import { recapYear } from "@/features/recap/recap";
+import { listLikersHref } from "@/features/share/listHref";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // 앱 안 알림함 — 받는 사람만 · 차단한 사이 · 볼 수 없게 된 평가 알림은 함수가 거른다
-export type NotificationKind = "comment" | "like" | "follow" | "meetup_invite" | "meetup_join" | "meetup_ready" | "meetup_cancel" | "meetup_course" | "visit_tag" | "recap";
+export type NotificationKind = "comment" | "like" | "list_like" | "follow" | "meetup_invite" | "meetup_join" | "meetup_ready" | "meetup_cancel" | "meetup_course" | "visit_tag" | "recap";
 export type AppNotification = {
   id: string;
   kind: NotificationKind;
@@ -20,6 +21,9 @@ export type AppNotification = {
   firstReady: boolean;
   // 취소된 약속의 시각 — 약속은 지워져 이것만 남는다 (93)
   meetupStartsAt: string | null;
+  // 리스트 좋아요 (174)
+  listId: string | null;
+  listName: string | null;
 };
 
 export async function getNotifications(supabase: SupabaseClient): Promise<AppNotification[]> {
@@ -40,6 +44,8 @@ export async function getNotifications(supabase: SupabaseClient): Promise<AppNot
     pointKind: (r.point_kind as "origin" | "return" | null) ?? null,
     firstReady: Boolean(r.first_ready),
     meetupStartsAt: (r.meetup_starts_at as string) ?? null,
+    listId: (r.list_id as string) ?? null,
+    listName: (r.list_name as string) ?? null,
   }));
 }
 
@@ -54,6 +60,8 @@ export function notificationHref(n: AppNotification): string {
     case "comment":
     case "like":
       return n.ownerId && n.placeId ? `/p/${n.placeId}/r/${n.ownerId}` : "/home";
+    case "list_like":
+      return n.listId ? listLikersHref(n.listId) : "/lists";
     case "follow":
       return `/u/${n.actorId}`;
     case "meetup_invite":
@@ -70,14 +78,19 @@ export function notificationHref(n: AppNotification): string {
   }
 }
 
-// 같은 평가의 댓글 · 좋아요는 한 줄로 — 최근 것 하나를 대표로, 함께 묶인 수와 다른 사람 수를 붙인다
+// 같은 평가의 댓글 · 좋아요, 같은 리스트의 좋아요는 한 줄로 — 최근 것 하나를 대표로, 함께 묶인 수와 다른 사람 수를 붙인다
 export type GroupedNotification = AppNotification & { count: number; otherActors: number };
 
 export function groupNotifications(items: AppNotification[]): GroupedNotification[] {
   const out: GroupedNotification[] = [];
   const byKey = new Map<string, { row: GroupedNotification; actors: Set<string> }>();
   for (const n of items) {
-    const key = (n.kind === "comment" || n.kind === "like") && n.ownerId && n.placeId ? `${n.kind}:${n.ownerId}:${n.placeId}` : null;
+    const key =
+      (n.kind === "comment" || n.kind === "like") && n.ownerId && n.placeId
+        ? `${n.kind}:${n.ownerId}:${n.placeId}`
+        : n.kind === "list_like" && n.listId
+          ? `list_like:${n.listId}`
+          : null;
     const hit = key ? byKey.get(key) : undefined;
     if (hit) {
       hit.row.count += 1;

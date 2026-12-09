@@ -37,6 +37,7 @@ function sub(n: GroupedNotification): string {
   if (n.kind === "meetup_cancel") return n.meetupStartsAt ? `${meetWhen(n.meetupStartsAt, null)} 약속` : "";
   if (n.kind === "meetup_course") return "약속 코스";
   if (n.kind === "recap") return "올해 다닌 곳을 카드로 돌아봐요";
+  if (n.kind === "list_like") return n.listName ?? "";
   return n.placeName ?? "";
 }
 
@@ -52,6 +53,8 @@ function message(n: GroupedNotification): string {
           : `${who}이 내 평가에 댓글을 남겼어요`;
     case "like":
       return `${who}이 내 평가를 좋아해요`;
+    case "list_like":
+      return `${who}이 내 리스트를 좋아해요`;
     case "follow":
       return `${who}이 팔로우했어요`;
     case "meetup_invite":

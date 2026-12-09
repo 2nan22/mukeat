@@ -222,10 +222,10 @@ $$;
 revoke all on function private.list_unrecommended(uuid, uuid) from public;
 grant execute on function private.list_unrecommended(uuid, uuid) to authenticated, service_role;
 
--- 홈 '팔로잉의 리스트' — 추천 제외 · 좋아한 팔로잉 수(liked_following)
+-- 홈 '팔로잉의 리스트' — 추천 제외 · 좋아한 팔로잉 수(liked_following) · 얼굴 3명(liked_faces)
 drop function public.following_public_lists(int);
 create function public.following_public_lists(p_limit int default 6)
-returns table (id uuid, name text, owner_id uuid, owner_nickname text, count int, points jsonb, fresh int, liked_following int)
+returns table (id uuid, name text, owner_id uuid, owner_nickname text, count int, points jsonb, fresh int, liked_following int, liked_faces uuid[])
 language sql stable security definer set search_path = '' as $$
   with ranked as (
     select l.id, l.name, l.owner_id, l.updated_at,
@@ -253,7 +253,12 @@ language sql stable security definer set search_path = '' as $$
          r.fresh,
          (select count(*)::int from public.list_reactions lr
           join public.follows f on f.followee_id = lr.user_id and f.follower_id = (select auth.uid())
-          where lr.list_id = r.id and lr.kind = 'like')
+          where lr.list_id = r.id and lr.kind = 'like'),
+         coalesce((select array_agg(x.user_id order by x.created_at desc) from (
+           select lr.user_id, lr.created_at from public.list_reactions lr
+           join public.follows f on f.followee_id = lr.user_id and f.follower_id = (select auth.uid())
+           where lr.list_id = r.id and lr.kind = 'like'
+           order by lr.created_at desc limit 3) x), '{}')
   from ranked r
   join public.profiles pr on pr.id = r.owner_id
   order by r.fresh > 0 desc, r.updated_at desc, r.id

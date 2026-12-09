@@ -22,14 +22,18 @@ import type { PickablePlace } from "./pickablePlaces";
 import type { MapPlace } from "@/features/map/myPlaces";
 import { loadPlaceCovers } from "@/features/place/coverActions";
 import { ListSkeleton } from "@/components/ui/Skeleton";
+import { OwnerLikes } from "@/features/share/ListLikes";
+import type { Face } from "@/features/share/listReactions";
 
-type Props = { list: ListSummary & { placeIds: string[] }; places: MapPlace[]; covers?: Record<string, string>; saves?: number; imported?: ImportStatus | null };
+// likes: 좋아한 사람 줄 (174) — 0명이면 줄 없이 저장 수 줄만 · open: 알림에서 시트를 연 채
+type Likes = { count: number; faces: Face[]; open: boolean };
+type Props = { list: ListSummary & { placeIds: string[] }; places: MapPlace[]; covers?: Record<string, string>; saves?: number; likes?: Likes; imported?: ImportStatus | null };
 
 // 서버는 앞 300곳의 대표 사진만 준다 — 나머지는 화면이 뜬 뒤 30곳씩 받는다
 const SERVER_COVERS = 300;
 const COVER_BATCH = 30;
 
-export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, imported = null }: Props) {
+export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, likes = { count: 0, faces: [], open: false }, imported = null }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -210,8 +214,12 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
           </a>
         </div>
       )}
-      {/* 누가 저장했는지는 보이지 않는다 — 숫자만 */}
-      {list.visibility !== "private" && saves > 0 && <p className="px-5 pt-2 text-meta text-muted">{saves}명이 이 리스트를 저장했어요</p>}
+      {/* 누가 저장했는지는 보이지 않는다 — 숫자만. 좋아한 사람이 있으면 그 줄 오른쪽에 저장 수 (174) */}
+      {likes.count > 0 ? (
+        <OwnerLikes listId={list.id} likes={likes.count} faces={likes.faces} initialOpen={likes.open} trailing={saves > 0 ? <span className="shrink-0 text-meta text-muted">저장 {saves}명</span> : null} />
+      ) : (
+        list.visibility !== "private" && saves > 0 && <p className="px-5 pt-2 text-meta text-muted">{saves}명이 이 리스트를 저장했어요</p>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <Link href={`/map?list=${list.id}`} className="flex h-btn-m items-center justify-center gap-1.5 rounded-btn-m bg-surface text-body font-medium text-ink">

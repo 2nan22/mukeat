@@ -11,6 +11,8 @@ export const LOGIN_TITLE: Record<ResumeIntent, string> = {
   save: "로그인하고 이 가게를 저장해요",
   rate: "로그인하고 평가를 남겨요",
   savelist: "로그인하고 이 리스트를 저장해요",
+  like: "로그인하고 이 리스트를 좋아해요",
+  dislike: "로그인하고 이런 리스트 덜 보기",
 };
 
 // 로그인 안 한 사람의 가게 아래 버튼 (117) — 로그인 사람과 같은 자리 · 누르면 하려던 일을 제목에 단 로그인 시트

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupNotifications, type AppNotification } from "./notifications";
 
 const base: Omit<AppNotification, "id" | "kind" | "actorId" | "createdAt"> = {
-  actorNickname: "a", ownerId: "me", placeId: "p1", placeName: "가게", meetupId: null, visitId: null, read: true, pointKind: null, firstReady: false, meetupStartsAt: null,
+  actorNickname: "a", ownerId: "me", placeId: "p1", placeName: "가게", meetupId: null, visitId: null, read: true, pointKind: null, firstReady: false, meetupStartsAt: null, listId: null, listName: null,
 };
 const n = (id: string, kind: AppNotification["kind"], actorId: string, extra: Partial<AppNotification> = {}): AppNotification => ({ ...base, id, kind, actorId, createdAt: "2026-11-23T00:00:00Z", ...extra });
 
@@ -17,5 +17,16 @@ describe("groupNotifications", () => {
   });
   it("다른 평가는 묶지 않는다", () => {
     expect(groupNotifications([n("1", "like", "x"), n("2", "like", "x", { placeId: "p2" })])).toHaveLength(2);
+  });
+  it("같은 리스트의 좋아요는 한 줄 · 다른 리스트는 따로", () => {
+    const g = groupNotifications([
+      n("1", "list_like", "x", { ownerId: null, placeId: null, listId: "l1" }),
+      n("2", "list_like", "y", { ownerId: null, placeId: null, listId: "l1" }),
+      n("3", "list_like", "x", { ownerId: null, placeId: null, listId: "l2" }),
+    ]);
+    expect(g.map((r) => [r.id, r.count, r.otherActors])).toEqual([
+      ["1", 2, 1],
+      ["3", 1, 0],
+    ]);
   });
 });

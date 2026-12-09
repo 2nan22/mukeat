@@ -15,10 +15,11 @@ export function placeIntent(value: unknown): PlaceIntent | null {
   return typeof value === "string" && (PLACE_INTENTS as readonly string[]).includes(value) ? (value as PlaceIntent) : null;
 }
 
-// 공유 리스트에서 누른 버튼 — 리스트 저장
-export type ListIntent = "savelist";
+// 공유 리스트에서 누른 버튼 — 리스트 저장 · 좋아요 · 별로예요 (174)
+export const LIST_INTENTS = ["savelist", "like", "dislike"] as const;
+export type ListIntent = (typeof LIST_INTENTS)[number];
 export function listIntent(value: unknown): ListIntent | null {
-  return value === "savelist" ? value : null;
+  return typeof value === "string" && (LIST_INTENTS as readonly string[]).includes(value) ? (value as ListIntent) : null;
 }
 export type ResumeIntent = PlaceIntent | ListIntent;
 
