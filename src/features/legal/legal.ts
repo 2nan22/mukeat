@@ -2,14 +2,16 @@
 // 2026-11-27: 제6조 메모 공개 범위 (68-5 메모 공개 범위에 맞춤) — 옛 값(2026-11-26)보다 뒤 날짜로
 // 2026-12-02: 제6조 전체 공개는 비회원도 봄 (117 가게 화면 로그인 없이 보기)
 // 2026-12-04: 처리방침 제2조 프로필 사진 · 제11조 지도 · 뭐 먹지를 열 때 위치 (139 · 137, 사용자 결정 B 다시 동의)
-export const TERMS_VERSION = "2026-12-04";
-export const EFFECTIVE_DATE = "2026년 12월 4일";
+// 2026-12-09: 약관 제5조 리스트 반응 · 회원과 리스트 추천, 처리방침 제2조 리스트 반응 기록 · 리스트 신고 (174, 배포 당일 시행 Q8)
+export const TERMS_VERSION = "2026-12-09";
+export const EFFECTIVE_DATE = "2026년 12월 9일";
 
 // 개정 이력 — 버전을 올릴 때 여기에 한 줄 더한다 (152, 3차 QA T02)
 // 다시 동의 화면은 동의한 버전 뒤의 개정을 모두 보여 주고, 그 문서들의 동의를 받는다 (두 번 이상 밀린 계정이 앞 개정을 건너뛰지 않게)
 // 이 목록보다 앞(2026-11-26 이전)은 비공개 배포 전 다듬던 버전 — 그 계정은 아래 개정을 모두 받는다
 export type LegalDoc = "terms" | "privacy";
-export type Revision = { version: string; doc: LegalDoc; effective: string; changes: { article: string; body: string[] }[] };
+// reason: 개정 안내 첫 문장의 까닭 — 밀린 개정이 이 버전 하나뿐일 때만 쓴다 (174)
+export type Revision = { version: string; doc: LegalDoc; effective: string; reason?: string; changes: { article: string; body: string[] }[] };
 export const REVISIONS: Revision[] = [
   {
     version: "2026-11-27",
@@ -51,6 +53,31 @@ export const REVISIONS: Revision[] = [
       },
     ],
   },
+  // 한 버전에 문서 둘 — 조항 이름에 문서 이름을 붙여 한 상자로 보인다 (174 시안 5절)
+  {
+    version: "2026-12-09",
+    doc: "terms",
+    effective: "2026년 12월 9일",
+    reason: "리스트 좋아요와 별로예요가 생겨",
+    changes: [
+      {
+        article: "이용약관 제5조 (서비스의 제공)",
+        body: ["평가, 저장, 리스트 반응에 기반한 회원과 리스트 추천을 제공합니다."],
+      },
+    ],
+  },
+  {
+    version: "2026-12-09",
+    doc: "privacy",
+    effective: "2026년 12월 9일",
+    reason: "리스트 좋아요와 별로예요가 생겨",
+    changes: [
+      {
+        article: "개인정보 처리방침 제2조 (처리하는 개인정보의 항목)",
+        body: ["리스트 반응(좋아요, 별로예요) 기록을 처리하는 항목에 더했습니다.", "별로예요는 회원 본인만 볼 수 있으며 리스트를 만든 회원에게도 보이지 않습니다."],
+      },
+    ],
+  },
 ];
 
 export const DOC_NAME: Record<LegalDoc, string> = { terms: "이용약관", privacy: "개인정보 처리방침" };
@@ -60,6 +87,18 @@ export const DOC_NAME: Record<LegalDoc, string> = { terms: "이용약관", priva
 export function pendingRevisions(agreed: string | null, revisions: Revision[] = REVISIONS): Revision[] {
   if (agreed === null) return [];
   return revisions.filter((r) => r.version > agreed);
+}
+
+// 개정 안내 첫 문장의 까닭 — 밀린 개정이 한 버전이고 까닭이 적혀 있을 때만, 아니면 '서비스 개선에 따라'
+export const GENERIC_REASON = "서비스 개선에 따라";
+export function revisionReason(pending: Revision[]): string {
+  const versions = new Set(pending.map((r) => r.version));
+  return versions.size === 1 && pending[0].reason ? pending[0].reason : GENERIC_REASON;
+}
+
+// 개정이 여러 버전이면 시행일을 개정마다 붙인다 — 한 버전에 문서 둘은 한 덩어리
+export function severalVersions(pending: Revision[]): boolean {
+  return new Set(pending.map((r) => r.version)).size > 1;
 }
 
 // 받을 동의 항목 — 개정된 문서만, 이용약관 먼저

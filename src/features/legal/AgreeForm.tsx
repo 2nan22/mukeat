@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { ACCOUNT_LINKS } from "@/features/auth/paths";
 import { agreeToTerms, type AgreeState } from "./actions";
 import { AgreeCheck } from "./AgreeCheck";
-import { DOC_NAME, revisedItems, type Revision } from "./legal";
+import { DOC_NAME, revisedItems, severalVersions, type Revision } from "./legal";
 
 // 약관 요약 — 약관 · 처리방침의 조 제목과 같은 말로 (70-6)
 const SUMMARY: [string, string][] = [
@@ -18,8 +18,8 @@ const SUMMARY: [string, string][] = [
 // 주요 개정 내용은 모요 · 위버스 개정 안내처럼 조항 단위로 (70-6)
 export function AgreeForm({ next, revisions = [] }: { next: string; revisions?: Revision[] }) {
   const revised = revisions.length > 0;
-  // 개정이 여럿이면 문서 이름과 시행일을 개정마다 붙여 어느 개정인지 보이게
-  const several = revisions.length > 1;
+  // 개정이 여러 버전이면 문서 이름과 시행일을 개정마다 붙여 어느 개정인지 보이게
+  const several = severalVersions(revisions);
   const [state, action, pending] = useActionState<AgreeState, FormData>(agreeToTerms, {});
   return (
     <form action={action} className="flex flex-1 flex-col gap-3">
@@ -30,7 +30,7 @@ export function AgreeForm({ next, revisions = [] }: { next: string; revisions?: 
           <div className="flex flex-col gap-2">
             <h2 className="text-body font-semibold text-ink">주요 개정 내용</h2>
             {revisions.map((r) => (
-              <div key={r.version} className="flex flex-col gap-2">
+              <div key={`${r.version}:${r.doc}`} className="flex flex-col gap-2">
                 {several && (
                   <p className="text-caption text-muted">
                     {DOC_NAME[r.doc]}, {r.effective} 시행

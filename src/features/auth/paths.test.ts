@@ -63,9 +63,11 @@ describe("isPublicView · placeIntent", () => {
   });
 });
 
-describe("listIntent — 공유 리스트 저장만", () => {
-  it("savelist 만 받고 가게 일 · 다른 값은 거절", () => {
+describe("listIntent — 공유 리스트 저장 · 좋아요 · 별로예요", () => {
+  it("리스트 일만 받고 가게 일 · 다른 값은 거절", () => {
     expect(listIntent("savelist")).toBe("savelist");
+    expect(listIntent("like")).toBe("like");
+    expect(listIntent("dislike")).toBe("dislike");
     expect(listIntent("save")).toBeNull();
     expect(listIntent(["savelist"])).toBeNull();
     expect(listIntent(undefined)).toBeNull();

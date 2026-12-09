@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { safeNextPath, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { AgreeForm } from "@/features/legal/AgreeForm";
-import { needsAgreement, pendingRevisions, revisedDocName } from "@/features/legal/legal";
+import { GENERIC_REASON, needsAgreement, pendingRevisions, revisedDocName, revisionReason } from "@/features/legal/legal";
 import { ReplaceTo } from "@/lib/nav/ReplaceTo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -36,6 +36,7 @@ async function Loader({ searchParams }: { searchParams: Promise<{ next?: string 
   const pending = pendingRevisions(profile.terms_version);
   const revised = pending.length > 0;
   const docName = revisedDocName(pending);
+  const reason = revisionReason(pending);
   return (
     <>
       <div className="flex flex-col gap-2 pb-6">
@@ -52,9 +53,18 @@ async function Loader({ searchParams }: { searchParams: Promise<{ next?: string 
             <>
               안녕하세요, 먹킷입니다.
               <br />
-              서비스 개선에 따라 {docName}을
-              <br />
-              개정하게 되어 안내드립니다.
+              {reason}
+              {/* 까닭이 길면 한 문장으로 이어 쓴다 (174 시안) */}
+              {reason === GENERIC_REASON ? (
+                <>
+                  {" "}
+                  {docName}을
+                  <br />
+                  개정하게 되어 안내드립니다.
+                </>
+              ) : (
+                ` ${docName}을 개정하게 되어 안내드립니다.`
+              )}
             </>
           ) : (
             "서비스 이용을 위해 아래 약관에 동의해 주세요."

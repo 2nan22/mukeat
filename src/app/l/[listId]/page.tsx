@@ -12,6 +12,8 @@ import { PublicListView } from "@/features/share/PublicListView";
 import { getListMeta, getMySavedPlaceIds } from "@/features/share/savedLists";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
+import { EMPTY_SUMMARY, getListReactionSummary } from "@/features/share/listReactions";
+import { LikedLine, ListReactionProvider, OwnerLikes } from "@/features/share/ListLikes";
 
 // 머리말(metadata)과 본문이 같은 요청 안에서 한 번만 부르게
 const loadPublicList = cache(async (listId: string) => getPublicList(await createSupabaseServerClient(), listId));
@@ -62,16 +64,18 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
   // 로그인한 남의 리스트 — 저장 · 담기. 저장해 둔 리스트면 본 시각을 갱신('새로 추가된 곳' 지움)
   const saveable = Boolean(me && meta && !meta.mine);
   // 갱신 전 본 시각을 먼저 읽어 '새로 추가' 표시에 쓴다
-  const [savedPlaceIds, covers, seen] = await Promise.all([
+  const [savedPlaceIds, covers, seen, reactions] = await Promise.all([
     saveable && me ? getMySavedPlaceIds(supabase, me, list.places.map((p) => p.placeId)) : Promise.resolve([]),
     getPlaceCovers(supabase, list.places.map((p) => p.placeId)),
     meta?.saved && me ? supabase.from("saved_lists").select("last_seen_at").eq("user_id", me).eq("list_id", listId).maybeSingle() : Promise.resolve(null),
+    // 좋아요 · 별로예요 (174) — 남에게는 팔로잉만, 주인에게는 수 · 얼굴
+    me && meta ? getListReactionSummary(supabase, listId).catch(() => EMPTY_SUMMARY) : Promise.resolve(EMPTY_SUMMARY),
   ]);
   const seenAt = (seen?.data?.last_seen_at as string | undefined) ?? null;
   if (seenAt && me) await supabase.from("saved_lists").update({ last_seen_at: new Date().toISOString() }).eq("user_id", me).eq("list_id", listId);
 
   return (
-    <>
+    <ListReactionProvider initial={reactions.mine}>
       <header className="flex flex-col gap-1 px-5 pt-5 pb-4">
         {meta ? (
           <Link href={`/u/${meta.ownerId}`} className="self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
@@ -83,15 +87,21 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
         <h1 className="text-title font-bold tracking-tight">{list.name}</h1>
         <MetaLine items={[`${list.places.length}곳`, meta && meta.saves > 0 ? `${meta.saves}명 저장` : null]} />
         {list.description && <p className="text-meta text-muted">{list.description}</p>}
+        {meta?.mine ? (
+          <OwnerLikes listId={listId} likes={reactions.likes ?? 0} faces={reactions.faces} />
+        ) : (
+          saveable && <LikedLine followingLikes={reactions.followingLikes} faces={reactions.faces} />
+        )}
       </header>
       <PublicListView
         list={list}
         signedIn={signedIn}
         covers={Object.fromEntries([...covers].map(([id, c]) => [id, c.url]))}
         save={saveable && meta ? { saved: meta.saved, savedPlaceIds, seenAt } : null}
-        resume={listIntent(query.intent) !== null}
+        resume={listIntent(query.intent)}
+        owner={saveable && meta ? { id: meta.ownerId, nickname: list.ownerNickname } : null}
       />
       {!signedIn && <PublicListSaveBar listId={listId} ownerNickname={list.ownerNickname} />}
-    </>
+    </ListReactionProvider>
   );
 }
