@@ -39,8 +39,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a172000a-0000-0000-0000-000000000000","role":"authenticated"}', true);
 
 select results_eq(
-  $$select overlap, save_overlap, similarity, reason from public.taste_matches() where user_id = 'a172000b-0000-0000-0000-000000000000'$$,
-  $$values (0, 3, 0::numeric, 'saved')$$, '평가 0곳도 같은 곳 저장으로 추천 — 등급 상관없이 3곳, 이유는 저장');
+  $$select overlap, save_overlap, similarity, liked_lists, list_saved, reason from public.taste_matches() where user_id = 'a172000b-0000-0000-0000-000000000000'$$,
+  $$values (0, 3, 0::numeric, 0, 0, 'saved')$$, '평가 0곳도 같은 곳 저장으로 추천 — 등급 상관없이 3곳, 이유는 저장');
 select ok(not exists (select 1 from public.taste_matches() where user_id = 'a172000c-0000-0000-0000-000000000000'), '나만 보는 저장은 겹침에 안 셈');
 select ok(not exists (select 1 from public.taste_matches() where user_id = 'a172000e-0000-0000-0000-000000000000'), '팔로워 공개 저장은 팔로워가 아니면 안 셈');
 select ok(not exists (select 1 from public.taste_matches() where user_id = 'a172000d-0000-0000-0000-000000000000'), '내가 차단한 사람은 빠짐');

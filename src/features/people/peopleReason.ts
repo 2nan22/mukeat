@@ -1,6 +1,7 @@
 import { CUISINE_LABEL, CUISINES, type Cuisine } from "@/domain/cuisine";
 import { honor } from "@/domain/honor";
 import { withObject } from "@/domain/josa";
+import type { TasteMatch } from "@/features/social/social";
 
 // 가입 직후 팔로우할 사람 (163) — 왜 권하는지 한 줄. 근거는 DB 함수 onboarding_people 이 정한다
 export type PersonReason = { kind: "followsRef" } | { kind: "area"; area: string; cuisine: Cuisine; count: number } | { kind: "saved"; count: number };
@@ -30,8 +31,10 @@ export function reasonText(reason: PersonReason, senderNickname: string | null):
   return `내가 저장한 곳 ${reason.count}곳을 평가했어요`;
 }
 
-// 취향이 비슷한 사람 (172) — 점수에서 큰 항 하나만. 어느 항이 큰지는 DB 가 정한다(taste_matches.reason)
-export function matchReasonText(m: { reason: "rating" | "saved"; overlap: number; bothThree: number; saveOverlap: number }): string {
+// 취향이 비슷한 사람 (172 · 175) — 점수에서 큰 항 하나만. 어느 항이 큰지는 DB 가 정한다(taste_matches.reason)
+export function matchReasonText(m: Pick<TasteMatch, "reason" | "overlap" | "bothThree" | "saveOverlap" | "likedLists" | "listSaved">): string {
   if (m.reason === "saved") return `내가 저장한 곳 ${m.saveOverlap}곳이 겹쳐요`;
+  if (m.reason === "liked") return `이 사람 리스트를 ${m.likedLists}개 좋아했어요`;
+  if (m.reason === "list_saved") return `이 사람 리스트에서 ${m.listSaved}곳을 저장했어요`;
   return m.bothThree > 0 ? `같이 3숟가락 준 곳 ${m.bothThree}곳` : `같이 평가한 곳 ${m.overlap}곳`;
 }
