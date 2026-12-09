@@ -27,8 +27,8 @@ describe("personFromRow — DB 줄을 이유로", () => {
   });
 });
 
-describe("matchReasonText — 취향이 비슷한 사람 이유 (172)", () => {
-  const base = { overlap: 0, bothThree: 0, saveOverlap: 0 };
+describe("matchReasonText — 취향이 비슷한 사람 이유 (172 · 175)", () => {
+  const base = { overlap: 0, bothThree: 0, saveOverlap: 0, likedLists: 0, listSaved: 0 };
   it("저장 항이 크면 저장 겹침", () => {
     expect(matchReasonText({ ...base, reason: "saved", saveOverlap: 12 })).toBe("내가 저장한 곳 12곳이 겹쳐요");
     expect(matchReasonText({ ...base, reason: "saved", overlap: 2, bothThree: 1, saveOverlap: 30 })).toBe("내가 저장한 곳 30곳이 겹쳐요");
@@ -37,5 +37,14 @@ describe("matchReasonText — 취향이 비슷한 사람 이유 (172)", () => {
   it("평가 항이 크면 둘 다 3숟가락 먼저, 없으면 같이 평가한 곳", () => {
     expect(matchReasonText({ ...base, reason: "rating", overlap: 5, bothThree: 4, saveOverlap: 9 })).toBe("같이 3숟가락 준 곳 4곳");
     expect(matchReasonText({ ...base, reason: "rating", overlap: 3, saveOverlap: 3 })).toBe("같이 평가한 곳 3곳");
+  });
+
+  it("좋아요 항이 크면 좋아한 리스트 수", () => {
+    expect(matchReasonText({ ...base, reason: "liked", likedLists: 3, saveOverlap: 2 })).toBe("이 사람 리스트를 3개 좋아했어요");
+    expect(matchReasonText({ ...base, reason: "liked", likedLists: 1 })).toBe("이 사람 리스트를 1개 좋아했어요");
+  });
+
+  it("리스트에서 저장 항이 크면 저장한 곳 수", () => {
+    expect(matchReasonText({ ...base, reason: "list_saved", listSaved: 5, saveOverlap: 2 })).toBe("이 사람 리스트에서 5곳을 저장했어요");
   });
 });

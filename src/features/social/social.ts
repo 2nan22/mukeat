@@ -163,8 +163,11 @@ export async function getFeed(supabase: SupabaseClient, { after, mine = false, f
 }
 
 export type Taste = { overlap: number; bothThree: number; similarity: number };
-// saveOverlap: 둘 다 저장한 곳(등급 상관없음) · reason: 점수에서 큰 항 — 가중치는 DB(taste_saves_172) 한 곳 (172)
-export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number; saveOverlap: number; reason: "rating" | "saved" };
+// saveOverlap: 둘 다 저장한 곳(등급 상관없음) · likedLists: 내가 좋아요한 그 사람 리스트 · listSaved: 그 사람 리스트에서 내가 저장한 곳
+// reason: 점수에서 큰 항 — 가중치는 DB(taste_reactions_175 의 private.taste_*) 한 곳 (172 · 175)
+export const MATCH_REASONS = ["rating", "saved", "liked", "list_saved"] as const;
+export type MatchReason = (typeof MATCH_REASONS)[number];
+export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number; saveOverlap: number; likedLists: number; listSaved: number; reason: MatchReason };
 export type ProfileStats = { three: number; two: number; one: number; notRecommended: number; sponsored: number };
 export type ProfileList = { id: string; name: string; count: number };
 
@@ -178,7 +181,8 @@ export async function getTasteWith(supabase: SupabaseClient, other: string): Pro
 export async function getTasteMatches(supabase: SupabaseClient, limit = 10): Promise<TasteMatch[]> {
   const { data, error } = await supabase.rpc("taste_matches", { p_limit: limit });
   if (error) throw new SocialError("taste_matches", error.code);
-  return (data as { user_id: string; nickname: string; overlap: number; both_three: number; similarity: number; three_ratio: number; save_overlap: number; reason: string }[]).map((r) => ({
+  type Row = { user_id: string; nickname: string; overlap: number; both_three: number; similarity: number; three_ratio: number; save_overlap: number; liked_lists?: number; list_saved?: number; reason: string };
+  return (data as Row[]).map((r) => ({
     userId: r.user_id,
     nickname: r.nickname,
     overlap: r.overlap,
@@ -186,7 +190,9 @@ export async function getTasteMatches(supabase: SupabaseClient, limit = 10): Pro
     similarity: Number(r.similarity),
     threeRatio: r.three_ratio,
     saveOverlap: r.save_overlap,
-    reason: r.reason === "saved" ? "saved" : "rating",
+    likedLists: r.liked_lists ?? 0,
+    listSaved: r.list_saved ?? 0,
+    reason: (MATCH_REASONS as readonly string[]).includes(r.reason) ? (r.reason as MatchReason) : "rating",
   }));
 }
 
