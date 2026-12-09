@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
 import { matchReasonText } from "@/features/people/peopleReason";
 import type { SharedRating, TasteMatch } from "@/features/social/social";
-import type { HomeNotice, ToolPill } from "./homeMeetup";
+import type { HomeNotice, ToolTile } from "./homeMeetup";
 
 // 홈 위쪽 도구 · 알림 · 얼굴 줄 — 글자는 20 굵게 · 16 semibold · 13 보통 세 단만 (12px 없음)
 
@@ -18,8 +18,31 @@ export function Chevron({ className = "text-muted" }: { className?: string }) {
   );
 }
 
-// 가게 찾기 줄 + 알약 셋 — 아이콘 없이 글자만이라 320px 에서도 한 줄 (주황은 homeTools 가 정한 하나)
-export function ToolShelf({ tools }: { tools: ToolPill[] }) {
+const TOOL_ICON: Record<ToolTile["icon"], React.ReactNode> = {
+  eat: <path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1.5 3 3.5 3" />,
+  people: (
+    <>
+      <circle cx="8" cy="8" r="3" />
+      <circle cx="16" cy="8" r="3" />
+      <path d="M3 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M11 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5" />
+    </>
+  ),
+  list: (
+    <>
+      <path d="M6 3h12v18l-6-4-6 4z" />
+      <path d="M12 7.5v6M9 10.5h6" />
+    </>
+  ),
+  import: (
+    <>
+      <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" />
+      <path d="M5 19h14" />
+    </>
+  ),
+};
+
+// 가게 찾기 줄 + 도구 네 칸 (128 모양으로 되돌림) — 주황은 homeTools 가 정한 하나
+export function ToolShelf({ tools }: { tools: ToolTile[] }) {
   return (
     <>
       <Link href="/search" className="mx-5 flex h-12 items-center gap-2.5 rounded-[14px] bg-surface px-4 text-[16px] text-muted">
@@ -29,14 +52,17 @@ export function ToolShelf({ tools }: { tools: ToolPill[] }) {
         </svg>
         가게 이름으로 찾기
       </Link>
-      <nav aria-label="바로 가기" className="flex gap-2 px-5">
+      <nav aria-label="바로 가기" className="grid grid-cols-4 gap-2 px-5">
         {tools.map((t) => (
           <Link
-            key={t.href}
+            key={t.icon}
             href={t.href}
-            className={`flex h-11 items-center rounded-full px-4 text-[16px] font-semibold tracking-[-0.015em] whitespace-nowrap max-[359px]:px-3.5 ${t.primary ? "bg-brand text-white raised-brand" : "bg-surface text-ink"}`}
+            className={`flex h-[76px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[14px] text-meta font-semibold tracking-[-0.01em] ${t.primary ? "bg-brand text-white raised-brand" : "bg-surface text-ink"}`}
           >
-            {t.title}
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+              {TOOL_ICON[t.icon]}
+            </svg>
+            <span className="max-w-full truncate px-1">{t.title}</span>
           </Link>
         ))}
       </nav>
