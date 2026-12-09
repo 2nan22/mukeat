@@ -140,6 +140,13 @@
     - 171 ~ 173 운영 배포 2026-12-09 (main 345a38b, 마이그레이션 4개 먼저 · 운영 3명 모두 growth_floor 있음 › 레벨 하락 0) · 내 지도는 회색 줄 아래 144px(사용자 '2, 3 사이로') · 시안 https://claude.ai/artifact/LphgFuzaCAAUPPhnhJEfKA 질문 6개 추천대로 · 구현 화면 https://claude.ai/artifact/VuegnVECujSEe6hcNMsf25
     - 운영 순서: 마이그레이션 먼저(173 growth_floor · growth_of 칸, 172 taste_matches 칸, 171 · 172 새 함수) › main push · 173 은 운영 레벨 하락 0명 세기
     - 팔로잉 지도에 팔로잉의 전체 공개 리스트 가게(흰 원 검정 점 핀, 등급 없음) · 홈 X 2주 숨김은 쿠키
+    - 174 리스트 좋아요 · 별로예요 (dev) — list_reactions 한 사람 한 리스트 하나 · 내 리스트 · 차단 · 못 보는 리스트는 못 누름 · /l 아래 [좋아요][별로예요][리스트 저장] · 비회원은 로그인 시트 › ?intent=like|dislike 로 이어 누름
+        - 별로예요는 누른 사람만 읽음(RLS) · 숫자 · 알림 없음 · 위쪽 알림 '이런 리스트는 덜 보여 드릴게요' 되돌리기 · 다음에 열 때부터 홈 팔로잉의 리스트 · 많이 저장된 리스트에서 빠짐
+        - 좋아요는 주인만 누가 눌렀는지(얼굴 · 'N명이 좋아해요' › 좋아한 사람 시트 맞팔로우) · 남에게는 '팔로잉 N명이 좋아해요'(0이면 줄 없음) · 순위 · 가게 화면 숫자 · 성장 점수에 안 씀
+        - 알림함 '○○님 외 N명이 내 리스트를 좋아해요' · 푸시 '새 좋아요' 리스트 이름 없음 · 리스트마다 30분에 한 번(claim_list_like_push) · 설정 › 알림 '리스트 좋아요' 따로(push_off list_like)
+        - /l ⋯ 신고 '광고 리스트' · 서로 다른 3명이 신고하거나 협찬 평가가 담긴 리스트는 추천에서만 빠짐(링크는 열림, private.list_unrecommended)
+        - 약관 제5조 · 처리방침 제2조 개정 TERMS_VERSION 2026-12-09 다시 동의 — 배포가 늦어지면 TERMS_VERSION · EFFECTIVE_DATE 날짜를 배포일로
+        - 운영 순서: 마이그레이션 먼저(20270109100000_list_reactions_174 — 새 표 · 함수 · my_notifications · following_public_lists 칸 늘어남, 기존 권한 거두기 없음) › main push
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
 ```
