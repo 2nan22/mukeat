@@ -5,28 +5,33 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { honor } from "@/domain/honor";
 import { block, report, unblock } from "./actions";
-import { REASON_LABEL, REPORT_REASONS, type ReportReason } from "./reasons";
+import { REASON_LABEL, reasonsFor, type ReportReason } from "./reasons";
 
 type Step = "menu" | "report" | "block" | "delete" | "done";
 
-// 평가 · 프로필 · 댓글의 '더 보기' — 신고하기 · 차단하기 (placeId 면 그 평가, commentId 면 그 댓글 신고)
+// 평가 · 프로필 · 댓글 · 리스트의 '더 보기' — 신고하기 · 차단하기 (placeId 면 그 평가, commentId 면 그 댓글, listId 면 그 리스트 신고)
 // onDelete: 댓글 삭제(쓴 사람 · 평가 주인) · selfOnly: 내 댓글이라 삭제만
 export function SafetyMenu({
   userId,
   nickname,
   placeId = null,
   commentId = null,
+  listId = null,
   blocked = false,
   onDelete,
   selfOnly = false,
+  triggerClassName,
 }: {
   userId: string;
   nickname: string;
   placeId?: string | null;
   commentId?: string | null;
+  listId?: string | null;
   blocked?: boolean;
   onDelete?: () => Promise<{ error?: string; done?: string }>;
   selfOnly?: boolean;
+  // ⋯ 버튼 모양 — 지도 위 흰 원 등 (174 공유 리스트)
+  triggerClassName?: string;
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step | null>(null);
@@ -66,7 +71,7 @@ export function SafetyMenu({
 
   return (
     <>
-      <button ref={trigger} type="button" aria-label={commentId ? `${who} 댓글 더 보기` : `${who} 더 보기`} onClick={() => setStep("menu")} className="-mr-2 flex size-11 shrink-0 items-center justify-center text-muted">
+      <button ref={trigger} type="button" aria-label={commentId ? `${who} 댓글 더 보기` : listId ? "리스트 더 보기" : `${who} 더 보기`} onClick={() => setStep("menu")} className={triggerClassName ?? "-mr-2 flex size-11 shrink-0 items-center justify-center text-muted"}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="12" cy="5" r="1.6" />
           <circle cx="12" cy="12" r="1.6" />
@@ -80,7 +85,7 @@ export function SafetyMenu({
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label={step === "report" ? "신고" : step === "block" ? "차단" : step === "delete" ? "댓글 삭제" : commentId ? "댓글 메뉴" : `${who} 신고, 차단`}
+            aria-label={step === "report" ? "신고" : step === "block" ? "차단" : step === "delete" ? "댓글 삭제" : commentId ? "댓글 메뉴" : listId ? "리스트 신고, 차단" : `${who} 신고, 차단`}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               // 댓글 시트 안에서 열렸을 때 바깥 시트까지 닫히지 않게
@@ -100,7 +105,7 @@ export function SafetyMenu({
                 )}
                 {!selfOnly && (
                   <button type="button" onClick={() => setStep("report")} className="flex h-12 items-center text-body text-ink">
-                    {commentId ? "이 댓글 신고하기" : placeId ? "이 평가 신고하기" : `${who} 신고하기`}
+                    {listId ? "이 리스트 신고하기" : commentId ? "이 댓글 신고하기" : placeId ? "이 평가 신고하기" : `${who} 신고하기`}
                   </button>
                 )}
                 {selfOnly ? null : blocked ? (
@@ -125,10 +130,10 @@ export function SafetyMenu({
 
             {step === "report" && (
               <>
-                <h2 className="pb-1 text-section font-bold">{placeId || commentId ? "신고하는 이유를 골라 주세요" : `${who}을 신고하는 이유를 골라 주세요`}</h2>
+                <h2 className="pb-1 text-section font-bold">{placeId || commentId || listId ? "신고하는 이유를 골라 주세요" : `${who}을 신고하는 이유를 골라 주세요`}</h2>
                 <fieldset className="flex flex-col">
                   <legend className="sr-only">신고 이유</legend>
-                  {REPORT_REASONS.filter((r) => (placeId && !commentId) || r !== "fake").map((r) => (
+                  {reasonsFor(listId ? "list" : placeId && !commentId ? "rating" : "other").map((r) => (
                     <label key={r} className="flex min-h-12 items-center gap-3 border-b border-line text-body">
                       <input type="radio" name="reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="size-5 accent-ink" />
                       {REASON_LABEL[r]}
@@ -159,7 +164,7 @@ export function SafetyMenu({
                   <button
                     type="button"
                     disabled={!reason || pending}
-                    onClick={() => start(async () => finish(await report({ userId, placeId: commentId ? null : placeId, commentId, reason: reason!, note })))}
+                    onClick={() => start(async () => finish(await report({ userId, placeId: commentId || listId ? null : placeId, commentId: listId ? null : commentId, listId, reason: reason!, note })))}
                     className="h-12 rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40"
                   >
                     신고하기
