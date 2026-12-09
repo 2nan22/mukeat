@@ -90,9 +90,10 @@ export function pendingRevisions(agreed: string | null, revisions: Revision[] = 
 }
 
 // 개정 안내 첫 문장의 까닭 — 밀린 개정이 한 버전이고 까닭이 적혀 있을 때만, 아니면 '서비스 개선에 따라'
+export const GENERIC_REASON = "서비스 개선에 따라";
 export function revisionReason(pending: Revision[]): string {
   const versions = new Set(pending.map((r) => r.version));
-  return versions.size === 1 && pending[0].reason ? pending[0].reason : "서비스 개선에 따라";
+  return versions.size === 1 && pending[0].reason ? pending[0].reason : GENERIC_REASON;
 }
 
 // 개정이 여러 버전이면 시행일을 개정마다 붙인다 — 한 버전에 문서 둘은 한 덩어리
