@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { safeNextPath, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { AgreeForm } from "@/features/legal/AgreeForm";
-import { needsAgreement, pendingRevisions, revisedDocName } from "@/features/legal/legal";
+import { needsAgreement, pendingRevisions, revisedDocName, revisionReason } from "@/features/legal/legal";
 import { ReplaceTo } from "@/lib/nav/ReplaceTo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -52,7 +52,7 @@ async function Loader({ searchParams }: { searchParams: Promise<{ next?: string 
             <>
               안녕하세요, 먹킷입니다.
               <br />
-              서비스 개선에 따라 {docName}을
+              {revisionReason(pending)} {docName}을
               <br />
               개정하게 되어 안내드립니다.
             </>
