@@ -30,7 +30,7 @@ import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
 import { seedAvatarLooks } from "@/features/growth/avatarSeed";
 import type { GrowthSnap } from "@/features/growth/growthClient";
 import { getMyWishlistShown } from "@/features/profile/flags";
-import { getProfileWishlist, type WishPlace } from "@/features/profile/wishlist";
+import { countProfileWishlist, getProfileWishlist, type WishPlace } from "@/features/profile/wishlist";
 import { WishlistTab } from "@/features/profile/WishlistTab";
 
 // 머리말 · 공유 버튼이 같은 요청 안에서 한 번만 읽게
@@ -82,7 +82,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const { data } = await supabase.auth.getClaims();
   const me = data?.claims?.sub ?? null;
   // 사람 · 평가 · 숫자를 한 번에 — 프로필 id 만 있으면 된다 (닉네임은 아래에서 채움)
-  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, lookRow, seeded, wishOrNull, myWishShown] = await Promise.all([
+  const [person, counts, following, ratingsRaw, stats, listsOrNull, bio, taste, iBlocked, lookRow, seeded, wishCount, wishOrNull, myWishShown] = await Promise.all([
     getPerson(supabase, userId),
     getFollowCounts(supabase, userId),
     me ? isFollowing(supabase, me, userId) : Promise.resolve(false),
@@ -106,7 +106,14 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     // 프로필 원도 서버에서 캐릭터로 (154, 3차 QA T13)
     seedAvatarLooks([userId]),
     // 가고 싶은 곳 (164) — 켠 사람의 팔로워 · 본인에게만 줄이 온다. 실패하면 탭을 숨긴다
+    // 숫자는 늘 개수만, 목록은 그 탭을 열 때만 끝까지 받는다 (C02)
     me
+      ? countProfileWishlist(supabase, userId).catch((e: unknown) => {
+          console.warn("[profile] 가고 싶은 곳 수 조회 실패: %s", e instanceof Error ? e.message : "unknown");
+          return null;
+        })
+      : Promise.resolve(null),
+    me && tab === "wish"
       ? getProfileWishlist(supabase, userId).catch((e: unknown) => {
           console.warn("[profile] 가고 싶은 곳 조회 실패: %s", e instanceof Error ? e.message : "unknown");
           return null;
@@ -145,7 +152,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const share = (n: number) => (rated ? (n / rated) * 100 : 0);
   const wish: WishPlace[] = wishOrNull ?? [];
   // 남에게는 볼 수 있는 줄이 있을 때만 탭(막히면 숫자도 안 보임), 본인은 껐어도 탭과 켜기 안내
-  const hasWishTab = me === person.id ? wishOrNull !== null : wish.length > 0;
+  const hasWishTab = (me === person.id ? wishCount !== null : (wishCount ?? 0) > 0) && (tab !== "wish" || wishOrNull !== null);
   const showWish = hasWishTab && tab === "wish";
   const showLists = tab === "lists";
   const showRatings = !showLists && !showWish;
@@ -238,7 +245,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
         </Link>
         {hasWishTab && (
           <Link role="tab" aria-selected={showWish} href={`/u/${person.id}?tab=wish`} replace className={`flex h-11 items-center justify-center whitespace-nowrap text-body ${showWish ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
-            가고 싶은 곳 {wish.length}
+            가고 싶은 곳 {wishCount}
           </Link>
         )}
         <Link role="tab" aria-selected={showLists} href={`/u/${person.id}?tab=lists`} replace className={`flex h-11 items-center justify-center text-body ${showLists ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
