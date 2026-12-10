@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { pinStyleFromDb, type PinStyle } from "@/domain/pinStyle";
 
 export type ProfileFlags = { nickname_set_at: string | null; terms_version: string | null; push_off: string[] };
 
@@ -21,4 +22,11 @@ export async function getMyWishlistShown(supabase: SupabaseClient): Promise<bool
   const { data, error } = await supabase.rpc("my_wishlist_shown");
   if (error) throw new Error(`가고 싶은 곳 공개 조회 실패: ${error.code}`);
   return data === true;
+}
+
+// 등급 핀 설정 (181-2) — 나만 보는 칸이라 본인 함수로
+export async function getMyPinStyle(supabase: SupabaseClient): Promise<PinStyle> {
+  const { data, error } = await supabase.rpc("my_pin_style");
+  if (error) throw new Error(`지도 핀 설정 조회 실패: ${error.code}`);
+  return pinStyleFromDb(data);
 }

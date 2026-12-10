@@ -1,4 +1,5 @@
 import { LIST_COLOR_KEYS, listColorOf, type ListColor } from "@/domain/listColor";
+import { isPinIcon, type PinIcon } from "@/domain/pinIcon";
 import { chunks } from "@/lib/supabase/inChunks";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -39,13 +40,20 @@ export type ListSummary = {
   count: number;
   updatedAt: string;
   color: ListColor;
+  // 지도 핀 모양 — 없으면 숫자 · 점 (181-2)
+  icon: PinIcon | null;
 };
 
 // 쓰기는 모두 owner_id 로 좁힌다 — RLS 가 막지만, 맞는 줄이 없으면 오류로 알린다
-export async function createList(supabase: SupabaseClient, userId: string, input: { name: string; description: string }): Promise<string> {
+// color 를 안 주면 DB 트리거가 안 쓴 색부터 고른다
+export async function createList(
+  supabase: SupabaseClient,
+  userId: string,
+  input: { name: string; description: string; color?: ListColor | null; icon?: PinIcon | null },
+): Promise<string> {
   const { data, error } = await supabase
     .from("lists")
-    .insert({ owner_id: userId, name: input.name, description: input.description })
+    .insert({ owner_id: userId, name: input.name, description: input.description, ...(input.color ? { color: input.color } : {}), ...(input.icon ? { icon: input.icon } : {}) })
     .select("id")
     .single();
   if (error) throw new ListWriteError("create", error.code);
@@ -56,7 +64,7 @@ export async function updateList(
   supabase: SupabaseClient,
   userId: string,
   listId: string,
-  patch: { name?: string; description?: string; visibility?: Visibility; color?: ListColor },
+  patch: { name?: string; description?: string; visibility?: Visibility; color?: ListColor; icon?: PinIcon | null },
 ): Promise<void> {
   const { data, error } = await supabase
     .from("lists")
@@ -131,6 +139,7 @@ type ListRow = {
   visibility: Visibility;
   source: string | null;
   color: string | null;
+  icon: string | null;
   updated_at: string;
   list_items: { count: number }[];
 };
@@ -138,7 +147,7 @@ type ListRow = {
 export async function getMyLists(supabase: SupabaseClient, userId: string): Promise<ListSummary[]> {
   const { data, error } = await supabase
     .from("lists")
-    .select("id, name, description, visibility, source, color, updated_at, list_items(count)")
+    .select("id, name, description, visibility, source, color, icon, updated_at, list_items(count)")
     .eq("owner_id", userId)
     .order("updated_at", { ascending: false })
     .returns<ListRow[]>();
@@ -175,7 +184,7 @@ export async function getMyListThumbs(supabase: SupabaseClient, listIds: string[
 export async function getMyList(supabase: SupabaseClient, userId: string, listId: string): Promise<(ListSummary & { placeIds: string[] }) | null> {
   const { data, error } = await supabase
     .from("lists")
-    .select("id, name, description, visibility, source, color, updated_at, list_items(count)")
+    .select("id, name, description, visibility, source, color, icon, updated_at, list_items(count)")
     .eq("id", listId)
     .eq("owner_id", userId)
     .maybeSingle<ListRow>();
@@ -198,6 +207,7 @@ function toSummary(row: ListRow): ListSummary {
     count: row.list_items[0]?.count ?? 0,
     updatedAt: row.updated_at,
     color: listColorOf(row.id, row.color),
+    icon: isPinIcon(row.icon) ? row.icon : null,
   };
 }
 
@@ -233,17 +243,17 @@ export async function countMyTiers(supabase: SupabaseClient, userId: string): Pr
   return counts;
 }
 
-export type MapList = { id: string; name: string; color: ListColor; placeIds: string[]; source: PlaceSourceName | null; imported?: boolean };
+export type MapList = { id: string; name: string; color: ListColor; icon?: PinIcon | null; placeIds: string[]; source: PlaceSourceName | null; imported?: boolean };
 
 // 지도 '리스트로 보기' — 내 리스트(최근에 담은 순) + 먹킷 리스트로 만들지 않은 가져온 원본 리스트(등급 리스트로 가져온 것)
 export async function getMyMapLists(supabase: SupabaseClient, userId: string): Promise<MapList[]> {
   const [own, raw] = await Promise.all([
     supabase
       .from("lists")
-      .select("id, name, color, source, source_list_id, updated_at, list_items(place_id, added_at)")
+      .select("id, name, color, icon, source, source_list_id, updated_at, list_items(place_id, added_at)")
       .eq("owner_id", userId)
       .order("updated_at", { ascending: false })
-      .returns<{ id: string; name: string; color: string | null; source: string | null; source_list_id: string | null; list_items: { place_id: string; added_at: string }[] }[]>(),
+      .returns<{ id: string; name: string; color: string | null; icon: string | null; source: string | null; source_list_id: string | null; list_items: { place_id: string; added_at: string }[] }[]>(),
     fetchAll((from, to) =>
       supabase.from("imported_items").select("source, source_list_id, list_name, place_id, saved_at").eq("user_id", userId).order("source_list_id").order("source_place_id").range(from, to),
     ),
@@ -254,6 +264,7 @@ export async function getMyMapLists(supabase: SupabaseClient, userId: string): P
     id: l.id,
     name: l.name,
     color: listColorOf(l.id, l.color),
+    icon: isPinIcon(l.icon) ? l.icon : null,
     source: (l.source as PlaceSourceName | null) ?? null,
     placeIds: [...l.list_items].sort((a, b) => b.added_at.localeCompare(a.added_at)).map((i) => i.place_id),
   }));

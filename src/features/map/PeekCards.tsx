@@ -93,7 +93,7 @@ export function PeekCards({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-body font-semibold">{p.name}</span>
               {listOf ? (
-                <ListLine l={listOf(p.placeId)} tier={p.tier} />
+                <ListLine l={listOf(p.placeId)} tier={p.savedOnly ? null : p.tier} />
               ) : (
                 <span className="flex items-center gap-1.5 truncate text-meta text-muted">
                   <TierIcon tier={p.tier} height={12} />
@@ -116,13 +116,18 @@ export function PeekCards({
 }
 
 // 리스트로 보기 카드 둘째 줄 — 색 점 + 리스트 이름(외 N) · 등급
-function ListLine({ l, tier }: { l: { name: string; hex: string; more: number } | null; tier: Tier }) {
+// tier null: 저장한 리스트에만 있는 곳(내 장소 아님, 181) — 등급 칸 없이 리스트만
+function ListLine({ l, tier }: { l: { name: string; hex: string; more: number } | null; tier: Tier | null }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted">
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${l ? "" : "border border-pin-none bg-white"}`} style={l ? { background: l.hex } : undefined} />
       <span className="truncate">{l ? `${l.name}${l.more > 0 ? ` 외 ${l.more}` : ""}` : "리스트 없음"}</span>
-      <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-line-strong" />
-      <span className="shrink-0">{TIER_LABEL[tier]}</span>
+      {tier && (
+        <>
+          <span aria-hidden="true" className="h-2.5 w-px shrink-0 bg-line-strong" />
+          <span className="shrink-0">{TIER_LABEL[tier]}</span>
+        </>
+      )}
     </span>
   );
 }
