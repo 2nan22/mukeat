@@ -3,8 +3,7 @@
 import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { MEDIA_BUCKET as BUCKET, signMedia, thumbPathOf, withThumbPaths } from "@/features/media/sign";
 
 const MAX_ITEMS = 10;
@@ -13,6 +12,18 @@ const MAX_IMAGE_EDGE = 1600;
 // 목록 · 카드용 작은 사진 — 피드 카드(가로 390 ~ 480, 2배 화면)에서도 흐리지 않을 만큼 (104)
 const THUMB_EDGE = 800;
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+
+// 브라우저 Supabase 클라이언트는 늦게 — 평가 화면 첫 JS 에 supabase-js 를 싣지 않게(등급만 누르고 끝나는 사람이 많음)
+let client: Promise<SupabaseClient> | null = null;
+function browserClient(): Promise<SupabaseClient> {
+  client ??= import("@/lib/supabase/client")
+    .then((m) => m.createSupabaseBrowserClient())
+    .catch((e: unknown) => {
+      client = null;
+      throw e;
+    });
+  return client;
+}
 
 type Media = { id: string; path: string; kind: "image" | "video"; url: string | null };
 
@@ -31,7 +42,6 @@ async function toJpeg(file: Blob, edge = MAX_IMAGE_EDGE, quality = 0.85): Promis
 }
 
 export function MediaUploader({ userId, placeId }: { userId: string; placeId: string }) {
-  const [supabase] = useState(createSupabaseBrowserClient);
   const [items, setItems] = useState<Media[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +58,8 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const supabase = await browserClient().catch(() => null);
+      if (!supabase) return;
       const { data } = await supabase
         .from("rating_media")
         .select("id, path, kind")
@@ -62,7 +74,7 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
     return () => {
       cancelled = true;
     };
-  }, [supabase, userId, placeId]);
+  }, [userId, placeId]);
 
   async function add(files: FileList) {
     setError(null);
@@ -70,6 +82,7 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
     if (files.length > room) return setError(`사진과 영상은 한 평가에 ${MAX_ITEMS}개까지예요.`);
     setBusy(true);
     try {
+      const supabase = await browserClient();
       for (const file of Array.from(files)) {
         const isVideo = file.type.startsWith("video/");
         if (isVideo && !VIDEO_TYPES.includes(file.type)) throw new Error("mp4, mov, webm 영상만 올릴 수 있어요.");
@@ -110,7 +123,8 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
     const next = [...items];
     [next[i - 1], next[i]] = [next[i], next[i - 1]];
     setBusy(true);
-    const res = await supabase.rpc("reorder_my_media", { p_place: placeId, p_ids: next.map((m) => m.id) });
+    const supabase = await browserClient().catch(() => null);
+    const res = supabase ? await supabase.rpc("reorder_my_media", { p_place: placeId, p_ids: next.map((m) => m.id) }) : { error: true };
     if (res.error) setError("순서를 바꾸지 못했어요.");
     else {
       setError(null);
@@ -121,8 +135,9 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
 
   async function remove(m: Media) {
     setBusy(true);
-    const del = await supabase.from("rating_media").delete().eq("id", m.id);
-    if (!del.error) await supabase.storage.from(BUCKET).remove(withThumbPaths([m.path]));
+    const supabase = await browserClient().catch(() => null);
+    const del = supabase ? await supabase.from("rating_media").delete().eq("id", m.id) : { error: true };
+    if (supabase && !del.error) await supabase.storage.from(BUCKET).remove(withThumbPaths([m.path]));
     setItems((cur) => (del.error ? cur : cur.filter((x) => x.id !== m.id)));
     if (del.error) setError("지우지 못했어요.");
     setBusy(false);
