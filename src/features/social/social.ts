@@ -144,11 +144,11 @@ export async function getRatingDetail(supabase: SupabaseClient, ownerId: string,
   return rows.length ? (await withMedia(supabase, rows))[0] : null;
 }
 
-// mine: 내 평가(전체 · 팔로워 공개)도 섞기 — 피드 탭만. 홈 '팔로잉 새 평가'는 팔로잉 것만 (68-9)
-// after: 앞 쪽 마지막 카드 — 이어 받는 자리(시각 + 사람 + 장소, 70)
-export type FeedCursor = { ratedAt: string; ownerId: string; placeId: string };
+// mine: 내 평가(전체 · 팔로워 공개)도 섞기 — 피드 탭만. 홈 '팔로잉 새 소식'은 팔로잉 것만 (68-9)
+// after: 앞 쪽 마지막 카드 — 이어 받는 자리(시각 + 사람 + 장소, 70). 사람 · 장소가 없으면 그 시각까지 포함(리스트 소식 뒤, 176)
+export type FeedCursor = { ratedAt: string; ownerId?: string; placeId?: string };
 export const FEED_PAGE = 20;
-// faces: 홈 '팔로잉 새 평가' 얼굴 줄 — 사진을 쓰지 않아 서명하지 않는다
+// faces: 홈 '팔로잉 새 소식' 얼굴 줄 — 사진을 쓰지 않아 서명하지 않는다
 export async function getFeed(supabase: SupabaseClient, { after, mine = false, faces = false }: { after?: FeedCursor; mine?: boolean; faces?: boolean } = {}): Promise<SharedRating[]> {
   const { data, error } = await supabase.rpc("feed", {
     p_before: after?.ratedAt ?? null,

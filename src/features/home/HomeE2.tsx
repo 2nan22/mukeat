@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
 import { matchReasonText } from "@/features/people/peopleReason";
-import type { SharedRating, TasteMatch } from "@/features/social/social";
+import { parseTime } from "@/features/social/feedSeen";
+import type { TasteMatch } from "@/features/social/social";
 import type { HomeNotice, ToolTile } from "./homeMeetup";
 
 // 홈 위쪽 도구 · 알림 · 얼굴 줄 — 글자는 20 굵게 · 16 semibold · 13 보통 세 단만 (12px 없음)
@@ -84,13 +85,18 @@ export function NoticeLine({ notices }: { notices: HomeNotice[] }) {
 }
 
 // 팔로잉 얼굴 줄 — 최근에 평가한 사람 순 · 사흘 안 평가면 검정 테두리, 지난 것은 회색
-export function PeopleRow({ ratings, now }: { ratings: SharedRating[]; now: number }) {
+// 팔로잉 새 소식 얼굴 줄 (176) — 평가 또는 리스트 소식이 가장 최근인 사람 순, 사흘 안 소식이 있으면 검정 테두리
+export type FreshPerson = { ownerId: string; ownerNickname: string; at: string };
+export function PeopleRow({ people: news, now }: { people: FreshPerson[]; now: number }) {
   const seen = new Set<string>();
-  const people = ratings.filter((r) => (seen.has(r.ownerId) ? false : (seen.add(r.ownerId), true))).slice(0, 12);
+  const people = [...news]
+    .sort((a, b) => parseTime(b.at) - parseTime(a.at))
+    .filter((r) => (seen.has(r.ownerId) ? false : (seen.add(r.ownerId), true)))
+    .slice(0, 12);
   return (
-    <ul aria-label="팔로잉 새 평가" className="relative flex gap-3 overflow-x-auto px-5 [scrollbar-width:none]">
+    <ul aria-label="팔로잉 새 소식" className="relative flex gap-3 overflow-x-auto px-5 [scrollbar-width:none]">
       {people.map((r) => {
-        const fresh = now - new Date(r.ratedAt).getTime() < FRESH_MS;
+        const fresh = now - parseTime(r.at) < FRESH_MS;
         return (
           <li key={r.ownerId} className="shrink-0">
             <Link href={`/u/${r.ownerId}`} className="flex w-16 flex-col items-center gap-1">

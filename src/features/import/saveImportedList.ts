@@ -367,7 +367,8 @@ async function saveList(
   for (const part of chunks(placeIds)) {
     const items = await supabase
       .from("list_items")
-      .upsert(part.map((placeId) => ({ list_id: listId, place_id: placeId })), {
+      // news false — 가져오기 · 새벽 새로 고침으로 담긴 곳은 피드 '담았어요' 소식이 아님 (176)
+      .upsert(part.map((placeId) => ({ list_id: listId, place_id: placeId, news: false })), {
         onConflict: "list_id,place_id",
         ignoreDuplicates: true,
       });
