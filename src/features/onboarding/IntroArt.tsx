@@ -1,8 +1,8 @@
 import { SourceMark } from "@/components/brand/BrandLogo";
-import { BrandSymbol } from "@/components/brand/Wordmark";
 import { Avatar } from "@/components/ui/Avatar";
 import { TierBadge } from "@/components/ui/TierBadge";
-import { TIER_LABEL, TIER_MEANING, type Tier } from "@/domain/tier";
+import { type Tier } from "@/domain/tier";
+import { LIST_COLORS } from "@/domain/listColor";
 import { MetaLine } from "@/components/ui/MetaLine";
 
 // 소개 3장의 그림 — 세 장 모두 같은 틀: 색 패널 위에 아래로 잘린 휴대폰 화면 하나 + 떠 있는 카드
@@ -47,63 +47,98 @@ function Pin({ n, x, y, big }: { n: 1 | 2 | 3 | 0; x: number; y: number; big?: b
   );
 }
 
-// 2장 — 네이버 · 카카오 리스트가 내 지도로
-export function ImportArt() {
+// 지도 배경 — 1 · 2장 공통
+function MapBg() {
   return (
-    <>
-      <Phone>
-        <div className="flex shrink-0 items-baseline gap-1.5 px-4 pt-1 pb-2.5">
-          <span className="text-[15px] font-bold tracking-tight text-ink">내 지도</span>
-          <span className="text-[11px] font-semibold text-muted">35곳</span>
-        </div>
-        <div className="relative flex-1 overflow-hidden bg-map-land">
-          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 226 420" preserveAspectRatio="xMidYMin slice" fill="none">
-            <path d="M-10 250C40 232 78 262 120 250s70-44 120-34v54C196 262 170 292 124 300S44 284-10 300z" fill="#d5e3f0" />
-            <rect x="136" y="18" width="70" height="58" rx="10" fill="#dbe7d3" />
-            <rect x="14" y="330" width="62" height="70" rx="10" fill="#dbe7d3" />
-            <g stroke="#fff" strokeLinecap="round">
-              <path d="M-10 108h246M-10 190h246M70-10v212M150-10v212" strokeWidth="7" />
-              <path d="M-10 54h130M30 108v82M110 108v82M190 108v90M-10 330h246M110 300v130M180 290v140" strokeWidth="3.5" />
-            </g>
-          </svg>
-          <Pin n={0} x={14} y={30} />
-          <Pin n={3} x={63} y={84} />
-          <Pin n={2} x={88} y={92} />
-          <Pin n={2} x={22} y={150} />
-          <Pin n={3} x={48} y={148} big />
-          <Pin n={1} x={76} y={160} />
-          <Pin n={3} x={84} y={214} />
-          <Pin n={2} x={40} y={226} />
-          <Pin n={0} x={12} y={204} />
-          <Pin n={1} x={62} y={318} />
-          <Pin n={2} x={30} y={352} />
-          <Pin n={3} x={88} y={372} />
-        </div>
-      </Phone>
-      <ListCard className="top-[72px] right-2.5 [@media(max-height:700px)]:top-[58px]" source="naver" name="을지로 노포" count="24곳" />
-      <ListCard className="top-[132px] left-2.5 [@media(max-height:700px)]:top-[112px]" source="kakao" name="주말 브런치" count="11곳" />
-    </>
+    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 226 420" preserveAspectRatio="xMidYMin slice" fill="none">
+      <path d="M-10 250C40 232 78 262 120 250s70-44 120-34v54C196 262 170 292 124 300S44 284-10 300z" fill="#d5e3f0" />
+      <rect x="136" y="18" width="70" height="58" rx="10" fill="#dbe7d3" />
+      <rect x="14" y="330" width="62" height="70" rx="10" fill="#dbe7d3" />
+      <g stroke="#fff" strokeLinecap="round">
+        <path d="M-10 108h246M-10 190h246M70-10v212M150-10v212" strokeWidth="7" />
+        <path d="M-10 54h130M30 108v82M110 108v82M190 108v90M-10 330h246M110 300v130M180 290v140" strokeWidth="3.5" />
+      </g>
+    </svg>
   );
 }
 
-function ListCard({ source, name, count, className }: { source: "naver" | "kakao"; name: string; count: string; className: string }) {
+// 리스트 보기 핀 — 흰 원에 리스트 색 테두리
+function ListPin({ x, y }: { x: number; y: number }) {
   return (
-    <div className={`${FLOAT} flex items-center gap-2.5 py-2.5 pr-3 pl-2.5 ${className}`}>
-      <SourceMark source={source} size={30} />
-      <span className="flex flex-col pr-1">
-        <span className="text-[13px] leading-tight font-bold text-ink">{name}</span>
-        <span className="text-[11px] leading-snug text-muted">{count} 가져옴</span>
-      </span>
-      <span className="flex size-[18px] items-center justify-center rounded-full bg-ink">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+    <span
+      className="absolute size-[20px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-white shadow-[0_2px_5px_rgb(0_0_0/0.22)]"
+      style={{ left: `${x}%`, top: y, borderColor: LIST_COLORS.purple.hex }}
+    />
+  );
+}
+
+function Done({ text, className }: { text: string; className: string }) {
+  return (
+    <div className={`${FLOAT} flex items-center gap-2 py-2 pr-3 pl-2 ${className}`}>
+      <span className="flex size-[20px] items-center justify-center rounded-full bg-ink">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       </span>
+      <span className="text-[12px] leading-tight font-bold text-ink">{text}</span>
     </div>
   );
 }
 
-// 1 · 3장 그림의 가게 머리 줄
+// 1장 — 아는 사람의 리스트를 저장하면 내 지도에 찍힘
+export function ListArt() {
+  return (
+    <>
+      <Phone>
+        <div className="flex shrink-0 flex-col px-4 pt-1.5 pb-3">
+          <span className="text-[11px] leading-snug font-semibold text-muted">지민님의 리스트</span>
+          <span className="text-[16px] leading-tight font-bold tracking-[-0.02em] text-ink">비 오는 날 국물</span>
+          <span className="text-[11px] leading-snug text-muted">25곳</span>
+        </div>
+        <div className="relative flex-1 overflow-hidden bg-map-land">
+          <MapBg />
+          <ListPin x={30} y={44} />
+          <ListPin x={62} y={30} />
+          <ListPin x={48} y={96} />
+          <ListPin x={78} y={118} />
+          <ListPin x={22} y={150} />
+          <ListPin x={66} y={176} />
+          <Pin n={2} x={36} y={210} />
+        </div>
+      </Phone>
+      <Done text="내 지도에 25곳이 찍혔어요" className="bottom-6 left-2.5" />
+    </>
+  );
+}
+
+const IMPORT_ROWS: { source: "naver" | "kakao" | "google"; name: string; count: number }[] = [
+  { source: "naver", name: "성수 맛집", count: 32 },
+  { source: "kakao", name: "회사 근처", count: 18 },
+  { source: "google", name: "여행 가서 갈 곳", count: 12 },
+];
+
+// 2장 — 네이버 · 카카오 · 구글에 저장한 리스트를 한 지도로
+export function ImportArt() {
+  return (
+    <>
+      <Phone>
+        <div className="flex shrink-0 flex-col px-4 pt-1.5">
+          <span className="pb-1.5 text-[15px] font-bold tracking-tight text-ink">가져오기</span>
+          {IMPORT_ROWS.map((r) => (
+            <div key={r.name} className="flex h-[42px] shrink-0 items-center gap-2.5 border-b border-line text-[13px]">
+              <SourceMark source={r.source} size={22} />
+              <span className="min-w-0 flex-1 truncate font-semibold text-ink">{r.name}</span>
+              <span className="text-muted">{r.count}곳</span>
+            </div>
+          ))}
+        </div>
+      </Phone>
+      <Done text={`지도에 ${IMPORT_ROWS.reduce((n, r) => n + r.count, 0)}곳을 채웠어요`} className="right-2.5 bottom-6" />
+    </>
+  );
+}
+
+// 3장 그림의 가게 머리 줄
 function PlaceHead({ name, kind, area }: { name: string; kind: string; area: string }) {
   return (
     <div className="flex shrink-0 items-center gap-2.5 px-4 pt-1.5 pb-3">
@@ -120,56 +155,13 @@ function PlaceHead({ name, kind, area }: { name: string; kind: string; area: str
   );
 }
 
-const Star = () => <BrandSymbol height={11} className="fill-current" />;
-
-const RATE_ROWS: Tier[] = ["three", "two", "one", "notRecommended"];
-
-// 3장 — 가게 하나에 내 등급
-export function RateArt() {
-  return (
-    <>
-      <Phone>
-        <PlaceHead name="영남 순대국" kind="순대국" area="을지로" />
-        <div className="flex flex-col gap-1.5 px-3">
-          {RATE_ROWS.map((t, i) => (
-            <div key={t} className={`flex h-[46px] shrink-0 items-center gap-2.5 rounded-[12px] px-3 ${i === 0 ? "bg-ink text-white" : "bg-surface text-ink"}`}>
-              <span className="flex flex-1 flex-col">
-                <span className="flex items-center gap-1 text-[12.5px] leading-tight font-bold">
-                  {t !== "notRecommended" && <Star />}
-                  {TIER_LABEL[t]}
-                </span>
-                <span className={`text-[10.5px] leading-snug ${i === 0 ? "text-white/75" : "text-muted"}`}>{TIER_MEANING[t]}</span>
-              </span>
-              <span className={`flex size-[18px] items-center justify-center rounded-full ${i === 0 ? "bg-white" : "border-[1.5px] border-line-strong bg-white"}`}>
-                {i === 0 && (
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#17181c" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
-              </span>
-            </div>
-          ))}
-          <div className="mt-1 flex h-10 shrink-0 items-center rounded-[12px] border border-line-strong px-3 text-[11.5px] text-subtle">한 줄 평가를 남겨 보세요</div>
-        </div>
-      </Phone>
-      <div className={`${FLOAT} top-[64px] right-2.5 flex items-center gap-2 py-2 pr-3 pl-2 [@media(max-height:700px)]:top-[50px]`}>
-        <span className="flex size-[26px] items-center justify-center rounded-full border-2 border-white bg-tier-3 text-[12px] font-bold text-white shadow-[0_2px_5px_rgb(0_0_0/0.22)]">3</span>
-        <span className="flex flex-col">
-          <span className="text-[12px] leading-tight font-bold text-ink">내 지도에 표시</span>
-          <span className="text-[10.5px] leading-snug text-muted">3숟가락 4곳째</span>
-        </span>
-      </div>
-    </>
-  );
-}
-
 const RATERS: { name: string; tier: Tier }[] = [
   { name: "지은", tier: "three" },
   { name: "수아", tier: "two" },
   { name: "민호", tier: "three" },
 ];
 
-// 1장 — 가게 평균 칸이 지워지고 아는 사람의 숟가락이 그 자리를 채움
+// 3장 — 가게 평균 칸이 지워지고 아는 사람의 숟가락이 그 자리를 채움
 export function TrustArt() {
   return (
     <>

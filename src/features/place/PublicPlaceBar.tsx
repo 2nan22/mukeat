@@ -10,7 +10,7 @@ export const LOGIN_TITLE: Record<ResumeIntent, string> = {
   list: "로그인하고 리스트에 담아요",
   save: "로그인하고 이 가게를 저장해요",
   rate: "로그인하고 평가를 남겨요",
-  savelist: "로그인하고 이 리스트를 저장해요",
+  savelist: "로그인하고 이 리스트를\n내 지도에 저장해요",
   like: "로그인하고 이 리스트를 좋아해요",
   dislike: "로그인하고 이런 리스트 덜 보기",
 };

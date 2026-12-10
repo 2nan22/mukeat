@@ -105,7 +105,7 @@ function cardsOf(r: Recap, summary: ReactNode): Card[] {
             <>
               <p className="text-body text-ink-2">평가 전인 곳이 {n(r.unrated)}곳 있어요</p>
               <Link href="/rate" onClick={stop} className="mt-4 flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
-                빠르게 평가하기
+                다녀온 곳 기록하기
               </Link>
             </>
           ) : (

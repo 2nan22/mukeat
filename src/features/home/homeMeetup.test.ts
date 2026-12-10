@@ -10,8 +10,10 @@ describe("homeTools", () => {
     expect(tools.filter((t) => t.primary).map((t) => t.title)).toEqual(["뭐 먹지"]);
     expect(tools.map((t) => t.href)).toEqual(["/eat", "/meet/new", "/lists/new", "/import"]);
   });
-  it("저장 0곳이면 네 칸 모두 회색 — 가져오기 카드가 주황", () => {
-    expect(homeTools({ empty: true }).some((t) => t.primary)).toBe(false);
+  it("저장 0곳이면 가져오기 칸 없이 세 칸 모두 회색 — 가져오기 카드가 주황", () => {
+    const tools = homeTools({ empty: true });
+    expect(tools.some((t) => t.primary)).toBe(false);
+    expect(tools.map((t) => t.href)).toEqual(["/eat", "/meet/new", "/lists/new"]);
   });
 });
 

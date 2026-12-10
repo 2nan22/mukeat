@@ -640,10 +640,10 @@ function ImportDone({ rows, status, onRestart, sender, suggestPeople }: { rows: 
         )}
 
         {ready && ready.picks.length > 0 && <RatePicks picks={ready.picks} unrated={ready.unrated} defaultVisibility={ready.defaultVisibility} />}
-        {/* 끝 화면 조회가 안 되면 빠르게 평가하기로만 잇는다 */}
+        {/* 끝 화면 조회가 안 되면 다녀온 곳 기록하기로만 잇는다 */}
         {followUps && "error" in followUps && newUnrated.length > 0 && (
           <Link href="/rate" className="mx-5 flex h-11 items-center text-meta font-semibold text-ink">
-            평가 전 {newUnrated.length}곳 빠르게 평가하기
+            평가 전 {newUnrated.length}곳 다녀온 곳 기록하기
           </Link>
         )}
 
