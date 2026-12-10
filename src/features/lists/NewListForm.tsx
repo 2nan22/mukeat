@@ -5,7 +5,7 @@ import { LIST_MIN_PLACES } from "@/domain/growth";
 import { markGrowthCheck } from "@/features/growth/growthClient";
 import { useLeave } from "@/lib/nav/useLeave";
 import { createListWithPlaces, type ListFormState } from "./actions";
-import { LIST_NAME_MAX } from "./lists";
+import { LIST_NAME_MAX } from "./listConst";
 import { PlacePicker } from "./PlacePicker";
 import type { PickablePlace } from "./pickablePlaces";
 

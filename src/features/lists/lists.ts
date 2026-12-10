@@ -8,16 +8,8 @@ import { topCuisines } from "@/components/ui/ListThumb";
 import { z } from "zod";
 import type { PlaceSourceName } from "@/domain/importedPlace";
 
-export const LIST_NAME_MAX = 40;
-export const LIST_DESCRIPTION_MAX = 200;
-export const VISIBILITIES = ["private", "link", "public"] as const;
-export type Visibility = (typeof VISIBILITIES)[number];
-
-export const VISIBILITY_LABEL: Record<Visibility, string> = {
-  private: "비공개",
-  link: "링크가 있는 사람만",
-  public: "전체 공개",
-};
+import { LIST_DESCRIPTION_MAX, LIST_NAME_MAX, type Visibility } from "./listConst";
+export { LIST_DESCRIPTION_MAX, LIST_NAME_MAX, VISIBILITIES, VISIBILITY_LABEL, type Visibility } from "./listConst";
 
 export const ListInputSchema = z.object({
   name: z.string().trim().min(1, "리스트 이름을 적어 주세요").max(LIST_NAME_MAX, `이름은 ${LIST_NAME_MAX}자까지예요`),

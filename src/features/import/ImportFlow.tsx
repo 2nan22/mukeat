@@ -4,13 +4,13 @@ import { withObject } from "@/domain/josa";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { importList, previewList, type ListPreview } from "./actions";
-import { extractLinks } from "./sources";
+import { extractLinks } from "./sourceLinks";
 import { peekImportDraft, useImportDraft } from "./importDraft";
 import { SourceMark } from "@/components/brand/BrandLogo";
 import type { PlaceSourceName } from "@/domain/importedPlace";
 import {
   guessMode,
-  ImportModeSchema,
+  isImportMode,
   modeLabel,
   modeToValue,
   type ImportMode,
@@ -18,7 +18,7 @@ import {
 import type { ImportResult } from "./saveImportedList";
 import { TierBadge } from "@/components/ui/TierBadge";
 import { TIER_LABEL, tierFromDb } from "@/domain/tier";
-import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "@/features/rating/rating";
+import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "@/features/rating/ratingConst";
 import { ImportModeSheet, isRatedMode, type RowChoice } from "./ImportModeSheet";
 import { NoteVisibilityPicker } from "@/features/rating/NoteVisibilityPicker";
 import { MetaLine } from "@/components/ui/MetaLine";
@@ -44,7 +44,7 @@ const isAndroid = () => /Android/i.test(navigator.userAgent);
 // 기기에 남겨 둔 목록을 다시 읽을 때 — 모양이 맞는 것만
 function isRow(v: unknown): v is Row {
   const r = v as Partial<Row> | null;
-  return !!r && typeof r.listId === "string" && typeof r.link === "string" && typeof r.name === "string" && typeof r.count === "number" && ImportModeSchema.safeParse(r.mode).success;
+  return !!r && typeof r.listId === "string" && typeof r.link === "string" && typeof r.name === "string" && typeof r.count === "number" && isImportMode(r.mode);
 }
 
 const ERROR_TEXT = "text-danger";
