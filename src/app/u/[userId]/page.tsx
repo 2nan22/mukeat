@@ -1,6 +1,10 @@
 import { UnblockButton } from "@/features/safety/UnblockButton";
 import { SafetyMenu } from "@/features/safety/SafetyMenu";
-import { getMyLists, VISIBILITY_LABEL } from "@/features/lists/lists";
+import { getMyListThumbs, getMyLists, VISIBILITY_LABEL, type ListThumb as ListThumbData } from "@/features/lists/lists";
+import { ListThumb, topCuisines } from "@/components/ui/ListThumb";
+import { LikedLine } from "@/features/share/ListLikes";
+import { getPlaceCovers } from "@/features/place/covers";
+import type { Visibility } from "@/features/lists/listConst";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { notFound } from "next/navigation";
@@ -90,10 +94,7 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     getProfileStats(supabase, userId),
     // 본인 프로필은 비공개 리스트까지 (남에게는 공개 리스트만)
     // 리스트 조회가 실패해도 프로필은 보여 준다 — 그 칸만 '불러오지 못했어요' (97 R50)
-    (me === userId
-      ? getMyLists(supabase, me).then((ls) => ls.map((l) => ({ id: l.id, name: l.name, count: l.count, visibility: l.visibility as typeof l.visibility | null })))
-      : getProfileLists(supabase, userId).then((ls) => ls.map((l) => ({ ...l, visibility: null })))
-    ).catch((e: unknown) => {
+    (me === userId ? getOwnRows(supabase, me) : getOtherRows(supabase, userId)).catch((e: unknown) => {
       console.warn("[profile] 리스트 조회 실패: %s", e instanceof Error ? e.message : "unknown");
       return null;
     }),
@@ -144,8 +145,9 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
     );
   }
   const ratings = ratingsRaw.map((r) => ({ ...r, ownerNickname: person.nickname }));
-  // 평가 탭에서만 좋아요 · 댓글 수 — 로그인한 사람만
-  const reactions = me && tab !== "lists" && tab !== "wish" ? await getReactions(supabase, ratings) : new Map<string, Reaction>();
+  // 첫 탭은 리스트(183) — 볼 수 있는 리스트가 없으면 평가 탭부터(탭 순서는 그대로)
+  const firstTab = lists.length > 0 ? "lists" : "ratings";
+  const picked = tab === "lists" || tab === "ratings" || tab === "wish" ? tab : firstTab;
   const rated = stats.three + stats.two + stats.one + stats.notRecommended;
   // 숫자는 집계 값으로 — 아래 목록은 최근 것부터 일부만 불러온다
   const ratedTotal = rated + stats.sponsored;
@@ -153,9 +155,12 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
   const wish: WishPlace[] = wishOrNull ?? [];
   // 남에게는 볼 수 있는 줄이 있을 때만 탭(막히면 숫자도 안 보임), 본인은 껐어도 탭과 켜기 안내
   const hasWishTab = (me === person.id ? wishCount !== null : (wishCount ?? 0) > 0) && (tab !== "wish" || wishOrNull !== null);
-  const showWish = hasWishTab && tab === "wish";
-  const showLists = tab === "lists";
+  const showWish = hasWishTab && picked === "wish";
+  const showLists = picked === "lists";
   const showRatings = !showLists && !showWish;
+  const tabHref = (t: "lists" | "ratings" | "wish") => (t === firstTab ? `/u/${person.id}` : `/u/${person.id}?tab=${t}`);
+  // 평가 탭에서만 좋아요 · 댓글 수 — 로그인한 사람만
+  const reactions = me && showRatings ? await getReactions(supabase, ratings) : new Map<string, Reaction>();
 
   return (
     <div className="flex flex-col">
@@ -176,7 +181,9 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
             {/* 숫자를 누르면 팔로워 · 팔로잉 목록 (74) */}
             <MetaLine
               items={[
-              `평가 ${ratedTotal}곳`,
+              <span key="lists">
+                리스트 <b className="font-semibold text-ink">{listsFailed ? "-" : lists.length}</b>개
+              </span>,
               <Link key="followers" href={`/u/${person.id}/follows`} className="inline-flex min-h-11 items-center gap-1">
                 팔로워 <b className="font-semibold text-ink">{counts.followers}</b>
               </Link>,
@@ -188,31 +195,6 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
           </div>
         </div>
         {bio && <p className="text-body leading-normal text-ink-2">{bio}</p>}
-
-        {rated > 0 && (
-          <div className="flex flex-col gap-2">
-            <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-              <div className="bg-tier-3" style={{ width: `${share(stats.three)}%` }} />
-              <div className="bg-pin-2" style={{ width: `${share(stats.two)}%` }} />
-              <div className="bg-pin-1" style={{ width: `${share(stats.one)}%` }} />
-              <div className="bg-pin-none" style={{ width: `${share(stats.notRecommended)}%` }} />
-            </div>
-            <div className="flex justify-between text-meta text-muted">
-              <span>
-                3숟가락 비율 <b className="text-ink">{Math.round(share(stats.three))}%</b>
-              </span>
-              <span>협찬이나 이벤트 평가 {stats.sponsored}건</span>
-            </div>
-            {me === person.id && stats.three > 0 && (
-              <Link href="/rank" className="flex h-11 items-center justify-between border-t border-line text-body font-medium">
-                나만의 맛집 순위
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-subtle">
-                  <path d="M9 6l6 6-6 6" />
-                </svg>
-              </Link>
-            )}
-          </div>
-        )}
 
         {taste && taste.overlap > 0 && (
           <div className="flex flex-col gap-1 rounded-[16px] bg-brand-soft px-4 py-3.5">
@@ -240,17 +222,17 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
       </section>
 
       <div role="tablist" className={`grid border-b border-line ${hasWishTab ? "grid-cols-3" : "grid-cols-2"}`}>
-        <Link role="tab" aria-selected={showRatings} href={`/u/${person.id}`} replace className={`flex h-11 items-center justify-center text-body ${showRatings ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
+        <Link role="tab" aria-selected={showLists} href={tabHref("lists")} replace className={`flex h-11 items-center justify-center text-body ${showLists ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
+          리스트{listsFailed ? "" : ` ${lists.length}`}
+        </Link>
+        <Link role="tab" aria-selected={showRatings} href={tabHref("ratings")} replace className={`flex h-11 items-center justify-center text-body ${showRatings ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
           평가 {ratedTotal}
         </Link>
         {hasWishTab && (
-          <Link role="tab" aria-selected={showWish} href={`/u/${person.id}?tab=wish`} replace className={`flex h-11 items-center justify-center whitespace-nowrap text-body ${showWish ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
+          <Link role="tab" aria-selected={showWish} href={tabHref("wish")} replace className={`flex h-11 items-center justify-center whitespace-nowrap text-body ${showWish ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
             가고 싶은 곳 {wishCount}
           </Link>
         )}
-        <Link role="tab" aria-selected={showLists} href={`/u/${person.id}?tab=lists`} replace className={`flex h-11 items-center justify-center text-body ${showLists ? "border-b-2 border-ink font-bold" : "text-subtle"}`}>
-          리스트{listsFailed ? "" : ` ${lists.length}`}
-        </Link>
       </div>
 
       <div className="px-5">
@@ -265,19 +247,43 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
           ) : lists.length === 0 ? (
             <p className="py-10 text-center text-meta text-muted">{me === person.id ? "만든 리스트가 아직 없어요" : "공개한 리스트가 아직 없어요"}</p>
           ) : (
-            lists.map((l) => (
-              <Link key={l.id} href={l.visibility ? `/lists/${l.id}` : `/l/${l.id}`} className="flex min-h-16 flex-col justify-center gap-0.5 border-b border-line py-2">
-                <span className="truncate text-body font-bold">{l.name}</span>
-                <MetaLine items={[`${l.count}곳`, l.visibility && VISIBILITY_LABEL[l.visibility]]} />
-              </Link>
-            ))
+            lists.map((l) => <ProfileListRow key={l.id} list={l} viewer={me} />)
           )
-        ) : ratings.length === 0 ? (
-          <p className="py-10 text-center text-meta text-muted">
-            {me === person.id ? "공개한 평가가 아직 없어요. 평가할 때 공개 범위를 바꿀 수 있어요." : "볼 수 있는 평가가 아직 없어요."}
-          </p>
         ) : (
           <>
+            {/* 리스트가 없어 평가부터 연 남의 프로필 (183 Q6) */}
+            {!tab && firstTab === "ratings" && !listsFailed && me !== person.id && (
+              <p className="pt-3 text-center text-meta text-muted">공개한 리스트가 아직 없어서 평가부터 보여요</p>
+            )}
+            {rated > 0 && (
+              <div className="flex flex-col gap-2 pt-4 pb-1">
+                <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+                  <div className="bg-tier-3" style={{ width: `${share(stats.three)}%` }} />
+                  <div className="bg-pin-2" style={{ width: `${share(stats.two)}%` }} />
+                  <div className="bg-pin-1" style={{ width: `${share(stats.one)}%` }} />
+                  <div className="bg-pin-none" style={{ width: `${share(stats.notRecommended)}%` }} />
+                </div>
+                <div className="flex justify-between text-meta text-muted">
+                  <span>
+                    3숟가락 비율 <b className="text-ink">{Math.round(share(stats.three))}%</b>
+                  </span>
+                  <span>협찬이나 이벤트 평가 {stats.sponsored}건</span>
+                </div>
+                {me === person.id && stats.three > 0 && (
+                  <Link href="/rank" className="flex h-11 items-center justify-between border-t border-line text-body font-medium">
+                    나만의 맛집 순위
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-subtle">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </Link>
+                )}
+              </div>
+            )}
+            {ratings.length === 0 && (
+              <p className="py-10 text-center text-meta text-muted">
+                {me === person.id ? "공개한 평가가 아직 없어요. 평가할 때 공개 범위를 바꿀 수 있어요." : "볼 수 있는 평가가 아직 없어요."}
+              </p>
+            )}
             {ratings.map((r) => (
               <RatingCard key={r.placeId} rating={r} showOwner={false} viewerId={me} reaction={reactions.get(reactionKey(r.ownerId, r.placeId)) ?? null} />
             ))}
@@ -286,5 +292,58 @@ async function Profile({ params, searchParams }: { params: Promise<{ userId: str
         )}
       </div>
     </div>
+  );
+}
+
+// 프로필 리스트 줄 한 덩어리 — 내 것은 공개 범위, 남의 것은 저장 수 · 팔로잉 좋아요 (183)
+type Row = {
+  id: string;
+  name: string;
+  count: number;
+  visibility: Visibility | null;
+  saves: number;
+  followingLikes: number;
+  faces: { id: string; nickname: string }[];
+  thumb: ListThumbData;
+};
+type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+const NO_THUMB: ListThumbData = { photos: [], cuisines: [] };
+
+// 내 프로필 — 비공개 리스트까지, 썸네일은 리스트 탭과 같은 함수
+async function getOwnRows(supabase: Supabase, me: string): Promise<Row[]> {
+  const lists = await getMyLists(supabase, me);
+  const thumbs = await getMyListThumbs(supabase, lists.map((l) => l.id));
+  return lists.map((l) => ({ id: l.id, name: l.name, count: l.count, visibility: l.visibility, saves: 0, followingLikes: 0, faces: [], thumb: thumbs.get(l.id) ?? NO_THUMB }));
+}
+
+// 남의 프로필 — 공개 리스트만, 썸네일은 담긴 최근 곳의 대표 사진(비회원도 같은 사진)
+async function getOtherRows(supabase: Supabase, owner: string): Promise<Row[]> {
+  const lists = await getProfileLists(supabase, owner);
+  const covers = await getPlaceCovers(supabase, lists.flatMap((l) => l.items.map((i) => i.placeId)));
+  return lists.map((l) => ({
+    id: l.id,
+    name: l.name,
+    count: l.count,
+    visibility: null,
+    saves: l.saves,
+    followingLikes: l.followingLikes,
+    faces: l.faces,
+    thumb: { photos: l.items.flatMap((i) => (covers.get(i.placeId) ? [covers.get(i.placeId)!.url] : [])).slice(0, 4), cuisines: topCuisines(l.items) },
+  }));
+}
+
+function ProfileListRow({ list, viewer }: { list: Row; viewer: string | null }) {
+  return (
+    <Link href={list.visibility ? `/lists/${list.id}` : `/l/${list.id}`} className="flex min-h-20 items-center gap-3 border-b border-line py-2">
+      <ListThumb photos={list.thumb.photos} cuisines={list.thumb.cuisines} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[16px] font-bold tracking-[-0.015em]">{list.name}</span>
+        <MetaLine items={[`${list.count}곳`, list.visibility ? VISIBILITY_LABEL[list.visibility] : list.saves > 0 && `${list.saves}명 저장`]} />
+        {viewer && !list.visibility && <LikedLine followingLikes={list.followingLikes} faces={list.faces} />}
+      </span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-subtle">
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </Link>
   );
 }
