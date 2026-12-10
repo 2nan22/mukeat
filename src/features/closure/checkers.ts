@@ -35,15 +35,17 @@ export function kakaoInfoOf(body: unknown): PlaceInfo | null {
 }
 
 // 카카오 장소 상세를 다시 읽는다 — 200(본문 정상)이면 영업, 404 면 폐업, 그 밖은 모름(결과에 없음)
-// info: 영업 중인 곳의 지금 가게 정보 (이름 · 주소 · 좌표 · 업종)
+// info: 영업 중인 곳의 지금 가게 정보 · skipped: deadline(ms 시각)이 지나 읽지 않은 id
 export async function checkKakaoPlaces(
   ids: string[],
-  fetchImpl: FetchLike = timedFetch,
-): Promise<{ results: Map<string, boolean>; unknown: number; info: Map<string, PlaceInfo> }> {
+  { fetchImpl = timedFetch, deadline = Infinity }: { fetchImpl?: FetchLike; deadline?: number } = {},
+): Promise<{ results: Map<string, boolean>; unknown: number; skipped: string[]; info: Map<string, PlaceInfo> }> {
   const results = new Map<string, boolean>();
   const info = new Map<string, PlaceInfo>();
   let unknown = 0;
+  const skipped: string[] = [];
   await mapLimit(ids, KAKAO_CONCURRENCY, async (id) => {
+    if (Date.now() >= deadline) return void skipped.push(id);
     const res = await fetchImpl(KAKAO_FOLDER.placeUrl(id), { headers: KAKAO_FOLDER.placeHeaders }).catch(() => null);
     if (res?.status === 404) return void results.set(id, false);
     const body: unknown = res?.ok ? await res.json().catch(() => null) : null;
@@ -55,18 +57,23 @@ export async function checkKakaoPlaces(
     }
     unknown += 1;
   });
-  return { results, unknown, info };
+  return { results, unknown, skipped, info };
 }
 
 // 네이버는 장소 하나를 읽는 통로가 없다 — 가져온 공유 리스트를 다시 읽어 각 장소의 available 을 쓴다
 export async function checkNaverLists(
   listIds: string[],
-  source = new NaverSharedListSource(),
-): Promise<{ results: Map<string, boolean>; failedLists: number; info: Map<string, PlaceInfo> }> {
+  { source = new NaverSharedListSource(), deadline = Infinity }: { source?: NaverSharedListSource; deadline?: number } = {},
+): Promise<{ results: Map<string, boolean>; failedLists: number; skippedLists: number; info: Map<string, PlaceInfo> }> {
   const results = new Map<string, boolean>();
   const info = new Map<string, PlaceInfo>();
   let failedLists = 0;
+  let skippedLists = 0;
   for (const listId of listIds) {
+    if (Date.now() >= deadline) {
+      skippedLists += 1;
+      continue;
+    }
     try {
       const list = await source.fetchList(listId);
       for (const p of list.places) {
@@ -78,7 +85,7 @@ export async function checkNaverLists(
       failedLists += 1;
     }
   }
-  return { results, failedLists, info };
+  return { results, failedLists, skippedLists, info };
 }
 
 async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
