@@ -153,6 +153,7 @@
     - 176 피드와 홈에 리스트 소식 — 운영 배포 2026-12-10 (main e736cd2, 마이그레이션 먼저) · 시안 https://claude.ai/artifact/R4rXDwQzc6CSTkntsWT1hB · 구현 화면 https://claude.ai/artifact/BVAH8AZmQ8Cf9NXUPv84qB 질문 10개 추천대로(2026-12-10) — 만들었어요(lists.published_at, 처음 전체 공개이면서 3곳 이상이 된 때 한 번 · 트리거만 씀) · 담았어요(list_items.news, 전체 공개 중 직접 담은 곳 · 가져오기 · 새로 고침은 false, 리스트마다 한국 시간 하루 한 카드 · 자리는 그날 마지막 담은 때) · 같은 날 셋 이상 공개 묶음 · 팔로잉만 · 내 소식 없음 · 차단 · 별로예요 · list_unrecommended 뺌 · 피드 평가와 시간순(feedItems) · 홈 '팔로잉 새 소식' 얼굴 줄
         - 운영 순서: 마이그레이션 먼저(20270111100000_list_news_176 — 새 칸 · 트리거 · 새 함수 list_news, 코드가 news 칸 · list_news 를 씀, 권한 거두기 없음) › main push · 이미 전체 공개인 3곳 이상 리스트는 만든 때로 채움(옛 담기는 소식 없음)
 ✓ 4차 전수 QA · 정체성 검토 — 다섯 팀 · 43건 › 37건(P0 0 · P1 2) https://claude.ai/artifact/5sXF6Zhf9JDKRVpe3HHWZ9 · 목록 docs/qa/177/findings.json · 고칠 묶음 178 악용 · 179 운영 안정 · 180 흐름 · 181 저장한 리스트를 내 지도에 · 182 처음 30초 · 183 12월 홈 · 프로필 · 184 디자인 · 결정 질문 14개 (177)
+    - 180 흐름 고치기 (dev, 브랜치 feat/180_flow_fixes) — F2 초대 화면 뒤로 · F3 Suspense 안 redirect 뒤 기록 맨 위 바꿔 넣기(NavTracker 기록 길이) · F4 방문 약속마다(visits 고유 (만든 사람, 가게, 약속), 평가 화면은 ?visit= 또는 약속 없는 방문만) · F5 닉네임 전 새 계정 캐릭터 · 가져오기 · F7 차단한 내 쪽 '차단한 사람의 리스트예요'(list_blocked_by_me) · F8 zip 이름 UTF-8 › CP949 · F9 · D5 팔로잉의 리스트 news 기준 · 저장한 리스트 뺌 · '이번 주 담긴 곳' — 운영 순서: 마이그레이션 먼저(20270112120000 visits 고유 조건 · 121000 새 함수 · 122000 같은 칸) › main push
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
 ```
