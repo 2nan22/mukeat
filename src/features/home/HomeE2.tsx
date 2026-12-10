@@ -42,7 +42,7 @@ const TOOL_ICON: Record<ToolTile["icon"], React.ReactNode> = {
   ),
 };
 
-// 가게 찾기 줄 + 도구 네 칸 (128 모양으로 되돌림) — 주황은 homeTools 가 정한 하나
+// 가게 찾기 줄 + 도구 네 칸(빈 계정은 세 칸) (128 모양으로 되돌림) — 주황은 homeTools 가 정한 하나
 export function ToolShelf({ tools }: { tools: ToolTile[] }) {
   return (
     <>
@@ -53,7 +53,7 @@ export function ToolShelf({ tools }: { tools: ToolTile[] }) {
         </svg>
         가게 이름으로 찾기
       </Link>
-      <nav aria-label="바로 가기" className="grid grid-cols-4 gap-2 px-5">
+      <nav aria-label="바로 가기" className={`grid gap-2 px-5 ${tools.length === 3 ? "grid-cols-3" : "grid-cols-4"}`}>
         {tools.map((t) => (
           <Link
             key={t.icon}
