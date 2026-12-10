@@ -1,6 +1,6 @@
 import { PageLoader } from "@/components/ui/EatingLoader";
 import { getPlaceCovers } from "@/features/place/covers";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { BRAND_NAME, BrandSymbol, Wordmark } from "@/components/brand/Wordmark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listIntent } from "@/features/auth/paths";
@@ -90,6 +90,7 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
 
   return (
     <ListReactionProvider initial={reactions.mine}>
+      {!signedIn && <SignedOutBrandLine />}
       <header className="flex flex-col gap-1 px-5 pt-5 pb-4">
         {meta ? (
           <Link href={`/u/${meta.ownerId}`} className="self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
@@ -117,5 +118,16 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
       />
       {!signedIn && <PublicListSaveBar listId={listId} ownerNickname={list.ownerNickname} />}
     </ListReactionProvider>
+  );
+}
+
+// 링크로 받은 비회원에게 먹킷이 무엇인지 한 줄 — 누르는 곳 없이 (리스트에서 벗어나지 않게)
+function SignedOutBrandLine() {
+  return (
+    <div className="flex h-11 shrink-0 items-center gap-2 bg-surface pr-2 pl-4">
+      <BrandSymbol height={22} />
+      <b className="shrink-0 text-[15px] tracking-[-0.02em] text-ink">{BRAND_NAME}</b>
+      <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">아는 사람이 고른 맛집 리스트를 내 지도로 받아요</span>
+    </div>
   );
 }

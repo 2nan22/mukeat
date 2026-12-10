@@ -25,7 +25,11 @@ export function PublicListSaveBar({ listId, ownerNickname }: { listId: string; o
           리스트 저장
         </button>
       </div>
-      <span className="text-center text-caption text-muted">저장하면 {ownerNickname}님이 새로 담는 곳도 따라와요</span>
+      {/* 좁은 화면은 이름 없이 한 줄로 */}
+      <span className="text-center text-caption text-muted">
+        <span className="hidden min-[360px]:inline">저장하면 내 지도에 찍히고, {ownerNickname}님이 새로 담는 곳도 따라와요</span>
+        <span className="min-[360px]:hidden">저장하면 내 지도에 찍히고 새로 담는 곳도 따라와요</span>
+      </span>
       {intent && <LoginSheet title={LOGIN_TITLE[intent]} next={`/l/${listId}?intent=${intent}`} onClose={() => setIntent(null)} />}
     </div>
   );
