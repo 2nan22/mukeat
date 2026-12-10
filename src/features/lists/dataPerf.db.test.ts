@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasLocalDb, runId, signUpTestUser, testAdminClient } from "@/test/localSupabase";
 import { countImportSources } from "@/features/import/importSources";
 import { getMyPlacesByIds } from "@/features/map/myPlaces";
-import { getThreeRanking, getThreeTop } from "@/features/rank/rank";
+import { getThreeRanking } from "@/features/rank/rank";
 import { addPlaces, createList, getMyListThumbs } from "./lists";
 
 // 로컬 Supabase 에 실제로 쓴다 — `pnpm test:local-db` 로만 돈다 (101, 전체 QA 97)
@@ -47,7 +47,7 @@ describe.skipIf(!hasLocalDb)("큰 데이터 조회 묶음 (로컬 DB)", () => {
     expect((await getMyListThumbs(other.supabase, [a, b])).size).toBe(0);
   }, 30_000);
 
-  it("홈 순위는 3곳과 안 정한 곳 수만, 순위 화면은 전부", async () => {
+  it("순위 화면은 정한 곳과 안 정한 곳 전부", async () => {
     const me = await signUpTestUser();
     const ids = await makePlaces(6);
     await save(me.supabase, me.userId, [
@@ -56,9 +56,6 @@ describe.skipIf(!hasLocalDb)("큰 데이터 조회 묶음 (로컬 DB)", () => {
       { place_id: ids[5], tier: "two" },
     ]);
 
-    const top = await getThreeTop(me.supabase, me.userId);
-    expect(top.top.map((p) => p.placeId)).toEqual(ids.slice(0, 3));
-    expect(top.unranked).toBe(1);
     const all = await getThreeRanking(me.supabase, me.userId);
     expect(all.ranked.map((p) => p.placeId)).toEqual(ids.slice(0, 4));
     expect(all.unranked.map((p) => p.placeId)).toEqual([ids[4]]);

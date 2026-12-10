@@ -1,4 +1,3 @@
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import { chunks } from "@/lib/supabase/inChunks";
 import { createHash } from "node:crypto";
@@ -7,6 +6,7 @@ import { ImportError, type ImportedList, type PlaceSource, type PlaceSourceName 
 import type { ImportMode } from "./importMode";
 import { applyToSavedPlaces, saveImportedList } from "./saveImportedList";
 import { placeSourceFor } from "./sources";
+import { importSourcesWriter } from "./recordsWriter";
 import { noteVisibilityFromDb, noteVisibilityToDb, type NoteVisibility, type RatingVisibility } from "@/features/rating/rating";
 
 const NOTE_MAX = 300;
@@ -27,10 +27,7 @@ export function hashList(list: ImportedList): string {
   return createHash("sha256").update(JSON.stringify([list.name, list.memo, places])).digest("hex");
 }
 
-// 원본 기록은 서버만 쓴다 (150, 97 R12) — 사용자 키로 읽은 때 · 실패 횟수를 되돌려 새벽 몫을 차지하지 못하게. userId 는 부르는 쪽이 로그인으로 확인한 값
-export function importSourcesWriter(client: SupabaseClient): SupabaseClient {
-  return createSupabaseAdminClient() ?? client;
-}
+export { importSourcesWriter };
 
 // 가져올 때 · 새로 고칠 때 기록 남기기
 export async function recordImportSource(client: SupabaseClient, userId: string, list: ImportedList, mode: ImportMode, visibility?: RatingVisibility, noteVisibility?: NoteVisibility): Promise<{ error: { code?: string } | null }> {
@@ -134,7 +131,7 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
     // 별명만 바뀌면 원본 기록만 (별명은 원본 기록에서 읽는다, 68-7)
     if (now.memo === old.memo) {
       if ((now.alias ?? "") !== (old.alias ?? "")) {
-        wrote(await client.from("imported_items").update({ alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id }));
+        wrote(await importSourcesWriter(client).from("imported_items").update({ alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id }));
         // 새 별명도 이 리스트에 고른 메모 공개 범위로
         if (now.alias) changedPlaces.push(old.place_id);
       }
@@ -151,7 +148,7 @@ export async function refreshImport(client: SupabaseClient, userId: string, key:
     );
     memos += res.data?.length ?? 0;
     if (res.data?.length) changedPlaces.push(old.place_id);
-    wrote(await client.from("imported_items").update({ memo: now.memo, alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id }));
+    wrote(await importSourcesWriter(client).from("imported_items").update({ memo: now.memo, alias: now.alias ?? "" }).match({ ...where, source_place_id: old.source_place_id }));
   }
 
   // 바뀐 메모도 이 리스트에 고른 메모 공개 범위로 — 좁히기만 (DB 함수가 거름, 68-5)
