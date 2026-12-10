@@ -88,7 +88,7 @@ export async function removePlacesFromList(listId: string, placeIds: string[]): 
   return res.error ? res : { removed };
 }
 
-const Removed = z.array(z.object({ placeId: z.uuid(), addedAt: z.iso.datetime({ offset: true }) })).max(2000);
+const Removed = z.array(z.object({ placeId: z.uuid(), addedAt: z.iso.datetime({ offset: true }), news: z.boolean().optional() })).max(2000);
 
 export async function restorePlacesToList(listId: string, items: RemovedItem[]): Promise<Result> {
   const parsed = Removed.safeParse(items);
