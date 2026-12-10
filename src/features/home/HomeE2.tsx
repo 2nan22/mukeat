@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
-import { matchReasonText } from "@/features/people/peopleReason";
 import { parseTime } from "@/features/social/feedSeen";
-import type { TasteMatch } from "@/features/social/social";
 import type { HomeNotice, ToolTile } from "./homeMeetup";
 
 // 홈 위쪽 도구 · 알림 · 얼굴 줄 — 글자는 20 굵게 · 16 semibold · 13 보통 세 단만 (12px 없음)
@@ -104,29 +102,6 @@ export function PeopleRow({ people: news, now }: { people: FreshPerson[]; now: n
                 <Avatar name={r.ownerNickname} size={56} userId={r.ownerId} />
               </span>
               <span className="w-full truncate text-center text-meta text-ink">{r.ownerNickname}</span>
-            </Link>
-          </li>
-        );
-      })}
-      <FindPeople />
-    </ul>
-  );
-}
-
-// 팔로잉이 없을 때 — 같은 자리를 저장 · 평가가 겹치는 사람으로 (저장만 겹친 사람도, 이유는 matchReasonText)
-export function MatchRow({ matches }: { matches: TasteMatch[] }) {
-  return (
-    <ul aria-label="팔로우할 사람" className="relative flex gap-3 overflow-x-auto px-5 [scrollbar-width:none]">
-      {matches.slice(0, 10).map((m) => {
-        const why = matchReasonText(m);
-        return (
-          <li key={m.userId} className="shrink-0">
-            <Link href={`/u/${m.userId}`} title={why} className="flex w-16 flex-col items-center gap-1">
-              <span className="rounded-full border-2 border-line-strong p-[2px]">
-                <Avatar name={m.nickname} size={56} userId={m.userId} />
-              </span>
-              <span className="w-full truncate text-center text-meta text-ink">{m.nickname}</span>
-              <span className="sr-only">{why}</span>
             </Link>
           </li>
         );
