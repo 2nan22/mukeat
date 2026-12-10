@@ -10,7 +10,8 @@ import { SOURCE_LABEL } from "@/features/import/sources";
 import { TierSpoons } from "@/components/ui/TierIcon";
 import { ListThumb } from "@/components/ui/ListThumb";
 import { countMyTiers, getImportedLists, getMyListThumbs, getMyLists, VISIBILITY_LABEL } from "@/features/lists/lists";
-import { getMySavedLists } from "@/features/share/savedLists";
+import { getMyHiddenSavedLists, getMySavedLists } from "@/features/share/savedLists";
+import { SavedListRows } from "@/features/share/SavedListRows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MyCharacter } from "@/features/growth/MyCharacter";
@@ -40,11 +41,12 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (!userId) redirect(SIGNED_OUT_HOME);
-  const [tiers, lists, imported, saved] = await Promise.all([
+  const [tiers, lists, imported, saved, hidden] = await Promise.all([
     countMyTiers(supabase, userId),
     getMyLists(supabase, userId),
     getImportedLists(supabase, userId),
     getMySavedLists(supabase),
+    getMyHiddenSavedLists(supabase).catch(() => []),
   ]);
   const thumbs = await getMyListThumbs(supabase, lists.map((l) => l.id));
 
@@ -158,29 +160,8 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
           )}
         </section>
 
-        {/* 남의 리스트 — 공유 링크에서 '리스트 저장'. 주인이 새로 담은 곳은 표시 */}
-        <section className="flex flex-col">
-          <h2 className="mb-1 text-[16px] font-bold">저장한 리스트</h2>
-          {saved.map((l) => (
-            <Link key={l.id} href={`/l/${l.id}`} className="flex min-h-20 items-center gap-3.5 border-b border-line py-3 last:border-b-0">
-              <ListThumb photos={[]} cuisines={l.cuisines} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-body font-semibold">{l.name}</span>
-                <MetaLine items={[l.ownerNickname, `${l.count}곳`, updatedLabel(l.updatedAt)]} />
-                {l.newCount > 0 && (
-                  <span className="flex items-center gap-1 text-meta font-bold text-ink">
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
-                    새로 추가된 곳 {l.newCount}
-                  </span>
-                )}
-              </span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="shrink-0 text-subtle" aria-hidden="true">
-                <path d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
-          ))}
-          {saved.length === 0 && <p className="py-4 text-meta text-muted">공유받은 리스트에서 &lsquo;리스트 저장&rsquo;을 누르면 여기에 모여요.</p>}
-        </section>
+        {/* 남의 리스트 — 공유 링크에서 '리스트 저장'. 주인이 새로 담은 곳은 표시 · 지도에 보일지 (181) */}
+        <SavedListRows saved={saved} hidden={hidden} updated={Object.fromEntries(saved.map((l) => [l.id, updatedLabel(l.updatedAt)]))} />
           {imported.length > 0 && (
             <Link href="/import/sources" className="flex h-12 items-center justify-between border-t border-line text-body">
               <span className="text-muted">가져온 원본 {imported.length}개</span>

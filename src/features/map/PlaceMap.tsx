@@ -4,6 +4,9 @@ import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderBubble } from "@/components/ui/EatingLoader";
 import { tierIconSvg } from "@/components/ui/TierIcon";
+import { LIST_COLORS } from "@/domain/listColor";
+import { pinIconSvg, type PinIcon } from "@/domain/pinIcon";
+import { DEFAULT_PIN_STYLE, type PinStyle } from "@/domain/pinStyle";
 import type { Tier } from "@/domain/tier";
 
 // 카카오맵 JS SDK 에서 쓰는 만큼만 — 공식 타입 패키지가 없다
@@ -75,11 +78,23 @@ declare global {
   }
 }
 
-// color: 리스트로 보기 — 리스트 색 핀(등급 숫자는 그대로) · text 는 그 색 위 글자색 · null 은 어느 리스트에도 없음(흰 빈 핀)
-// tier null: 남의 리스트에서 주인 평가가 안 보이는 곳 — 흰 원 + 검정 점(평가 전 숟가락으로 읽히지 않게)
+// color: 리스트로 보기 — 리스트 색 핀(등급 숫자 또는 모양) · text 는 그 색 위 글자색 · null 은 어느 리스트에도 없음(흰 빈 핀)
+// tier null: 남의 리스트에서 주인 평가가 안 보이는 곳 — 흰 원 + 검정 점(평가 전 숟가락으로 읽히지 않게). color 가 있으면 리스트 색 점
+// icon: 리스트 핀 모양 (181-2) · saved: 저장한 남의 리스트 가게 — 흰 속 색 테두리, 넓게 보면 작은 점 · 묶지 않음 (181)
 // order: 코스 순서 번호(1부터) — 등급 대신 주황 번호 핀 (84)
 // kind meet: 약속 만날 곳 — 검정 원 깃발, label 은 읽어 주기용 · 누를 수 없음 (88-2)
-export type Pin = { id: string; lat: number; lng: number; tier: Tier | null; kind?: "found" | "meet"; label?: string; color?: { bg: string; text: string } | null; order?: number };
+export type Pin = {
+  id: string;
+  lat: number;
+  lng: number;
+  tier: Tier | null;
+  kind?: "found" | "meet";
+  label?: string;
+  color?: { bg: string; text: string } | null;
+  icon?: PinIcon | null;
+  saved?: boolean;
+  order?: number;
+};
 export type MyLocation = { lat: number; lng: number; accuracy: number };
 // 배열의 칸이 모두 같은 값(같은 참조)인지
 function same(a: unknown[] | undefined, b: unknown[]): boolean {
@@ -107,7 +122,7 @@ const CLUSTER_STYLE = {
   font: "700 13px/36px system-ui",
 };
 
-const PIN_STYLE: Record<Tier, { size: number; bg: string; ring: string; text: string; label: string; dot?: string; icon?: { color: string } }> = {
+const PIN_STYLE: Record<Tier, { size: number; bg: string; ring: string; text: string; label: string; icon?: { color: string } }> = {
   three: { size: 22, bg: "#b42330", ring: "#ffffff", text: "#ffffff", label: "3" },
   two: { size: 22, bg: "#e8590c", ring: "#ffffff", text: "#ffffff", label: "2" },
   one: { size: 22, bg: "#f5a524", ring: "#ffffff", text: "#3d2800", label: "1" },
@@ -117,6 +132,9 @@ const PIN_STYLE: Record<Tier, { size: number; bg: string; ring: string; text: st
   // 평가 전은 가장 많아 조금 작게 — 등급 핀이 먼저 보이게
   unrated: { size: 17, bg: "#ffffff", ring: "#5b5f69", text: "#5b5f69", label: "", icon: { color: "#5b5f69" } },
 };
+// 저장한 리스트 핀 — 테두리는 3px 아래로 줄이지 않는다(24px 핀에서 색이 안 읽힘, 181 검토)
+const SAVED_SIZE = 22;
+const SAVED_DOT = 10;
 
 // 지도 검색으로 찾은 가게 — 내 등급 핀과 헷갈리지 않는 검정 핀
 function foundElement(): HTMLElement {
@@ -143,6 +161,8 @@ function meetElement(label: string): HTMLElement {
 
 // 누를 수 없고 묶지 않는 핀 — 검색한 가게 · 만날 곳
 const isStatic = (p: Pin) => p.kind === "found" || p.kind === "meet";
+// 묶음 숫자는 내 장소만 — 저장한 리스트 핀은 따로 둔다 (181 Q3)
+const unclustered = (p: Pin) => isStatic(p) || Boolean(p.saved);
 
 const NUMBER: Partial<Record<Tier, string>> = { three: "3", two: "2", one: "1" };
 
@@ -160,27 +180,86 @@ function orderElement(order: number, selected: boolean, onClick: () => void, col
   return el;
 }
 
-function pinContent(p: Pin, selected: boolean, onClick: () => void): HTMLElement {
-  return p.order ? orderElement(p.order, selected, onClick, p.color) : pinElement(p.tier, selected, onClick, p.color);
+function pinContent(p: Pin, selected: boolean, onClick: () => void, style: PinStyle, wide: boolean): HTMLElement {
+  return p.order ? orderElement(p.order, selected, onClick, p.color) : pinElement(p, selected, onClick, style, wide);
 }
 
-function pinElement(tier: Tier | null, selected: boolean, onClick: () => void, color?: Pin["color"]): HTMLElement {
-  const s: { size: number; bg: string; ring: string; text: string; label: string; dot?: string; icon?: { color: string } } =
-    tier === null
-      ? { size: 18, bg: "#ffffff", ring: "#17181c", text: "#17181c", label: "", dot: "#17181c" }
-      : color === null
-        ? { size: 14, bg: "#ffffff", ring: "#8a8e96", text: "#5b5f69", label: "" }
-        : color
-          ? { size: 20, bg: color.bg, ring: "#ffffff", text: color.text, label: NUMBER[tier] ?? "", dot: NUMBER[tier] ? undefined : color.text }
-          : PIN_STYLE[tier];
-  const size = selected ? s.size + 8 : s.size;
+const dot = (size: number, color: string) => `<span style="width:${size}px;height:${size}px;border-radius:50%;background:${color}"></span>`;
+const circle = (size: number, bg: string, ring: string, ringW: number, text: string, inner: string, shadow = "0 2px 8px rgba(0,0,0,.25)") =>
+  `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${bg};border:${ringW}px solid ${ring};box-shadow:${shadow};color:${text};font:700 11px/1 system-ui">${inner}</span>`;
+
+// 핀 겉모습 문자열 — 같은 모양 · 고름 · 넓게 보기는 한 번 만들어 다시 쓴다(400 ~ 500개 그릴 때). 고르기 시트 미리보기도 이것
+const markupCache = new Map<string, string>();
+export function pinMarkup(p: Pick<Pin, "tier" | "color" | "icon" | "saved">, selected: boolean, style: PinStyle = DEFAULT_PIN_STYLE, wide = false): string {
+  const key = `${p.tier}|${p.color === null ? "none" : (p.color?.bg ?? "")}|${p.color?.text ?? ""}|${p.icon ?? ""}|${p.saved ? 1 : 0}|${selected ? 1 : 0}|${wide && p.saved ? 1 : 0}|${style.tier}|${style.wantColor}|${style.wantIcon}|${style.unratedIcon}`;
+  const hit = markupCache.get(key);
+  if (hit) return hit;
+  const html = buildMarkup(p, selected, style, wide);
+  markupCache.set(key, html);
+  return html;
+}
+
+function buildMarkup(p: Pick<Pin, "tier" | "color" | "icon" | "saved">, selected: boolean, style: PinStyle, wide: boolean): string {
+  const grow = selected ? 8 : 0;
+  const ringW = selected ? 3 : 2;
+  // 저장한 남의 리스트 — 아직 내 장소가 아님: 흰 속 · 색 테두리 · 색 모양 (넓게 보면 흰 테두리 두른 작은 점)
+  if (p.saved && p.color) {
+    const hex = p.color.bg;
+    if (wide && !selected) return circle(SAVED_DOT, "#ffffff", hex, 2.5, hex, "", "0 0 0 1.5px #ffffff,0 1px 3px rgba(0,0,0,.25)");
+    const size = SAVED_SIZE + grow;
+    return circle(size, "#ffffff", hex, 3, hex, p.icon ? pinIconSvg(p.icon, Math.round(size * 0.5), hex) : dot(6, hex), "0 2px 6px rgba(0,0,0,.22)");
+  }
+  // 리스트로 보기 — 리스트 색 위 모양, 모양이 없으면 등급 숫자(숟가락) 또는 점
+  if (p.color) {
+    const size = 20 + grow;
+    const num = p.tier ? NUMBER[p.tier] : undefined;
+    const inner = p.icon
+      ? pinIconSvg(p.icon, Math.round(size * 0.6), p.color.text)
+      : num
+        ? style.tier === "spoon" && p.tier ? tierIconSvg(p.tier, Math.round(size * 0.6), p.color.text) : num
+        : dot(Math.round(size / 3), p.color.text);
+    return circle(size, p.color.bg, "#ffffff", ringW, p.color.text, inner);
+  }
+  // 어느 리스트에도 없는 곳 — 흰 빈 핀
+  if (p.color === null) return circle(14 + grow, "#ffffff", "#8a8e96", ringW, "#5b5f69", "");
+  // 팔로잉의 리스트 가게 — 흰 원 + 검정 점
+  if (p.tier === null) return circle(18 + grow, "#ffffff", "#17181c", ringW, "#17181c", dot(Math.round((18 + grow) / 3), "#17181c"));
+  const tier = p.tier;
+  const base = PIN_STYLE[tier];
+  const size = base.size + grow;
+  // 가고 싶은 곳 · 평가 전은 설정의 색 · 모양 (181-2)
+  if (tier === "wantToGo" && (style.wantColor || style.wantIcon)) {
+    const hex = style.wantColor ? LIST_COLORS[style.wantColor].hex : null;
+    const fg = hex ? "#ffffff" : base.text;
+    const inner = style.wantIcon ? pinIconSvg(style.wantIcon, Math.round(size * 0.6), fg) : tierIconSvg(tier, Math.round(size * 0.55), fg);
+    return circle(size, hex ?? base.bg, hex ? "#ffffff" : base.ring, ringW, fg, inner);
+  }
   // 빈 원 핀(평가 전)은 커져도 눈에 덜 띄어 검정 테두리로
-  const ring = selected && tier === "unrated" ? "#17181c" : s.ring;
-  const el = document.createElement("button");
-  el.type = "button";
-  el.setAttribute("aria-label", "장소 선택");
-  el.style.cssText = "padding:0;border:0;background:none;cursor:pointer";
-  el.innerHTML = `<span style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;box-sizing:border-box;border-radius:50%;background:${s.bg};border:${selected ? 3 : 2}px solid ${ring};box-shadow:0 2px 8px rgba(0,0,0,.25);color:${s.text};font:700 11px/1 system-ui">${s.icon && tier ? tierIconSvg(tier, Math.round(size * (tier === "wantToGo" ? 0.55 : 0.6)), s.icon.color) : s.dot ? `<span style="width:${Math.round(size / 3)}px;height:${Math.round(size / 3)}px;border-radius:50%;background:${s.dot}"></span>` : s.label}</span>`;
+  const ring = selected && tier === "unrated" ? "#17181c" : base.ring;
+  if (tier === "unrated" && style.unratedIcon) return circle(size, base.bg, ring, ringW, base.text, pinIconSvg(style.unratedIcon, Math.round(size * 0.6), base.text));
+  const inner = base.icon
+    ? tierIconSvg(tier, Math.round(size * (tier === "wantToGo" ? 0.55 : 0.6)), base.icon.color)
+    : style.tier === "spoon"
+      ? tierIconSvg(tier, Math.round(size * 0.6), base.text)
+      : base.label;
+  return circle(size, base.bg, ring, ringW, base.text, inner);
+}
+
+// 같은 겉모습은 한 번 읽은 DOM 을 복사한다 — 핀마다 HTML 을 다시 읽지 않게
+const elementCache = new Map<string, HTMLButtonElement>();
+function pinElement(p: Pin, selected: boolean, onClick: () => void, style: PinStyle, wide: boolean): HTMLElement {
+  const html = pinMarkup(p, selected, style, wide);
+  const label = p.saved ? "저장한 리스트 장소 선택" : "장소 선택";
+  let proto = elementCache.get(label + html);
+  if (!proto) {
+    proto = document.createElement("button");
+    proto.type = "button";
+    proto.setAttribute("aria-label", label);
+    proto.style.cssText = "padding:0;border:0;background:none;cursor:pointer";
+    proto.innerHTML = html;
+    elementCache.set(label + html, proto);
+  }
+  const el = proto.cloneNode(true) as HTMLButtonElement;
   el.addEventListener("click", onClick);
   return el;
 }
@@ -190,11 +269,14 @@ const ME_COLOR = "#2f6fde";
 
 // 평가한 곳이 평가 전 · 가고 싶은 곳 핀에 묻히지 않게 등급 높은 순으로 위에
 const PIN_Z: Record<Tier, number> = { three: 400, two: 300, one: 250, notRecommended: 150, wantToGo: 120, unrated: 100 };
+// 저장한 리스트 핀은 내 핀 아래 — 내 핀이 남의 가게에 묻히지 않게 (181 Q3)
+const SAVED_Z = 90;
 function zOf(tier: Tier | null, selected: boolean): number {
   return selected ? 1000 : PIN_Z[tier ?? "unrated"];
 }
 // 코스 번호 핀은 등급 핀 위 · 앞 번호가 위 — 고르거나 강조해도 같은 규칙 (84 검토)
 function pinZ(p: Pin, selected: boolean): number {
+  if (p.saved && !selected) return SAVED_Z;
   return p.order ? 600 - p.order + (selected ? 50 : 0) : zOf(p.tier, selected);
 }
 
@@ -239,7 +321,10 @@ export function PlaceMap({
   route = null,
   approach = null,
   fitPins = null,
+  pinStyle = DEFAULT_PIN_STYLE,
 }: {
+  // 등급 핀 설정 — 내 지도에서만 (181-2)
+  pinStyle?: PinStyle;
   // 맞출 핀 — 없으면 pins 전체와 코스 길. 있으면 이 핀들만 (약속 지도: 코스와 다른 지역을 볼 때, 89)
   fitPins?: Pin[] | null;
   // 코스 길 [경도, 위도] — dashed 면 직선 어림(점선), 아니면 실제 걷는 길(실선) (84)
@@ -286,10 +371,13 @@ export function PlaceMap({
   const [failed, setFailed] = useState(false);
   // 마지막으로 지도에 반영한 값 — 다른 화면에 갔다 뒤로 돌아오면(화면이 숨었다 다시 보임) 효과가 다시 돌아도
   // 같은 값이면 지도를 옮기거나 핀을 다시 만들지 않는다 → 떠날 때의 위치 · 확대 그대로 (65)
-  const applied = useRef<{ pins?: Pin[]; cluster?: boolean; fit?: unknown[]; focus?: unknown; pick?: unknown[]; center?: unknown }>({});
+  const applied = useRef<{ pins?: Pin[]; cluster?: boolean; style?: PinStyle; fit?: unknown[]; focus?: unknown; pick?: unknown[]; center?: unknown }>({});
   // 첫 타일이 다 깔렸는지 — 그 전엔 빈 땅색 위에 로딩 (65)
   const [drawn, setDrawn] = useState(false);
   const onSelectRef = useRef(onSelect);
+  // 넓게 보는 중인지 — 저장한 리스트 핀을 작은 점으로 (181 Q3). 바뀔 때만 그 핀들 겉모습을 바꾼다
+  const wideRef = useRef(false);
+  const styleRef = useRef(pinStyle);
   const onMoveRef = useRef(onUserMove);
   const onViewRef = useRef(onViewChange);
   useEffect(() => {
@@ -308,6 +396,14 @@ export function PlaceMap({
       requestAnimationFrame(() => m0.relayout());
       window.kakao?.maps.event.addListener(m0, "dragstart", () => onMoveRef.current?.());
       window.kakao?.maps.event.addListener(m0, "tilesloaded", () => setDrawn(true));
+      window.kakao?.maps.event.addListener(m0, "zoom_changed", () => {
+        const wide = m0.getLevel() >= CLUSTER_LEVEL;
+        if (wide === wideRef.current) return;
+        wideRef.current = wide;
+        overlays.current.forEach(({ overlay, pin }) => {
+          if (pin.saved) overlay.setContent(pinContent(pin, pin.id === selectedRef.current, () => onSelectRef.current(pin.id), styleRef.current, wide));
+        });
+      });
       // 핀이 뜬 뒤에도 로딩이 핀을 오래 가리지 않게 — 타일이 늦어도 1.5초면 걷는다 (65 디자인 검토)
       setTimeout(() => setDrawn(true), 1500);
       window.kakao?.maps.event.addListener(m0, "idle", () => {
@@ -319,9 +415,12 @@ export function PlaceMap({
       });
     }
     const m = map.current;
-    if (applied.current.pins === pins && applied.current.cluster === cluster) return;
+    if (applied.current.pins === pins && applied.current.cluster === cluster && applied.current.style === pinStyle) return;
     applied.current.pins = pins;
     applied.current.cluster = cluster;
+    applied.current.style = pinStyle;
+    styleRef.current = pinStyle;
+    wideRef.current = m.getLevel() >= CLUSTER_LEVEL;
     clusterer.current?.clear();
     overlays.current.forEach(({ overlay }) => overlay.setMap(null));
     const useCluster = cluster && Boolean(maps.MarkerClusterer);
@@ -342,8 +441,8 @@ export function PlaceMap({
       const selected = p.id === selectedRef.current || p.id === highlightRef.current;
       const overlay = new maps.CustomOverlay({
         position: new maps.LatLng(p.lat, p.lng),
-        content: p.kind === "found" ? foundElement() : p.kind === "meet" ? meetElement(p.label ?? "") : pinContent(p, selected, () => onSelectRef.current(p.id)),
-        map: useCluster && !isStatic(p) ? undefined : m,
+        content: p.kind === "found" ? foundElement() : p.kind === "meet" ? meetElement(p.label ?? "") : pinContent(p, selected, () => onSelectRef.current(p.id), pinStyle, wideRef.current),
+        map: useCluster && !unclustered(p) ? undefined : m,
         xAnchor: 0.5,
         yAnchor: 0.5,
         zIndex: p.kind === "found" ? 1000 : p.kind === "meet" ? 900 : pinZ(p, selected),
@@ -352,8 +451,8 @@ export function PlaceMap({
       next.set(p.id, { overlay, pin: p });
     }
     overlays.current = next;
-    if (useCluster) clusterer.current?.addMarkers([...next.values()].filter((v) => !isStatic(v.pin)).map((v) => v.overlay));
-  }, [ready, pins, cluster]);
+    if (useCluster) clusterer.current?.addMarkers([...next.values()].filter((v) => !unclustered(v.pin)).map((v) => v.overlay));
+  }, [ready, pins, cluster, pinStyle]);
 
   // 코스 길 — 바뀔 때만 다시 긋는다. 핀 아래에 깔리게 (Polyline 은 오버레이보다 아래 층)
   useEffect(() => {
@@ -397,7 +496,7 @@ export function PlaceMap({
       const hit = id ? overlays.current.get(id) : undefined;
       if (!hit || isStatic(hit.pin)) continue;
       const on = id === selectedId;
-      hit.overlay.setContent(pinContent(hit.pin, on, () => onSelectRef.current(hit.pin.id)));
+      hit.overlay.setContent(pinContent(hit.pin, on, () => onSelectRef.current(hit.pin.id), styleRef.current, wideRef.current));
       hit.overlay.setZIndex(pinZ(hit.pin, on));
     }
   }, [ready, selectedId]);
@@ -411,7 +510,7 @@ export function PlaceMap({
       const hit = id ? overlays.current.get(id) : undefined;
       if (!hit || isStatic(hit.pin) || id === selectedRef.current) continue;
       const on = id === highlightId;
-      hit.overlay.setContent(pinContent(hit.pin, on, () => onSelectRef.current(hit.pin.id)));
+      hit.overlay.setContent(pinContent(hit.pin, on, () => onSelectRef.current(hit.pin.id), styleRef.current, wideRef.current));
       hit.overlay.setZIndex(pinZ(hit.pin, on));
     }
   }, [ready, highlightId]);

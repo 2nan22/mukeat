@@ -1,6 +1,7 @@
 "use server";
 
 import { isListColor } from "@/domain/listColor";
+import { isPinIcon } from "@/domain/pinIcon";
 import { redirect, RedirectType } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -45,7 +46,10 @@ export async function createListWithPlaces(_prev: ListFormState, formData: FormD
   const { supabase, userId } = await requireUser();
   let listId: string;
   try {
-    listId = await createList(supabase, userId, parsed.data);
+    // 지도 핀 — 안 바꿨으면 색은 DB 가 안 쓴 색으로 · 모양 없음 (181-2 Q6)
+    const color = formData.get("color");
+    const icon = formData.get("icon");
+    listId = await createList(supabase, userId, { ...parsed.data, color: isListColor(color) ? color : null, icon: isPinIcon(icon) ? icon : null });
     await addPlaces(supabase, userId, listId, placeIds.data);
   } catch {
     return { error: FAILED };
@@ -67,9 +71,12 @@ export async function setListVisibility(listId: string, visibility: string): Pro
   return run(listId, (s, u) => updateList(s, u, listId, { visibility: v.data }));
 }
 
-export async function setListColor(listId: string, color: string): Promise<Result> {
-  if (!isListColor(color)) return { error: FAILED };
-  return run(listId, (s, u) => updateList(s, u, listId, { color }));
+// 지도 핀 — 색 · 모양 (모양 null 은 모양 없음: 숫자 · 점)
+export async function setListPin(listId: string, color: string, icon: string | null): Promise<Result> {
+  if (!isListColor(color) || (icon !== null && !isPinIcon(icon))) return { error: FAILED };
+  const res = await run(listId, (s, u) => updateList(s, u, listId, { color, icon }));
+  if (!res.error) revalidatePath("/map");
+  return res;
 }
 
 export async function addPlacesToList(listId: string, placeIds: string[]): Promise<Result> {

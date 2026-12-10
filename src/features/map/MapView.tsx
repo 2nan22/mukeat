@@ -11,7 +11,7 @@ import { honor } from "@/domain/honor";
 import { regionOf } from "@/domain/region";
 import { TierIcon } from "@/components/ui/TierIcon";
 import { TIER_LABEL, type Tier } from "@/domain/tier";
-import { LIST_COLORS } from "@/domain/listColor";
+import { LIST_COLORS, type ListColor } from "@/domain/listColor";
 import type { MapList } from "@/features/lists/lists";
 import { SOURCE_LABEL } from "@/features/import/sourceLinks";
 import { SourceMark } from "@/components/brand/BrandLogo";
@@ -29,6 +29,12 @@ import { MapAppLink } from "@/components/ui/MapAppLink";
 import { navStart } from "@/lib/nav/navStart";
 import { Toast } from "@/components/ui/Toast";
 import { ListPickSheet } from "@/features/place/ListPickSheet";
+import { DEFAULT_PIN_STYLE, type PinStyle } from "@/domain/pinStyle";
+import type { PinIcon } from "@/domain/pinIcon";
+import { addToWantToGo, setSavedListPin, setSavedListsOnMap } from "@/features/share/actions";
+import { PinPickSheet } from "./PinPickSheet";
+import { SavedListsSheet } from "./SavedListsSheet";
+import type { SavedMapList } from "./savedOnMap";
 
 const TIER_FILTERS: Tier[] = ["three", "two", "one", "notRecommended", "wantToGo", "unrated"];
 // 팔로잉 지도는 평가한 곳만이라 평가 등급만
@@ -122,7 +128,17 @@ export function MapView({
   view = "mine",
   following = 0,
   lists = [],
+  saved = [],
+  savedPlaces = [],
+  onlySaved = false,
+  pinStyle = DEFAULT_PIN_STYLE,
 }: {
+  // 저장한 남의 리스트 · 그 가게(내 장소가 아닌 곳 포함) — 리스트 보기에서 테두리 핀 (181)
+  saved?: SavedMapList[];
+  savedPlaces?: MapPlace[];
+  // 저장한 리스트 하나만 보기(/map?saved=) — 그 리스트 가게를 목록에도 (기억한 보기 기준은 그대로)
+  onlySaved?: boolean;
+  pinStyle?: PinStyle;
   places: MapPlace[];
   initialTiers?: Tier[];
   // 마지막 자리를 읽고 쓸지 — 리스트 하나만 볼 때는 그 리스트에 맞춰 열고 내 지도 자리도 덮지 않는다 (96-4 QA)
@@ -133,10 +149,54 @@ export function MapView({
   lists?: MapList[];
 }) {
   const isFollowing = view === "following";
+  const router = useRouter();
   // 핀 색 기준 — 등급(기본) · 리스트. 고른 기준은 이 기기에 기억
-  const canByList = !isFollowing && lists.length > 0;
-  const byList = useSyncExternalStore(subscribeByList, () => canByList && readByList(), () => false);
+  // 내 리스트가 없어도 저장한 리스트가 있으면 리스트 보기 (181) · 저장한 리스트 하나만 볼 때는 전환 없음
+  const canByList = !isFollowing && !onlySaved && (lists.length > 0 || saved.length > 0);
+  const rememberedByList = useSyncExternalStore(subscribeByList, () => canByList && readByList(), () => false);
+  const byList = onlySaved || rememberedByList;
   const [pickedLists, setPickedLists] = useState<string[]>([]);
+  // 저장한 리스트 켜고 끄기 · 핀은 바로 바꿔 보이고 서버에 저장 — 새 값이 오면 그것으로
+  const [savedLists, setSavedLists] = useState(saved);
+  const [savedFrom, setSavedFrom] = useState(saved);
+  if (savedFrom !== saved) {
+    setSavedFrom(saved);
+    setSavedLists(saved);
+  }
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [pinEdit, setPinEdit] = useState<SavedMapList | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const savedOn = useMemo(() => savedLists.filter((l) => onlySaved || l.onMap), [savedLists, onlySaved]);
+  // 장소마다 담긴 (켜 둔) 저장한 리스트 — 최근에 담은 순
+  const savedOfPlace = useMemo(() => {
+    const m = new Map<string, { list: SavedMapList; addedAt: string }[]>();
+    for (const l of savedOn) for (const it of l.items) m.set(it.placeId, [...(m.get(it.placeId) ?? []), { list: l, addedAt: it.addedAt }]);
+    for (const v of m.values()) v.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    return m;
+  }, [savedOn]);
+  function toggleSaved(ids: string[], on: boolean) {
+    const before = savedLists;
+    setSavedLists((ls) => ls.map((l) => (ids.includes(l.id) ? { ...l, onMap: on } : l)));
+    void setSavedListsOnMap(ids, on).then((res) => {
+      if (!res.error) return;
+      setSavedLists(before);
+      setSavedNotice(res.error);
+    });
+  }
+  function pickSavedPin(l: SavedMapList, next: { color: ListColor | null; icon: PinIcon | null }) {
+    const color = next.color ?? l.color;
+    const iconChanged = next.icon !== l.icon;
+    const iconMine = l.iconMine || iconChanged;
+    const nextList = { ...l, color, colorMine: true, icon: next.icon, iconMine };
+    const before = savedLists;
+    setSavedLists((ls) => ls.map((x) => (x.id === l.id ? nextList : x)));
+    setPinEdit(nextList);
+    void setSavedListPin(l.id, { color, icon: iconMine ? (next.icon ?? "none") : null }).then((res) => {
+      if (!res.error) return;
+      setSavedLists(before);
+      setSavedNotice(res.error);
+    });
+  }
   // 장소마다 담긴 리스트 — 최근에 담은 순
   const listsOfPlace = useMemo(() => {
     const m = new Map<string, { id: string; addedRank: number }[]>();
@@ -397,13 +457,25 @@ export function MapView({
     const top = [...mine].sort((a, b) => a.addedRank - b.addedRank)[0];
     return top ? { list: listById.get(top.id)!, more: mine.length - 1 } : null;
   }
-  function pinColor(placeId: string): { bg: string; text: string } | undefined {
+  // 내 리스트에 없고 저장한 리스트에만 있는 내 장소는 그 리스트 색으로 꽉 찬 핀 (내 장소라서)
+  function pinOf(placeId: string): { color: { bg: string; text: string }; icon: PinIcon | null } | undefined {
     const t = topList(placeId);
-    if (!t) return undefined;
-    const c = LIST_COLORS[t.list.color];
-    return { bg: c.hex, text: c.text };
+    const s = t || pickedLists.length > 0 ? undefined : savedOfPlace.get(placeId)?.[0]?.list;
+    const key = t?.list.color ?? s?.color;
+    if (!key) return undefined;
+    const c = LIST_COLORS[key];
+    return { color: { bg: c.hex, text: c.text }, icon: (t ? t.list.icon : s?.icon) ?? null };
   }
-  const shown = useMemo(
+  // 저장한 리스트에만 있는 곳(내 장소 아님) — 리스트 보기 · 내 리스트를 고르지 않았을 때만, 묶지 않는 테두리 핀
+  const myIds = useMemo(() => new Set(allPlaces.map((p) => p.placeId)), [allPlaces]);
+  const savedShown = useMemo(
+    () =>
+      byList && pickedLists.length === 0 && !isFollowing
+        ? savedPlaces.filter((p) => !myIds.has(p.placeId) && savedOfPlace.has(p.placeId) && (cuisines.length === 0 || cuisines.includes(p.cuisine)))
+        : [],
+    [byList, pickedLists, isFollowing, savedPlaces, myIds, savedOfPlace, cuisines],
+  );
+  const shownMine = useMemo(
     () =>
       places.filter(
         (p) =>
@@ -412,13 +484,22 @@ export function MapView({
       ),
     [places, tiers, cuisines, byList, pickedLists, listsOfPlace],
   );
+  // 저장한 리스트 하나만 볼 때는 그 리스트 가게가 목록 · 카드에도
+  const shown = useMemo(() => (onlySaved ? [...shownMine, ...savedShown] : shownMine), [onlySaved, shownMine, savedShown]);
   const pins = useMemo(
     () => [
-      ...shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: isListOnly(p) ? null : p.tier, color: byList ? (pinColor(p.placeId) ?? null) : undefined })),
+      ...shownMine.map((p) => {
+        const pin = byList ? pinOf(p.placeId) : undefined;
+        return { id: p.placeId, lat: p.lat, lng: p.lng, tier: isListOnly(p) ? null : p.tier, color: byList ? (pin?.color ?? null) : undefined, icon: pin?.icon };
+      }),
+      ...savedShown.map((p) => {
+        const l = savedOfPlace.get(p.placeId)![0].list;
+        return { id: p.placeId, lat: p.lat, lng: p.lng, tier: null, saved: true, color: { bg: LIST_COLORS[l.color].hex, text: "#ffffff" }, icon: l.icon };
+      }),
       ...(found ? [{ id: FOUND_PIN, lat: found.lat, lng: found.lng, tier: "unrated" as const, kind: "found" as const }] : []),
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinColor 는 byList · pickedLists · listsOfPlace 로 정해진다
-    [shown, found, byList, pickedLists, listsOfPlace],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinOf 는 byList · pickedLists · listsOfPlace · savedOfPlace 로 정해진다
+    [shownMine, savedShown, found, byList, pickedLists, listsOfPlace, savedOfPlace],
   );
   // 보이는 지도 안의 내 장소 · 보이는 가운데에서 가까운 순
   // 위 검색창 · 칩, 아래 접힌 시트에 가려진 줄은 뺀다
@@ -436,6 +517,12 @@ export function MapView({
       .sort((a, b) => meters(a, center) - meters(b, center))
       .map((p) => ({ ...p, meters: me ? meters(p, me) : null }));
   }, [shown, viewport, me]);
+  // 머리줄 '저장한 리스트 N곳' — 핀으로만 보이는 곳 수 (목록에는 넣지 않음)
+  const savedInView = useMemo(() => {
+    if (onlySaved || !viewport || savedShown.length === 0) return 0;
+    const { south, west, north, east } = viewport;
+    return savedShown.filter((p) => p.lat >= south && p.lat <= north && p.lng >= west && p.lng <= east).length;
+  }, [onlySaved, viewport, savedShown]);
   // 펼친 목록도 화면 안 · 가까운 순 (지도가 아직 안 떴으면 전체)
   // 접힌 동안엔 줄을 그리지 않는다 — 넓게 보면 안 보이는 1000줄을 지도를 움직일 때마다 다시 그리던 것 (69, 97 R26). 접힌 카드는 PeekCards 가 따로 그린다
   const listed: MapPlace[] = !listOpen ? [] : viewport ? inView : shown;
@@ -454,13 +541,14 @@ export function MapView({
     return () => clearTimeout(t);
   }, [coverKey]);
   const presentCuisines = CUISINE_ORDER.filter((c) => places.some((p) => p.cuisine === c));
-  const selected = shown.find((p) => p.placeId === selectedId) ?? null;
+  const selected = shown.find((p) => p.placeId === selectedId) ?? savedShown.find((p) => p.placeId === selectedId) ?? null;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="absolute inset-0">
         <PlaceMap
           pins={pins}
+          pinStyle={pinStyle}
           selectedId={selected?.placeId ?? (found ? FOUND_PIN : null)}
           highlightId={snap === "peek" && !selected && !found ? peekId : null}
           onSelect={(id) => (id === FOUND_PIN ? undefined : (setFound(null), setSelectedId(id)))}
@@ -537,11 +625,32 @@ export function MapView({
               <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 self-center bg-line-strong" />
             </>
           )}
-          {byList ? (
+          {onlySaved ? (
+            <>
+              <Chip pressed={false} onClick={() => router.replace("/map")}>
+                전체
+              </Chip>
+              {savedLists.map((l) => (
+                <Chip key={l.id} pressed onClick={() => router.replace("/map")}>
+                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-white ring-2 ring-inset" style={{ ["--tw-ring-color" as string]: LIST_COLORS[l.color].hex }} />
+                  <span className="max-w-[12rem] truncate">{`${honor(l.ownerNickname)} ${l.name}`}</span>
+                </Chip>
+              ))}
+            </>
+          ) : byList ? (
             <>
               <Chip pressed={pickedLists.length === 0} onClick={() => setPickedLists([])}>
                 전체
               </Chip>
+              {savedLists.length > 0 && (
+                <Chip pressed={false} onClick={() => setSavedOpen(true)} haspopup>
+                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-white ring-2 ring-ink ring-inset" />
+                  저장한 리스트 {savedOn.length}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </Chip>
+              )}
               {lists.map((l) => (
                 <Chip key={l.id} pressed={pickedLists.includes(l.id)} onClick={() => setPickedLists(toggle(pickedLists, l.id))}>
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full ring-1 ring-white" style={{ background: LIST_COLORS[l.color].hex }} />
@@ -677,6 +786,24 @@ export function MapView({
         </div>
       )}
 
+      {savedOpen && !pinEdit && (
+        <SavedListsSheet lists={savedLists} onToggle={toggleSaved} onEditPin={setPinEdit} onClose={() => setSavedOpen(false)} />
+      )}
+      {pinEdit && (
+        <PinPickSheet
+          kind="saved"
+          title="지도 핀"
+          subtitle={`${honor(pinEdit.ownerNickname)} 리스트 ${pinEdit.name}`}
+          color={pinEdit.color}
+          icon={pinEdit.icon}
+          iconNote={!pinEdit.iconMine && pinEdit.ownerIcon ? `${honor(pinEdit.ownerNickname)} 모양을 따라가요` : null}
+          footNote={!pinEdit.iconMine ? `다른 모양을 고르면 ${honor(pinEdit.ownerNickname)}이 바꿔도 그대로예요. 내 지도에서만 바뀌어요` : "고르면 내 지도에서만 바로 바뀌어요"}
+          onPick={(next) => pickSavedPin(pinEdit, next)}
+          onClose={() => setPinEdit(null)}
+        />
+      )}
+      {savedNotice && <Toast message={savedNotice} place="top" duration={2500} onClose={() => setSavedNotice(null)} />}
+
       <div className="flex-1" />
 
       <section ref={sheetRef} className={`relative z-10 rounded-t-2xl bg-white px-5 shadow-sheet ${snap === "peek" && !selected && !found ? "pb-3" : "pb-5"}`}>
@@ -725,7 +852,13 @@ export function MapView({
           </div>
         ) : selected ? (
           <PullCard placeId={selected.placeId} onClose={() => setSelectedId(null)}>
-            {isFollowing ? <FollowingCard place={selected} onClose={() => setSelectedId(null)} /> : <PlaceCard place={selected} onClose={() => setSelectedId(null)} />}
+            {isFollowing ? (
+              <FollowingCard place={selected} onClose={() => setSelectedId(null)} />
+            ) : selected.savedOnly ? (
+              <SavedPlaceCard place={selected} from={savedOfPlace.get(selected.placeId)?.[0]?.list ?? null} onClose={() => setSelectedId(null)} />
+            ) : (
+              <PlaceCard place={selected} alsoIn={savedOfPlace.get(selected.placeId)?.[0]?.list ?? null} onClose={() => setSelectedId(null)} />
+            )}
           </PullCard>
         ) : found ? (
           <div className="pt-4">
@@ -748,8 +881,11 @@ export function MapView({
                 <span aria-hidden="true" className="h-1 w-9 rounded-full bg-line-strong" />
               </button>
               <div className="flex items-center justify-between">
-                <span className="text-body font-bold">
-                  {!viewport ? `${shown.length}곳` : inView.length ? (isFollowing ? `${whoseLabel} 고른 곳 ${inView.length}곳` : `이 화면에 ${inView.length}곳`) : isFollowing ? "이 화면에 팔로잉이 고른 곳이 없어요" : "이 화면에 저장한 곳이 없어요"}
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0 text-body font-bold">
+                    {!viewport ? `${shown.length}곳` : inView.length ? (isFollowing ? `${whoseLabel} 고른 곳 ${inView.length}곳` : `이 화면에 ${inView.length}곳`) : isFollowing ? "이 화면에 팔로잉이 고른 곳이 없어요" : savedInView ? "이 화면에 내 장소가 없어요" : "이 화면에 저장한 곳이 없어요"}
+                  </span>
+                  {savedInView > 0 && <span className="truncate text-meta text-muted">저장한 리스트 {savedInView}곳</span>}
                 </span>
                 <button type="button" onClick={() => setSnap(snap === "peek" ? "half" : "peek")} aria-expanded={listOpen} className="h-btn-m text-meta text-ink-2">
                   {listOpen ? "목록 닫기" : "목록 보기"}
@@ -759,7 +895,7 @@ export function MapView({
             {snap === "peek" &&
               viewport &&
               (inView.length > 0 ? (
-                <PeekCards places={inView} covers={covers} onPick={(id) => (setFound(null), setSelectedId(id))} onMore={() => setSnap("half")} onFocus={setPeekId} onSwipe={onSwipe} listOf={byList ? (id) => { const t = topList(id); return t ? { name: t.list.name, hex: LIST_COLORS[t.list.color].hex, more: t.more } : null; } : undefined} />
+                <PeekCards places={inView} covers={covers} onPick={(id) => (setFound(null), setSelectedId(id))} onMore={() => setSnap("half")} onFocus={setPeekId} onSwipe={onSwipe} listOf={byList ? (id) => { const t = topList(id); const sv = savedOfPlace.get(id); return t ? { name: t.list.name, hex: LIST_COLORS[t.list.color].hex, more: t.more } : sv ? { name: `${honor(sv[0].list.ownerNickname)} ${sv[0].list.name}`, hex: LIST_COLORS[sv[0].list.color].hex, more: sv.length - 1 } : null; } : undefined} />
               ) : (
                 <EmptyHere filtered={filtered} onReset={resetFilters} none={!isFollowing && places.length === 0} />
               ))}
@@ -785,7 +921,7 @@ export function MapView({
                       <span className="truncate text-body font-semibold">{p.name}</span>
                       <MetaLine items={[isFollowing && followingLine(p), ...placeMeta(p)]} />
                     </span>
-                    {p.raters && p.raters.length > 1 ? <span className="shrink-0 text-meta text-muted">{p.raters.length}명 평가</span> : isListOnly(p) ? <span className="shrink-0 text-meta text-muted">리스트</span> : <TierBadge tier={p.tier} />}
+                    {p.raters && p.raters.length > 1 ? <span className="shrink-0 text-meta text-muted">{p.raters.length}명 평가</span> : isListOnly(p) || p.savedOnly ? <span className="shrink-0 text-meta text-muted">리스트</span> : <TierBadge tier={p.tier} />}
                   </button>
                 </li>
               ))}
@@ -934,7 +1070,8 @@ function FoundCard({ hit, onClose }: { hit: NewPlaceHit; onClose: () => void }) 
   );
 }
 
-function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void }) {
+// alsoIn: 이 곳을 담은 저장한 리스트 — 내 장소 카드에 한 줄만 (181 6절)
+function PlaceCard({ place, alsoIn = null, onClose }: { place: MapPlace; alsoIn?: SavedMapList | null; onClose: () => void }) {
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   return (
@@ -949,6 +1086,7 @@ function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void })
           </span>
           <MetaLine items={placeMeta(place)} />
           {!place.available && <span className="text-meta font-semibold text-danger">지도에 정보 없음</span>}
+          {alsoIn && <SavedFromLine list={alsoIn} also />}
         </div>
         <button type="button" onClick={onClose} aria-label="닫기" className="-mr-2 flex size-11 shrink-0 items-center justify-center text-muted">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
@@ -972,6 +1110,64 @@ function PlaceCard({ place, onClose }: { place: MapPlace; onClose: () => void })
           {SOURCE_LABEL[place.links[0].source]} 지도에서 보기
         </MapAppLink>
       )}
+      {picking && <ListPickSheet placeId={place.placeId} placeName={place.name} onClose={() => setPicking(false)} onDone={(m) => (setPicking(false), setNotice(m))} />}
+      {notice && <Toast message={notice} place="top" duration={2500} onClose={() => setNotice(null)} />}
+    </div>
+  );
+}
+
+// 저장한 리스트에서 온 줄 — '○○님 리스트 이름' (내 장소면 '…에도 있어요')
+function SavedFromLine({ list, also = false }: { list: SavedMapList; also?: boolean }) {
+  return (
+    <Link href={`/l/${list.id}`} className="flex min-h-6 min-w-0 items-center gap-1.5 text-meta text-ink-2">
+      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-white ring-2 ring-inset" style={{ ["--tw-ring-color" as string]: LIST_COLORS[list.color].hex }} />
+      <span className="shrink-0">{honor(list.ownerNickname)} 리스트</span>
+      <span className="min-w-0 truncate font-semibold">{list.name}</span>
+      {also && <span className="shrink-0">에도 있어요</span>}
+    </Link>
+  );
+}
+
+// 저장한 리스트에만 있는 곳 — 아직 내 장소가 아님. 주 행동은 가고 싶은 곳으로 저장 (181 6절)
+function SavedPlaceCard({ place, from, onClose }: { place: MapPlace; from: SavedMapList | null; onClose: () => void }) {
+  const router = useRouter();
+  const [picking, setPicking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  function save() {
+    if (!from) return;
+    start(async () => {
+      const res = await addToWantToGo(from.id, [place.placeId]);
+      setNotice(res.error ?? "가고 싶은 곳으로 저장했어요");
+      if (!res.error) router.refresh();
+    });
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link href={`/p/${place.placeId}`} className="truncate text-section font-bold underline-offset-[3px] hover:underline">
+            {place.name}
+          </Link>
+          <MetaLine items={placeMeta(place)} />
+          {!place.available && <span className="text-meta font-semibold text-danger">지도에 정보 없음</span>}
+          {from && <SavedFromLine list={from} />}
+        </div>
+        <button type="button" onClick={onClose} aria-label="닫기" className="-mr-2 flex size-11 shrink-0 items-center justify-center text-muted">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <div className="grid grid-cols-[1fr_auto] gap-2 pt-2">
+        <button type="button" disabled={pending || !from} onClick={save} className="flex h-btn-m items-center justify-center rounded-btn-m bg-brand text-body font-bold text-white raised-brand disabled:opacity-60">
+          가고 싶은 곳으로 저장
+        </button>
+        <button type="button" onClick={() => setPicking(true)} className="flex h-btn-m items-center justify-center rounded-btn-m bg-surface px-4 text-body font-semibold text-ink">
+          <span className="max-[359px]:hidden">리스트에 담기</span>
+          <span className="hidden max-[359px]:inline">담기</span>
+        </button>
+      </div>
       {picking && <ListPickSheet placeId={place.placeId} placeName={place.name} onClose={() => setPicking(false)} onDone={(m) => (setPicking(false), setNotice(m))} />}
       {notice && <Toast message={notice} place="top" duration={2500} onClose={() => setNotice(null)} />}
     </div>
@@ -1056,9 +1252,9 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
+function Chip({ pressed, onClick, children, haspopup = false }: { pressed: boolean; onClick: () => void; children: React.ReactNode; haspopup?: boolean }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} className="flex h-11 shrink-0 items-center">
+    <button type="button" aria-pressed={haspopup ? undefined : pressed} aria-haspopup={haspopup ? "dialog" : undefined} onClick={onClick} className="flex h-11 shrink-0 items-center">
       <span
         className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-meta whitespace-nowrap shadow-float ${
           pressed ? "bg-ink font-bold text-white" : "bg-white text-ink"
