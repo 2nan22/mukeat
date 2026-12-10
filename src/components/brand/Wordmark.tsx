@@ -6,7 +6,7 @@ export const BRAND_NAME_EN = "MUKEAT";
 // 태그라인 — 실행 화면 · 시작 화면 · 미리보기 카드 · 결산 이미지 (121, 사용자 결정 2026-12-02 · 상용 레퍼런스 뒤 1번 안)
 export const TAGLINE = { ko: "같이 채우는 음식 버킷리스트", en: "EAT THE LIST." } as const;
 // 한 줄 소개 — 미리보기 설명 · 홈 화면 앱 설명
-export const ONE_LINER = "광고도 별점 평균도 없이, 먹고 싶던 곳과 먹어 본 곳을 아는 사람과 나눠요";
+export const ONE_LINER = "아는 사람이 고른 맛집 리스트를 받아 내 지도에 채워요";
 // 검색 결과 — 제목은 '이름 | 태그라인', 설명은 무엇을 할 수 있는지 (138, 캐치테이블 · 테이블링 · 당근 틀)
 export const SEARCH_TITLE = `${BRAND_NAME} | ${TAGLINE.ko}`;
 export const SEARCH_DESCRIPTION = "네이버 지도, 카카오맵에 저장한 맛집을 링크 하나로 지도에 모아요. 가게 점수 대신 아는 사람이 몇 숟가락 줬는지 봐요. 광고는 없어요.";
