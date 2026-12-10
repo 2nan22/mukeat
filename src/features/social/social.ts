@@ -51,18 +51,24 @@ export async function unfollow(supabase: SupabaseClient, me: string, target: str
   if (error) throw new SocialError("unfollow", error.code);
 }
 
-export async function getPerson(supabase: SupabaseClient, id: string): Promise<Person | null> {
+// 사람 · 팔로우는 사람 단위 함수로 읽는다 — 비회원은 profiles · follows 를 직접 못 읽는다 (178, 결정 Q8)
+// 나를 차단한 사람은 줄이 오지 않는다(profiles 정책과 같은 기준)
+async function getPersonRow(supabase: SupabaseClient, id: string): Promise<{ id: string; nickname: string; bio: string } | null> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const { data } = await supabase.from("profiles").select("id, nickname").eq("id", id).maybeSingle();
-  return data ? { id: data.id as string, nickname: data.nickname as string } : null;
+  const { data } = await supabase.rpc("people_public", { p_ids: [id] });
+  const row = (data as { id: string; nickname: string; bio: string | null }[] | null)?.[0];
+  return row ? { id: row.id, nickname: row.nickname, bio: row.bio ?? "" } : null;
+}
+
+export async function getPerson(supabase: SupabaseClient, id: string): Promise<Person | null> {
+  const row = await getPersonRow(supabase, id);
+  return row ? { id: row.id, nickname: row.nickname } : null;
 }
 
 export async function getFollowCounts(supabase: SupabaseClient, id: string): Promise<{ followers: number; following: number }> {
-  const [a, b] = await Promise.all([
-    supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", id),
-    supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", id),
-  ]);
-  return { followers: a.count ?? 0, following: b.count ?? 0 };
+  const { data } = await supabase.rpc("follow_counts", { p_user: id });
+  const row = (data as { followers: number; following: number }[] | null)?.[0];
+  return { followers: row?.followers ?? 0, following: row?.following ?? 0 };
 }
 
 export async function isFollowing(supabase: SupabaseClient, me: string, target: string): Promise<boolean> {
@@ -210,8 +216,7 @@ export async function getProfileLists(supabase: SupabaseClient, owner: string): 
 }
 
 export async function getBio(supabase: SupabaseClient, id: string): Promise<string> {
-  const { data } = await supabase.from("profiles").select("bio").eq("id", id).maybeSingle();
-  return (data?.bio as string | null) ?? "";
+  return (await getPersonRow(supabase, id))?.bio ?? "";
 }
 
 export type RecentList = { id: string; name: string; ownerNickname: string; count: number; points: { placeId: string; cuisine: Cuisine; lat: number; lng: number; tier: string | null }[]; saves?: number };

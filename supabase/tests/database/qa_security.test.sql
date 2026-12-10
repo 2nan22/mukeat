@@ -1,7 +1,7 @@
 -- QA 56 보안 — 링크 리스트는 직접 못 읽음 · 차단 사이 리스트 · 팔로우 안 보임 · 남끼리 차단 못 엿봄 · 프로필 숨김 칸 · 약속 참여 차단
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, email) values
   ('d1111111-1111-1111-1111-111111111111', 'qs-a@test.local'),
@@ -28,7 +28,8 @@ select is((select count(*)::int from public.public_list('a9400000-0000-0000-0000
 select is((select count(*)::int from public.lists where id = 'a9400000-0000-0000-0000-0000000000a2'), 0, '공개 리스트도 직접은 못 읽음 — 함수로만 (98 R03)');
 select throws_ok($$select public.is_blocked('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222')$$, '42883', null, '비로그인은 차단 여부 함수를 직접 못 부름 (103)');
 select throws_ok($$select terms_version from public.profiles limit 1$$, '42501', null, '프로필 가입 단계 칸은 공개 아님');
-select is((select count(*)::int from public.profiles where id = 'd1111111-1111-1111-1111-111111111111' and nickname is not null), 1, '닉네임은 공개');
+select throws_ok($$select nickname from public.profiles limit 1$$, '42501', null, '비회원은 회원 목록을 직접 못 읽음 (178)');
+select is((select count(*)::int from public.people_public(array['d1111111-1111-1111-1111-111111111111'::uuid]) where nickname is not null), 1, '닉네임은 사람 단위 함수로 공개');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"d3333333-3333-3333-3333-333333333333","role":"authenticated"}', true);

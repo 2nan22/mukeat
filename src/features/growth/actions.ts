@@ -52,7 +52,8 @@ export async function avatarLooks(ids: string[]): Promise<Record<string, AvatarL
   const [{ data: claims }, { data: rows }, { data: people }] = await Promise.all([
     supabase.auth.getClaims(),
     supabase.from("growth_public").select("user_id, character, stage, branch, level, shown").in("user_id", clean),
-    supabase.from("profiles").select("id, avatar_url").in("id", clean),
+    // 사람 단위 함수로 — 비회원은 profiles 를 직접 못 읽는다 (178)
+    supabase.rpc("people_public", { p_ids: clean }),
   ]);
   const out: Record<string, AvatarLook> = {};
   const hidden = new Set<string>();

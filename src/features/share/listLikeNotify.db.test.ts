@@ -74,6 +74,20 @@ describe.skipIf(!admin)("notifyListLike", () => {
     expect(count).toBe(2);
   });
 
+  it("'외 N명'에 차단한 사이의 좋아요는 세지 않음", async () => {
+    const { notifyListLike } = await import("./listLikeNotify");
+    const { data: other } = await admin!.from("lists").insert({ owner_id: users[0].id, name: `${LIST}-2`, visibility: "public" }).select("id").single();
+    const otherId = other!.id as string;
+    // 차단 전에 남은 줄 — 서비스 키로 넣어 차단 트리거가 지운 뒤에도 남은 경우까지 본다
+    await admin!.from("blocks").insert({ blocker_id: users[0].id, blocked_id: users[1].id });
+    await admin!.from("list_reactions").insert({ user_id: users[1].id, list_id: otherId, kind: "like" });
+    await admin!.from("list_reactions").insert({ user_id: users[2].id, list_id: otherId, kind: "like" });
+    await notifyListLike(users[2].id, otherId);
+    await admin!.from("blocks").delete().eq("blocker_id", users[0].id).eq("blocked_id", users[1].id);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].body).toBe(`${users[2].name}님이 내 리스트를 좋아해요`);
+  });
+
   it("별로예요는 알림함 줄이 생기지 않음", async () => {
     await react(2, "dislike");
     await react(2, null);

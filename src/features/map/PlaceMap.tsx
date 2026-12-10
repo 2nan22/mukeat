@@ -35,12 +35,6 @@ type KakaoMaps = {
     fillOpacity: number;
     map?: KakaoMapInstance;
   }) => KakaoCircle;
-  // 좌표 → 행정 구역 이름 (libraries=services)
-  services?: {
-    Geocoder: new () => {
-      coord2RegionCode(lng: number, lat: number, cb: (res: { region_type: string; region_2depth_name: string; region_3depth_name: string }[], status: string) => void): void;
-    };
-  };
   MarkerClusterer?: new (opts: {
     map: KakaoMapInstance;
     averageCenter: boolean;
@@ -90,18 +84,6 @@ export type MyLocation = { lat: number; lng: number; accuracy: number };
 // 배열의 칸이 모두 같은 값(같은 참조)인지
 function same(a: unknown[] | undefined, b: unknown[]): boolean {
   return Boolean(a) && a!.length === b.length && a!.every((v, i) => v === b[i]);
-}
-
-// 이 좌표의 구 · 동 (행정동) — SDK 가 아직 없거나 못 찾으면 null
-export function regionName(lat: number, lng: number): Promise<{ gu: string; dong: string } | null> {
-  const services = window.kakao?.maps.services;
-  if (!services) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    new services.Geocoder().coord2RegionCode(lng, lat, (res, status) => {
-      const h = status === "OK" ? (res.find((r) => r.region_type === "H") ?? res[0]) : undefined;
-      resolve(h?.region_2depth_name ? { gu: h.region_2depth_name, dong: h.region_3depth_name } : null);
-    });
-  });
 }
 
 export type MapViewport = { south: number; west: number; north: number; east: number; center: { lat: number; lng: number }; level: number; height: number };
@@ -578,7 +560,7 @@ export function PlaceMap({
   return (
     <>
       <Script
-        src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${APP_KEY}&autoload=false&libraries=clusterer,services`}
+        src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${APP_KEY}&autoload=false&libraries=clusterer`}
         strategy="afterInteractive"
         onReady={() => {
           if (!window.kakao?.maps) return setFailed(true);

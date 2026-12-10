@@ -15,9 +15,14 @@ export async function notifyListLike(likerId: string, listId: string): Promise<v
   if (!ownerId || ownerId === likerId) return;
   const { data: claimed } = await admin.rpc("claim_list_like_push", { p_actor: likerId, p_owner: ownerId, p_list: listId });
   if (claimed !== true) return;
+  // '외 N명'은 주인이 보는 좋아요 수와 같게 — 차단한 사이는 뺀다 (list_reaction_summary 와 같은 기준)
+  const { data: blocks } = await admin.from("blocks").select("blocker_id, blocked_id").or(`blocker_id.eq.${ownerId},blocked_id.eq.${ownerId}`);
+  const blocked = (blocks ?? []).map((b) => (b.blocker_id === ownerId ? b.blocked_id : b.blocker_id) as string);
+  let likeCount = admin.from("list_reactions").select("user_id", { count: "exact", head: true }).eq("list_id", listId).eq("kind", "like");
+  if (blocked.length > 0) likeCount = likeCount.not("user_id", "in", `(${blocked.join(",")})`);
   const [{ data: actor }, { count: likes }, { count: still }] = await Promise.all([
     admin.from("profiles").select("nickname").eq("id", likerId).maybeSingle(),
-    admin.from("list_reactions").select("user_id", { count: "exact", head: true }).eq("list_id", listId).eq("kind", "like"),
+    likeCount,
     // 누르자마자 풀었으면 보내지 않는다 (알림함도 이 줄을 숨김)
     admin.from("list_reactions").select("user_id", { count: "exact", head: true }).eq("list_id", listId).eq("user_id", likerId).eq("kind", "like"),
   ]);

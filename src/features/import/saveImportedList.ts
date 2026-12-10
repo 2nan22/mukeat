@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ImportedList, ImportedPlace } from "@/domain/importedPlace";
 import { isSamePlace } from "@/domain/samePlace";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { importSourcesWriter } from "./recordsWriter";
 import type { ImportMode } from "./importMode";
 import { noteVisibilityToDb, RATED_DB_TIERS, type NoteVisibility, type RatingVisibility } from "@/features/rating/rating";
 import type { Visibility } from "@/features/lists/lists";
@@ -196,7 +197,7 @@ async function saveImportedItems(
           }]
         : [];
     });
-    const res = await supabase
+    const res = await importSourcesWriter(supabase)
       .from("imported_items")
       .upsert(rows, { onConflict: "user_id,source,source_list_id,source_place_id" });
     if (res.error) throw new ImportSaveError("imported_items", res.error.code);

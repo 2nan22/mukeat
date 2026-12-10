@@ -105,9 +105,11 @@ export async function removePlaces(supabase: SupabaseClient, userId: string, lis
 export async function restorePlaces(supabase: SupabaseClient, userId: string, listId: string, items: RemovedItem[]): Promise<void> {
   await assertOwnList(supabase, userId, listId);
   if (items.length === 0) return;
+  // 브라우저가 보낸 시각은 지금을 넘지 못한다 — 미래 시각으로 피드 · 홈 맨 위에 고정하지 못하게 (DB 트리거도 같은 규칙)
+  const now = Date.now();
   const { error } = await supabase
     .from("list_items")
-    .upsert(items.map((i) => ({ list_id: listId, place_id: i.placeId, added_at: i.addedAt, news: i.news ?? true })), { onConflict: "list_id,place_id", ignoreDuplicates: true });
+    .upsert(items.map((i) => ({ list_id: listId, place_id: i.placeId, added_at: new Date(Math.min(Date.parse(i.addedAt), now)).toISOString(), news: i.news ?? true })), { onConflict: "list_id,place_id", ignoreDuplicates: true });
   if (error) throw new ListWriteError("add", error.code);
   await touch(supabase, listId);
 }

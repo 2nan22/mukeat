@@ -29,24 +29,6 @@ export async function getThreeRanking(supabase: SupabaseClient, userId: string):
   return { ranked: all.filter((p) => p.rank !== null), unranked: all.filter((p) => p.rank === null) };
 }
 
-// 홈 — 1 ~ 3위와 아직 안 정한 곳 수만 (3숟가락 전부를 읽지 않는다)
-export async function getThreeTop(supabase: SupabaseClient, userId: string): Promise<{ top: RankPlace[]; unranked: number }> {
-  const [top, unranked] = await Promise.all([
-    supabase
-      .from("user_places")
-      .select("place_id, tier_rank, visited_on, places(name, address, cuisine)")
-      .eq("user_id", userId)
-      .eq("tier", "three")
-      .not("tier_rank", "is", null)
-      .order("tier_rank")
-      .limit(3)
-      .returns<Row[]>(),
-    supabase.from("user_places").select("place_id", { count: "exact", head: true }).eq("user_id", userId).eq("tier", "three").is("tier_rank", null),
-  ]);
-  if (top.error || unranked.error) throw new Error(`3숟가락 순위 조회 실패: ${(top.error ?? unranked.error)?.code}`);
-  return { top: top.data.flatMap(toPlace), unranked: unranked.count ?? 0 };
-}
-
 // 비교 횟수 — 이분 탐색이라 n곳이면 최대 ceil(log2(n+1))번
 export function compareSteps(n: number): number {
   return n === 0 ? 0 : Math.ceil(Math.log2(n + 1));
