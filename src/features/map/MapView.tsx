@@ -1,5 +1,6 @@
 "use client";
 
+import { Sheet } from "@/components/ui/Sheet";
 import { locationAsked, locationState, markLocationAsked } from "@/lib/geo/permission";
 import { Memo } from "@/components/ui/Memo";
 import Link from "next/link";
@@ -207,10 +208,6 @@ export function MapView({
   // 팔로잉 지도 사람 거르기 — 고른 사람의 평가만 남기고, 핀 색도 그 사람들 중 가장 높은 등급으로
   const [people, setPeople] = useState<string[]>([]);
   const [peopleOpen, setPeopleOpen] = useState(false);
-  const peopleSheet = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (peopleOpen) peopleSheet.current?.focus();
-  }, [peopleOpen]);
   const places = useMemo(
     () =>
       people.length === 0
@@ -696,94 +693,80 @@ export function MapView({
       </div>
 
       {peopleOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30" onClick={() => setPeopleOpen(false)}>
-          <section
-            ref={peopleSheet}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label="사람 고르기"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.key === "Escape" && setPeopleOpen(false)}
-            className="flex max-h-[80dvh] w-full max-w-[480px] flex-col gap-3 rounded-t-[20px] bg-white px-5 outline-none pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+        <Sheet
+          title="누구의 지도를 볼까요?"
+          onClose={() => setPeopleOpen(false)}
+          className="max-h-[80dvh] gap-3"
+          action={
+            people.length > 0 && (
+              <button type="button" onClick={() => setPeople([])} className="h-11 px-1 text-meta text-muted">
+                초기화
+              </button>
+            )
+          }
+        >
+          <ul className="-mx-5 flex flex-col overflow-y-auto px-5">
+            {raterList.map((r) => {
+              const on = people.includes(r.userId);
+              return (
+                <li key={r.userId}>
+                  <button type="button" aria-pressed={on} onClick={() => setPeople(toggle(people, r.userId))} className="flex h-12 w-full items-center gap-3 text-left">
+                    <Avatar name={r.nickname} size={32} userId={r.userId} />
+                    <span className={`min-w-0 flex-1 truncate text-body ${on ? "font-bold" : ""}`}>{r.nickname}</span>
+                    <span className="text-meta text-muted">{r.count}곳</span>
+                    <span aria-hidden="true" className={`flex size-6 items-center justify-center rounded-full ${on ? "bg-ink text-white" : "border border-line-strong"}`}>
+                      {on && (
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M5 12l5 5 9-10" />
+                        </svg>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            disabled={shown.length === 0}
+            onClick={() => setPeopleOpen(false)}
+            className="h-btn-l shrink-0 rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand disabled:bg-surface disabled:text-subtle disabled:shadow-none"
           >
-            <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-            <div className="flex items-center justify-between">
-              <h2 className="text-section font-bold">누구의 지도를 볼까요?</h2>
-              {people.length > 0 && (
-                <button type="button" onClick={() => setPeople([])} className="h-11 text-meta text-muted">
-                  초기화
-                </button>
-              )}
-            </div>
-            <ul className="-mx-5 flex flex-col overflow-y-auto px-5">
-              {raterList.map((r) => {
-                const on = people.includes(r.userId);
-                return (
-                  <li key={r.userId}>
-                    <button type="button" aria-pressed={on} onClick={() => setPeople(toggle(people, r.userId))} className="flex h-12 w-full items-center gap-3 text-left">
-                      <Avatar name={r.nickname} size={32} userId={r.userId} />
-                      <span className={`min-w-0 flex-1 truncate text-body ${on ? "font-bold" : ""}`}>{r.nickname}</span>
-                      <span className="text-meta text-muted">{r.count}곳</span>
-                      <span aria-hidden="true" className={`flex size-6 items-center justify-center rounded-full ${on ? "bg-ink text-white" : "border border-line-strong"}`}>
-                        {on && (
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M5 12l5 5 9-10" />
-                          </svg>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <button
-              type="button"
-              disabled={shown.length === 0}
-              onClick={() => setPeopleOpen(false)}
-              className="h-btn-l shrink-0 rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand disabled:bg-surface disabled:text-subtle disabled:shadow-none"
-            >
-              {shown.length > 0 ? `${shown.length}곳 보기` : "고른 곳이 없어요"}
-            </button>
-          </section>
-        </div>
+            {shown.length > 0 ? `${shown.length}곳 보기` : "고른 곳이 없어요"}
+          </button>
+        </Sheet>
       )}
 
       {filterOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30" onClick={() => setFilterOpen(false)}>
-          <section
-            role="dialog"
-            aria-label="음식 종류"
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-[480px] flex-col gap-4 rounded-t-[20px] bg-white px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
-          >
-            <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-            <div className="flex items-center justify-between">
-              <h2 className="text-section font-bold">음식 종류</h2>
-              {cuisines.length > 0 && (
-                <button type="button" onClick={() => setCuisines([])} className="h-9 text-meta text-muted">
-                  초기화
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {presentCuisines.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={cuisines.includes(c)}
-                  onClick={() => setCuisines(toggle(cuisines, c))}
-                  className={`h-9 rounded-full px-3.5 text-meta font-medium ${cuisines.includes(c) ? "bg-ink text-white" : "bg-surface text-ink-2"}`}
-                >
-                  {CUISINE_LABEL[c]} <span className="opacity-60">{places.filter((p) => p.cuisine === c).length}</span>
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => setFilterOpen(false)} className="h-btn-l rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
-              {shown.length}곳 보기
-            </button>
-          </section>
-        </div>
+        <Sheet
+          title="음식 종류"
+          onClose={() => setFilterOpen(false)}
+          className="gap-4"
+          action={
+            cuisines.length > 0 && (
+              <button type="button" onClick={() => setCuisines([])} className="h-11 px-1 text-meta text-muted">
+                초기화
+              </button>
+            )
+          }
+        >
+          <div className="flex flex-wrap gap-1.5">
+            {presentCuisines.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={cuisines.includes(c)}
+                onClick={() => setCuisines(toggle(cuisines, c))}
+                className={`h-9 rounded-full px-3.5 text-meta font-medium ${cuisines.includes(c) ? "bg-ink text-white" : "bg-surface text-ink-2"}`}
+              >
+                {CUISINE_LABEL[c]} <span className="opacity-60">{places.filter((p) => p.cuisine === c).length}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setFilterOpen(false)} className="h-btn-l rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
+            {shown.length}곳 보기
+          </button>
+        </Sheet>
       )}
 
       {savedOpen && !pinEdit && (
