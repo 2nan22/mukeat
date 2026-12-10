@@ -29,6 +29,12 @@ insert into public.user_places (user_id, place_id, tier, visibility, sponsored, 
   ('52222222-2222-2222-2222-222222222222', 'e1111111-0000-0000-0000-000000000007', 'three', 'public', false, ''),
   ('52222222-2222-2222-2222-222222222222', 'e1111111-0000-0000-0000-000000000008', 'three', 'public', false, '');
 insert into public.follows (follower_id, followee_id) values ('51111111-1111-1111-1111-111111111111', '52222222-2222-2222-2222-222222222222');
+-- 공개 2스타를 준 사람은 새 계정이 아님(가입 30일 · 평가 5곳) — 팔로우 안 한 새 계정 평가는 뭐 먹지에서 빠진다
+update public.profiles set created_at = now() - interval '30 days' where id = '53333333-3333-3333-3333-333333333333';
+insert into public.places (id, source, source_place_id, name, lat, lng, cuisine, available)
+  select ('e1111111-0000-0000-0000-00000000010' || g)::uuid, 'naver', 'eat-x' || g, '채움' || g, 34.0, 127.0, 'korean', true from generate_series(1, 4) g;
+insert into public.user_places (user_id, place_id, tier, visibility)
+  select '53333333-3333-3333-3333-333333333333', ('e1111111-0000-0000-0000-00000000010' || g)::uuid, 'one', 'private' from generate_series(1, 4) g;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"51111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
