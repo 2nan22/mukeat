@@ -26,6 +26,10 @@ export type RecapRow = {
 };
 export type RecapPlace = { placeId: string; name: string; rank: number | null; isPrivate: boolean };
 export type Companion = { name: string; visits: number; isGuest: boolean };
+// 리스트 쪽 숫자 (183) — 평가 RECAP_FULL 곳 미만 결산에만. DB my_recap_lists 가 센다
+// savers · likers 는 나만 보는 카드에만, 공유 이미지에는 넣지 않는다
+export type FilledList = { id: string; name: string; count: number; isPublic: boolean };
+export type RecapLists = { made: number; added: number; savedOthers: number; savers: number; likers: number; topSaved: string | null; filled: FilledList[] };
 export type Recap = {
   year: number;
   rated: number;
@@ -37,6 +41,7 @@ export type Recap = {
   regions: { region: string; count: number }[];
   ranking: RecapPlace[];
   companions: Companion[];
+  lists: RecapLists | null;
 };
 
 const kst = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit" }).format(new Date(iso)).split("-").map(Number);
@@ -77,7 +82,7 @@ function topOf<K extends string>(keys: K[]): { key: K; count: number }[] {
     .slice(0, TOP);
 }
 
-export function summarizeRecap(rows: RecapRow[], year: number, companions: Companion[] = []): Recap {
+export function summarizeRecap(rows: RecapRow[], year: number, companions: Companion[] = [], lists: RecapLists | null = null): Recap {
   const rated = rows.filter((r) => RATED.includes(r.tier) && r.ratedAt && kstYear(r.ratedAt) === year);
   // 나만의 맛집 순위 — 올해 3숟가락을 준 곳을 내가 정한 순위대로, 순위를 안 정한 곳은 뒤에 최근 것부터
   const ranking = rated
@@ -96,6 +101,25 @@ export function summarizeRecap(rows: RecapRow[], year: number, companions: Compa
     regions: topOf(rated.flatMap((r) => regionOf(r.address) ?? [])).map(({ key, count }) => ({ region: key, count })),
     ranking,
     companions,
+    lists: rated.length >= RECAP_FULL ? null : lists,
+  };
+}
+
+type ListsRow = { made: number; added: number; saved_others: number; savers: number; likers: number; top_saved: string | null; filled: { id: string; name: string; count: number; public: boolean }[] };
+
+async function getRecapLists(supabase: SupabaseClient, year: number): Promise<RecapLists> {
+  const { data, error } = await supabase.rpc("my_recap_lists", { p_year: year });
+  if (error) throw new Error(`결산 리스트 조회 실패: ${error.code}`);
+  const r = (data as ListsRow[])[0];
+  if (!r) return { made: 0, added: 0, savedOthers: 0, savers: 0, likers: 0, topSaved: null, filled: [] };
+  return {
+    made: r.made,
+    added: r.added,
+    savedOthers: r.saved_others,
+    savers: r.savers,
+    likers: r.likers,
+    topSaved: r.top_saved,
+    filled: r.filled.map((f) => ({ id: f.id, name: f.name, count: f.count, isPublic: f.public })),
   };
 }
 
@@ -110,7 +134,7 @@ type Row = {
 };
 
 export async function getRecap(supabase: SupabaseClient, userId: string, year: number): Promise<Recap> {
-  const [{ data, error }, people] = await Promise.all([
+  const [{ data, error }, people, lists] = await Promise.all([
     fetchAll<Row>((from, to) =>
       supabase
         .from("user_places")
@@ -121,6 +145,7 @@ export async function getRecap(supabase: SupabaseClient, userId: string, year: n
         .returns<Row[]>(),
     ),
     supabase.rpc("my_recap_companions", { p_year: year }),
+    getRecapLists(supabase, year),
   ]);
   if (error) throw new Error(`연말 결산 조회 실패: ${error.code}`);
   const rows = data.flatMap((r) =>
@@ -145,7 +170,7 @@ export async function getRecap(supabase: SupabaseClient, userId: string, year: n
     visits: p.visits,
     isGuest: p.user_id === null,
   }));
-  return summarizeRecap(rows, year, companions);
+  return summarizeRecap(rows, year, companions, lists);
 }
 
 // 그해 평가한 곳이 있는지 (개수만 센다)

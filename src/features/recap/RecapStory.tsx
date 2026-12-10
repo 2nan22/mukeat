@@ -7,7 +7,7 @@ import { TierIcon } from "@/components/ui/TierIcon";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { TIER_LABEL } from "@/domain/tier";
 import { useLeave } from "@/lib/nav/useLeave";
-import { RECAP_FULL, type Recap } from "./recap";
+import type { Recap, RecapLists } from "./recap";
 import { drawShareImage, saveShareImage, type ShareOptions } from "./shareImage";
 
 type Card = { key: string; bg: string; dark?: boolean; body: ReactNode };
@@ -32,6 +32,92 @@ function Ranked({ items }: { items: { key: string; lead: ReactNode; name: string
 
 const num = (i: number) => <span className="flex size-8 items-center justify-center rounded-full border border-ink/20 text-meta font-bold">{i + 1}</span>;
 
+// 숫자 몇 줄 — 이름표 왼쪽 · 값 오른쪽 (리스트 카드)
+function Facts({ rows }: { rows: { label: string; value: string; long?: boolean }[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <ul className="mt-3 flex flex-col border-t border-line">
+      {rows.map((f) => (
+        <li key={f.label} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line text-[16px]">
+          <span className="shrink-0">{f.label}</span>
+          <b className={`min-w-0 truncate font-bold tabular-nums ${f.long ? "text-[16px]" : "text-[18px]"}`}>{f.value}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const big = (label: string, value: string) => (
+  <>
+    <p className="text-meta font-bold text-muted">{label}</p>
+    <p className="text-[56px] leading-none font-extrabold tracking-[-0.03em] tabular-nums max-[359px]:text-[46px]">{value}</p>
+  </>
+);
+
+// 평가 10곳 미만 결산의 리스트 쪽 카드 (183) — 0인 카드는 건너뜀 · 저장 · 좋아요 숫자는 이 카드에서만(나만)
+function listCards(l: RecapLists, mapSaved: number): Card[] {
+  const cards: Card[] = [];
+  // 만든 리스트가 0개면 담은 곳 › 저장한 남의 리스트 › 지도에 저장한 곳 중 처음 있는 것이 큰 숫자
+  const facts = [
+    { head: "올해 만든 리스트", label: "만든 리스트", value: l.made, unit: "개" },
+    { head: "올해 리스트에 담은 곳", label: "담은 곳", value: l.added, unit: "곳" },
+    { head: "올해 저장한 남의 리스트", label: "저장한 남의 리스트", value: l.savedOthers, unit: "개" },
+    { head: "올해 지도에 저장한 곳", label: "지도에 저장한 곳", value: mapSaved, unit: "곳" },
+  ].filter((f) => f.value > 0);
+  if (facts.length) {
+    const [head, ...rest] = facts;
+    cards.push({
+      key: "lists",
+      bg: "bg-white",
+      body: (
+        <>
+          {big(head.head, `${n(head.value)}${head.unit}`)}
+          <Facts rows={rest.map((f) => ({ label: f.label, value: `${n(f.value)}${f.unit}` }))} />
+        </>
+      ),
+    });
+  }
+  if (l.filled.length) {
+    cards.push({
+      key: "filled",
+      bg: "bg-surface",
+      body: (
+        <>
+          <p className="text-meta font-bold text-muted">가장 많이 채운 리스트</p>
+          <p className="text-body text-ink-2">올해 담은 곳이 많은 순서예요</p>
+          <ol className="flex flex-col gap-2 pt-2">
+            {l.filled.map((f, i) => (
+              <li key={f.id} className="grid min-h-14 grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[14px] bg-white pr-3.5 pl-2">
+                <span className="flex justify-center">{num(i)}</span>
+                <span className="truncate text-[17px] font-bold tracking-[-0.02em]">{f.name}</span>
+                <span className="text-meta whitespace-nowrap text-muted">{n(f.count)}곳</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ),
+    });
+  }
+  if (l.savers > 0 || l.likers > 0) {
+    const rows = [
+      l.savers > 0 && l.likers > 0 && { label: "좋아요를 누른 사람", value: `${n(l.likers)}명` },
+      l.topSaved && { label: "가장 많이 저장된 리스트", value: l.topSaved, long: true },
+    ].filter((x) => x !== false && x !== null && x !== "") as { label: string; value: string; long?: boolean }[];
+    cards.push({
+      key: "reach",
+      bg: "bg-[#eef1f6]",
+      body: (
+        <>
+          {l.savers > 0 ? big("내 리스트를 저장한 사람", `${n(l.savers)}명`) : big("내 리스트에 좋아요를 누른 사람", `${n(l.likers)}명`)}
+          <Facts rows={rows} />
+          <p className="pt-1 text-meta text-muted">나만 보는 숫자예요. 이미지에는 넣지 않아요</p>
+        </>
+      ),
+    });
+  }
+  return cards;
+}
+
 function cardsOf(r: Recap, summary: ReactNode): Card[] {
   const cards: Card[] = [
     {
@@ -42,7 +128,7 @@ function cardsOf(r: Recap, summary: ReactNode): Card[] {
         <>
           <p className="text-meta font-bold text-white/70">{r.year} 먹킷 결산</p>
           <p className="text-[30px] leading-snug font-bold tracking-[-0.02em]">
-            올해 다닌 곳을
+            {r.lists ? "올해 채운 지도를" : "올해 다닌 곳을"}
             <br />
             돌아봐요
           </p>
@@ -51,6 +137,7 @@ function cardsOf(r: Recap, summary: ReactNode): Card[] {
       ),
     },
   ];
+  if (r.lists) cards.push(...listCards(r.lists, r.saved));
   const max = Math.max(1, ...r.tiers.map((t) => t.count));
   cards.push({
     key: "count",
@@ -89,33 +176,9 @@ function cardsOf(r: Recap, summary: ReactNode): Card[] {
       ),
     });
   }
+  // 평가가 적으면 동네 · 순위 · 함께 간 사람 없이 저장하기로 — 평가 권유 카드는 두지 않음(183)
   if (!r.full) {
-    // 평가가 적으면 여기서 끝 — 더 평가하면 볼 수 있는 것을 알려 준다
-    cards.push({
-      key: "more",
-      bg: "bg-white",
-      body: (
-        <>
-          <p className="text-[26px] leading-snug font-bold tracking-[-0.02em]">
-            {RECAP_FULL - r.rated}곳 더 평가하면
-            <br />
-            동네와 나만의 맛집 순위까지 보여 드려요
-          </p>
-          {r.unrated > 0 ? (
-            <>
-              <p className="text-body text-ink-2">평가 전인 곳이 {n(r.unrated)}곳 있어요</p>
-              <Link href="/rate" onClick={stop} className="mt-4 flex h-btn-l items-center justify-center rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand">
-                다녀온 곳 기록하기
-              </Link>
-            </>
-          ) : (
-            <Link href="/my/stats" onClick={stop} className="mt-4 flex h-12 items-center justify-center rounded-btn-m bg-surface text-body font-semibold text-ink">
-              내 기록 통계 보기
-            </Link>
-          )}
-        </>
-      ),
-    });
+    cards.push({ key: "summary", bg: "bg-[#17181c]", dark: true, body: summary });
     return cards;
   }
   if (r.regions.length) {
@@ -174,11 +237,13 @@ function cardsOf(r: Recap, summary: ReactNode): Card[] {
 // 마지막 카드 — 공유 이미지 미리보기 · 넣을 것 고르기 · 저장
 function Summary({ recap }: { recap: Recap }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [opts, setOpts] = useState<ShareOptions>({ regions: false, people: false });
+  const [opts, setOpts] = useState<ShareOptions>({ regions: false, people: false, lists: true });
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const hidden = recap.ranking.some((p) => p.isPrivate);
+  // 리스트판(평가 10곳 미만)은 순위를 넣지 않고 전체 공개 리스트 이름만
+  const hidden = !recap.lists && recap.ranking.some((p) => p.isPrivate);
+  const publicFilled = recap.lists?.filled.some((f) => f.isPublic) ?? false;
 
   useEffect(() => {
     let alive = true;
@@ -209,10 +274,12 @@ function Summary({ recap }: { recap: Recap }) {
         {preview && <img src={preview} alt="저장할 결산 이미지 미리보기" className="size-full" />}
       </div>
       <div className="flex flex-col pt-1">
+        {toggle("lists", "만든 리스트 이름 넣기", publicFilled)}
         {toggle("regions", "많이 간 동네 넣기", recap.regions.length > 0)}
         {toggle("people", "함께 간 사람 넣기", recap.companions.length > 0)}
       </div>
       {opts.people && <p className="text-caption text-white/60">함께 간 사람의 닉네임이 이미지에 보여요</p>}
+      {publicFilled && <p className="text-caption text-white/60">전체 공개 리스트만 이미지에 넣어요</p>}
       {hidden && <p className="text-caption text-white/60">나만 보기로 매긴 곳은 이미지에 넣지 않아요</p>}
       <button
         type="button"
@@ -232,6 +299,11 @@ function Summary({ recap }: { recap: Recap }) {
       >
         이미지 저장하기
       </button>
+      {recap.lists && (
+        <Link href="/lists" onClick={stop} className="flex h-11 items-center justify-center rounded-btn-m bg-white/12 text-[15px] font-semibold text-white">
+          내 리스트 보기
+        </Link>
+      )}
       <p role="status" className="min-h-5 text-center text-meta text-white/80">
         {status}
       </p>
