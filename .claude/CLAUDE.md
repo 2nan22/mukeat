@@ -155,6 +155,7 @@
 ✓ 4차 전수 QA · 정체성 검토 — 다섯 팀 · 43건 › 37건(P0 0 · P1 2) https://claude.ai/artifact/5sXF6Zhf9JDKRVpe3HHWZ9 · 목록 docs/qa/177/findings.json · 고칠 묶음 178 악용 · 179 운영 안정 · 180 흐름 · 181 저장한 리스트를 내 지도에 · 182 처음 30초 · 183 12월 홈 · 프로필 · 184 디자인 · 결정 질문 14개 (177)
     - 178 악용 막기 · 권한 — 리스트 시각 트리거(published_at · created_at 사용자 못 씀 · updated_at · added_at 지금 넘지 못함) · 새 계정 조건을 뭐 먹지 · 많이 저장된 리스트 저장 수에도(Q7) · imported_items 쓰기 서버 키만 · 차단 때 list_reactions 지움 · 좋아요 푸시 '외 N명' 차단 제외 · 비회원은 profiles · follows 직접 못 읽고 people_public · follow_counts · follow_people 로만(Q8) · recent_public_lists 지움 · 운영 순서: 마이그레이션 A 20270112100000_abuse_guard_178(새 함수 · 트리거, 코드가 새 함수를 씀) › main push › 마이그레이션 B 20270112100100_abuse_guard_revoke_178(권한 거두기, 코드 먼저)
     - 179 운영 안정 · 속도 — 새벽 크론 정리 먼저 · 외부 확인 200초 예산(건너뛴 곳은 다음 날 먼저) · 프로필 가고 싶은 곳 모두(fetchAll · 숫자 count head) · 첫 JS 에서 zod · proj4 · supabase-js 빼기(/map gzip 104 › 41KB · /rate/[placeId] 139 › 41KB, 브라우저 상수는 sourceLinks · ratingConst · listConst) · 시작 화면 시험 정리 — 마이그레이션 없음, 순서 상관없음
+    - 180 흐름 고치기 (dev, 브랜치 feat/180_flow_fixes) — F2 초대 화면 뒤로 · F3 Suspense 안 redirect 뒤 기록 맨 위 바꿔 넣기(NavTracker 기록 길이) · F4 방문 약속마다(visits 고유 (만든 사람, 가게, 약속), 평가 화면은 ?visit= 또는 약속 없는 방문만) · F5 닉네임 전 새 계정 캐릭터 · 가져오기 · F7 차단한 내 쪽 '차단한 사람의 리스트예요'(list_blocked_by_me) · F8 zip 이름 UTF-8 › CP949 · F9 · D5 팔로잉의 리스트 news 기준 · 저장한 리스트 뺌 · '이번 주 담긴 곳' — 운영 순서: 마이그레이션 먼저(20270112120000 visits 고유 조건 · 121000 새 함수 · 122000 같은 칸) › main push
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
 ```

@@ -66,17 +66,16 @@ export async function recordMeetupVisits(meetupId: string, input: MeetupVisitEnt
     if (saveError) return { error: "기록하지 못했어요. 다시 시도해 주세요." };
     // 이미 저장한 가게면 비어 있는 방문일만 약속 날짜로 채운다
     await supabase.from("user_places").update({ visited_on: visitedOn }).eq("user_id", me).eq("place_id", placeId).is("visited_on", null);
-    // 이 가게에 이미 내가 만든 방문이 있으면 그 사람들에 더한다
-    const existing = (await getMyVisits(supabase, placeId)).find((v) => v.isCreator);
+    // 같은 약속에서 이미 기록한 가게면 그 방문의 사람들에 더한다 — 다른 약속 · 약속 없는 방문과는 따로 (177 결정 Q10)
+    const existing = (await getMyVisits(supabase, placeId)).find((v) => v.isCreator && v.meetupId === meetupId);
     const keepUsers = (existing?.members ?? []).flatMap((m) => (m.userId ? [m.userId] : []));
     const keepGuests = (existing?.members ?? []).flatMap((m) => (m.guest ? [m.nickname] : []));
     const picked = entry.userIds.filter((id) => memberIds.has(id));
     try {
       const { invited } = await syncMyVisit(
-        supabase, me, placeId, existing?.visitedOn ?? visitedOn,
+        supabase, me, placeId, visitedOn,
         { userIds: [...keepUsers, ...picked], guests: keepGuests, showInFeed: existing?.myShowInFeed ?? true },
-        meetupId,
-        (already ?? 0) + index + 1,
+        { meetupId, meetupSeq: (already ?? 0) + index + 1 },
       );
       invitedAll.push(...invited);
     } catch {

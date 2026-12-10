@@ -26,6 +26,8 @@ insert into public.list_items (list_id, place_id, added_at) values
 -- 리스트 손볼 때 트리거가 updated_at 을 바꿨을 수 있어 다시 맞춘다
 update public.lists set updated_at = now() - interval '30 days' where id = 'c1710000-0000-0000-0000-000000000002';
 update public.lists set updated_at = now() where id = 'c1710000-0000-0000-0000-000000000001';
+-- 새로 담긴 곳은 공개된 뒤 담은 곳만 센다 (180) — 두 리스트 모두 이미 공개된 것으로
+update public.lists set published_at = now() - interval '25 days' where owner_id = 'a171000b-0000-0000-0000-000000000000';
 insert into public.follows (follower_id, followee_id) values
   ('a171000a-0000-0000-0000-000000000000', 'a171000b-0000-0000-0000-000000000000'),
   ('a171000a-0000-0000-0000-000000000000', 'a171000d-0000-0000-0000-000000000000');

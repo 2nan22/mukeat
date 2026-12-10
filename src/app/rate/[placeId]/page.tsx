@@ -32,9 +32,9 @@ async function RatePlace({
   searchParams,
 }: {
   params: Promise<{ placeId: string }>;
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; visit?: string | string[] }>;
 }) {
-  const [{ placeId }, { next }] = await Promise.all([params, searchParams]);
+  const [{ placeId }, { next, visit }] = await Promise.all([params, searchParams]);
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -62,7 +62,7 @@ async function RatePlace({
         </div>
         <BackButton fallback={back} kind="close" />
       </header>
-      <RatingForm place={place} next={back} userId={userId} visits={visits} menuOptions={menuOptions} defaultVisibility={defaultVisibility} />
+      <RatingForm place={place} next={back} userId={userId} visits={visits} editVisitId={typeof visit === "string" ? visit : null} menuOptions={menuOptions} defaultVisibility={defaultVisibility} />
     </>
   );
 }

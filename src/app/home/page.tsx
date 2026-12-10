@@ -9,7 +9,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { BottomNav } from "@/components/BottomNav";
-import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
+import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_IN_HOME, SIGNED_OUT_HOME } from "@/features/auth/paths";
+import { afterSignup } from "@/features/auth/referrer";
 import { needsAgreement } from "@/features/legal/legal";
 import { cookies } from "next/headers";
 import { Chevron, MatchRow, NoticeLine, PeopleRow, ToolShelf, type FreshPerson } from "@/features/home/HomeE2";
@@ -92,7 +93,7 @@ async function HomeContent() {
   const covers = Object.fromEntries([...coverMap].map(([id, c]) => [id, c.url]));
   // 프로필이 없으면 지워진 계정의 로그인이 남은 것 — 반복 대신 로그아웃
   if (!profile) redirect(SESSION_ENDED);
-  if (!profile.nickname_set_at) redirect(`${NICKNAME_SETUP}?next=/home`);
+  if (!profile.nickname_set_at) redirect(`${NICKNAME_SETUP}?next=${encodeURIComponent(afterSignup(SIGNED_IN_HOME))}`);
   if (needsAgreement(profile)) redirect("/onboarding/terms?next=/home");
 
   // 얼굴 테두리 기준 시각 — 요청 때 한 번

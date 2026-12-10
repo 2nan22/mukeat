@@ -1,5 +1,6 @@
 // 앱 안에서 지나온 경로 — 뒤로가기가 앱 밖으로 나가지 않게 판단하는 데만 쓴다
 const KEY = "nav-stack";
+const LENGTH_KEY = "nav-length";
 
 function read(): string[] {
   try {
@@ -17,12 +18,29 @@ function write(stack: string[]) {
   }
 }
 
-export function recordPath(path: string) {
+// grew: 브라우저 기록이 한 칸 늘었나 — 안 늘었으면(replace · Suspense 안 redirect) 맨 위를 바꿔 넣는다 (180)
+// 늘지 않은 이동을 쌓으면 기록보다 앱 기록이 길어져 뒤로가 앱 밖으로 나갔다
+export function recordPath(path: string, grew = true) {
   const stack = read();
   if (stack.at(-1) === path) return;
   if (stack.at(-2) === path) stack.pop();
+  else if (!grew && stack.length > 0) stack[stack.length - 1] = path;
   else stack.push(path);
   write(stack);
+}
+
+// 지난번 본 브라우저 기록 길이와 견줘 늘었는지 — 처음이면 늘었다고 본다
+export function historyGrew(): boolean {
+  const now = window.history.length;
+  let before: number | null = null;
+  try {
+    const saved = sessionStorage.getItem(LENGTH_KEY);
+    before = saved === null ? null : Number(saved);
+    sessionStorage.setItem(LENGTH_KEY, String(now));
+  } catch {
+    // 저장소를 못 쓰면 늘었다고 본다(지금과 같은 동작)
+  }
+  return before === null || now > before;
 }
 
 // 시작(로그인) 화면 — 로그인 뒤 뒤로가기가 이 화면으로 돌아오지 않게 기록을 비운다 (160)

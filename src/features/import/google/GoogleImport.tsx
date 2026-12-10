@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ChangeEvent } from "react";
 import { importGoogleList, type GoogleImportResult, type MissReason } from "./actions";
-import { readTakeoutFiles, type GoogleList, type TakeoutFile } from "./takeout";
+import { readTakeoutFiles, zipEntryName, type GoogleList, type TakeoutFile } from "./takeout";
 
 // 구글 지도 저장 리스트 가져오기 (76) — ① 테이크아웃에서 받기 ② 파일 올리기 ③ 리스트 골라 가져오기
 // 파일은 기기에서 풀고 읽는다. 서버엔 리스트마다 가게 이름 · 메모 · 좌표 · 주소만
@@ -26,7 +26,7 @@ async function readFiles(files: FileList): Promise<TakeoutFile[]> {
     if (/\.zip$/i.test(file.name)) {
       const { unzipSync, strFromU8 } = await import("fflate");
       const entries = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => /\.(csv|json)$/i.test(f.name) && f.originalSize < MAX_FILE_BYTES });
-      for (const [name, data] of Object.entries(entries)) out.push({ name, text: strFromU8(data) });
+      for (const [name, data] of Object.entries(entries)) out.push({ name: zipEntryName(name), text: strFromU8(data) });
     } else if (/\.(csv|json)$/i.test(file.name)) {
       out.push({ name: file.name, text: await file.text() });
     }

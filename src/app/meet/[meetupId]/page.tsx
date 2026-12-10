@@ -71,7 +71,7 @@ function DoneVisits({ meetupId, visits, hasCourse }: { meetupId: string; visits:
               {rated ? (
                 <TierBadge tier={tierFromDb(v.myTier!)} />
               ) : (
-                <Link href={`/rate/${v.placeId}?next=${back}`} className="flex h-9 shrink-0 items-center rounded-full bg-ink px-3.5 text-meta font-semibold text-white">
+                <Link href={`/rate/${v.placeId}?next=${back}${v.isCreator ? `&visit=${v.visitId}` : ""}`} className="flex h-9 shrink-0 items-center rounded-full bg-ink px-3.5 text-meta font-semibold text-white">
                   평가하기
                 </Link>
               )}
