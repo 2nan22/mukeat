@@ -1,0 +1,946 @@
+{
+ "lead": "177 전수 QA · 다섯 팀(보안과 데이터 · 기능 흐름 · 디자인과 문구 · 코드와 속도 · 정체성과 기획) · 팀 합계 43건 › 중복 합쳐 37건 (P0 0 · P1 2 · P2 17 · P3 18) · 2026-12-10 dev 9d14fb6 = main e736cd2",
+ "items": [
+  {
+   "id": "I01",
+   "priority": "P1",
+   "size": "L",
+   "screens": [
+    "/l/[listId]",
+    "/map",
+    "/lists"
+   ],
+   "title": "받은 리스트가 내 지도에 찍히지 않음",
+   "problem": "정체성 문장 '받아 내 지도로'의 마지막 고리가 없음. 주황 주 버튼 '리스트 저장'은 리스트 탭 북마크만 만들고 지도(내 장소, 리스트 보기)에는 아무것도 안 생김. 지도로 가는 길은 맨 위 13px 글자 버튼 '모두 가고 싶은 곳으로 저장' 하나뿐이고, 이건 가게를 복사하는 것이라 주인이 나중에 담은 곳은 지도에 따라오지 않음. 저장 뒤 알림도 '리스트 탭에 저장했어요'.",
+   "repro": "새 계정으로 홈 › 많이 저장된 리스트 카드 › /l 에서 '리스트 저장' › 홈 다시 열기: '저장해 둔 맛집부터 가져와요' 카드가 그대로(저장 0곳), user_places 0행. 지도 리스트 보기 데이터는 내 리스트와 가져온 원본만 읽음",
+   "evidence": "src/features/lists/lists.ts:245-256 getMyMapLists(lists.owner_id = 나 · imported_items 만) · src/app/map/page.tsx:49-53 · src/features/share/PublicListView.tsx:141-148, 216 · img/identity-12-l-saved.png, identity-13-home-after-savelist.png · 기획안 2절 애프터 3 '저장한 리스트는 내 지도에 찍히고'",
+   "fix": "저장한 리스트를 지도 '리스트' 보기에 넣기(색 핀, 등급 없음, 주인이 담으면 따라옴). 저장 알림에 '지도에서 보기'. '모두 가고 싶은 곳으로 저장'은 그대로 선택으로",
+   "decision_needed": "저장한 리스트를 지도에 어떻게 보일까요? 가) 지도 리스트 보기에 따라오는 핀으로(추천) 나) 저장할 때 가게를 가고 싶은 곳으로 함께 저장 다) 지금처럼 두고 문구만 '리스트 탭에 저장'으로 정직하게",
+   "team": "identity",
+   "also": []
+  },
+  {
+   "id": "S01",
+   "priority": "P1",
+   "size": "S",
+   "screens": [
+    "피드 리스트 소식",
+    "홈 팔로잉의 리스트",
+    "홈 팔로잉 새 소식"
+   ],
+   "title": "리스트 주인이 published_at · added_at · updated_at 을 미래로 넣어 팔로워 피드와 홈 맨 위에 카드를 계속 고정할 수 있음",
+   "problem": "176 의 published_at 은 '트리거만 씀'인데 lists 열 권한이 authenticated 에 INSERT/UPDATE 전부 열려 있고 정책도 '본인 리스트만 수정'이라 주인이 직접 고칠 수 있어요. list_items.added_at 도 INSERT 열 권한이 있고 미래 시각을 막는 트리거가 없어요(user_places.rated_at 은 82 에서 막음). 결과: (1) published_at=2030 이면 빈 리스트(0곳)도 '만들었어요' 카드가 되어 3곳 규칙을 건너뛰고 팔로워 피드 맨 위에 2030년까지 고정, (2) added_at=2031 로 한 곳 담으면 '담았어요' 카드가 맨 위 고정 · following_public_lists 의 fresh(7일 안)도 영원히 참이라 홈 리스트 줄 맨 앞, (3) published_at 을 null 로 되돌리고 공개를 껐다 켜면 '만들었어요'를 몇 번이고 다시 냄. 앱 서버 액션도 같은 구멍 — restorePlacesToList 가 브라우저가 보낸 addedAt · news 를 그대로 upsert. 팔로워가 있는 업주 계정이면 광고 리스트를 고정하는 레버(비협상 목표 1).",
+   "repro": "로컬에서 qa-a 토큰으로 REST POST /rest/v1/lists {visibility:'public', published_at:'2030-01-01', updated_at:'2030-01-01'} › qa-a 를 팔로우하는 qa-c 토큰으로 rpc/list_news {p_limit:3} — 첫 줄 kind=created at=2030-01-01 total=0. 이어 list_items 에 added_at='2031-06-01' 로 한 곳 insert(201, news=true) › list_news 첫 줄 kind=added at=2031-06-01, rpc/following_public_lists 첫 줄도 이 리스트. 시험 리스트는 바로 삭제함.",
+   "evidence": "information_schema.column_privileges: lists INSERT/UPDATE 에 published_at · updated_at · created_at, list_items INSERT 에 added_at · news. 트리거 lists_publish 는 'before update of visibility' 만, list_items_news 는 news 만 고침. supabase/migrations/20270111100000_list_news_176.sql:6,42-50 · src/features/lists/actions.ts:91-96 · src/features/lists/lists.ts:113-118",
+   "fix": "revoke insert, update on public.lists from authenticated 뒤 쓰는 칸만 grant(name · description · visibility · color 등, published_at · created_at · updated_at 제외 — updated_at 은 트리거로 now()) · list_items 는 before insert 트리거에서 added_at := least(coalesce(new.added_at, now()), now()) · restorePlaces 는 지운 지 얼마 안 된 값만 받거나 서버가 지울 때 기억한 값으로 · pgTAP 에 미래 시각 · published_at 직접 쓰기 거절 시험",
+   "decision_needed": null,
+   "team": "보안과 데이터",
+   "also": []
+  },
+  {
+   "id": "C01",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/map",
+    "/lists/[listId]",
+    "/import",
+    "/onboarding/import",
+    "/rate/[placeId]",
+    "/rate",
+    "/lists/new",
+    "/settings/visibility",
+    "/import/sources"
+   ],
+   "title": "지도 탭 등 9개 화면 첫 JS에 zod 전체와 proj4가 딸려 감",
+   "problem": "클라이언트 컴포넌트가 상수 하나를 가져오려고 서버용 모듈을 통째로 불러온다. MapView · RefreshImportButton 이 SOURCE_LABEL, ImportFlow 가 extractLinks 를 import/sources.ts 에서 가져오는데, 이 파일이 KakaoFolderSource(proj4 · zod) · NaverSharedListSource 를 정적으로 불러와 좌표 변환 라이브러리가 브라우저로 간다. RatingForm · VisibilitySheet · DefaultVisibility 등은 RATING_VISIBILITIES · NOTE_MAX 를, ListDetail · NewListForm 은 LIST_NAME_MAX 를, ImportModeSheet 는 importMode 를 가져오는데 이 모듈들이 zod 스키마를 맨 위에서 만들어 zod 전체가 함께 묶인다.",
+   "repro": "저장소 사본을 스크래치에 두고(turbopack.root '/'만 바꿈) next build 뒤 .next/server/app/<경로>/page_client-reference-manifest.js 의 entryJSFiles 크기를 셈",
+   "evidence": "zod 묶음 static/chunks/2zp74nky65-d9.js 108KB(gzip 31KB) — 9개 경로에 들어감 · proj4 묶음 2thexm8omz4o1.js 106KB(gzip 34KB, 'EPSG' 'WGS84' 'tmerc') — map · lists/[listId] · import · onboarding/import · /map 경로별 묶음 합계 gzip 104KB 중 약 64KB가 이 둘 · 원인 줄: src/features/map/MapView.tsx:16, src/features/import/RefreshImportButton.tsx:7, src/features/import/ImportFlow.tsx:7, src/features/import/sources.ts:2-3, src/features/rating/RatingForm.tsx:11, src/features/lists/ListDetail.tsx:15, src/features/import/ImportSourceList.tsx:9",
+   "fix": "순수 상수 · 링크 판별(SOURCE_LABEL · extractLink(s) · RATING_VISIBILITIES · NOTE_MAX · LIST_NAME_MAX · IMPORT_TIERS 등)을 zod · 출처 구현을 안 부르는 작은 파일(예: import/sourceLabels.ts, rating/ratingConst.ts)로 옮기고 서버 쪽은 그 파일을 다시 내보냄. 빌드 뒤 /map 묶음에 'EPSG' · 'ZodType' 이 없는지로 확인",
+   "decision_needed": null,
+   "team": "code",
+   "also": []
+  },
+  {
+   "id": "C02",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/u/[userId]?tab=wish"
+   ],
+   "title": "프로필 가고 싶은 곳 탭이 1000곳에서 잘리고 숫자도 1000으로 보임",
+   "problem": "164 의 profile_wishlist 함수는 limit 이 없고 앱은 rpc 한 번(range · fetchAll 없음)으로 받는다. Supabase max_rows 1000 때문에 1000곳을 넘는 사람의 목록이 말없이 잘리고, 탭 제목 '가고 싶은 곳 N'도 wish.length 라 1000으로 나온다. 프로필 평가 탭은 60곳 제한과 '최근 평가 N곳까지 보여요' 안내가 있지만 이 탭에는 없다.",
+   "repro": "로컬에서 가고 싶은 곳 995곳 시드 계정(4ee9bf92…)에 want_to_go 12곳을 더해 1007곳으로 만든 뒤 그 계정 JWT로 POST /rest/v1/rpc/profile_wishlist {p_owner: 본인} — 1000행만 옴. 더한 12줄은 바로 지움(995로 되돌림, 트리거로 생긴 알림 없음 확인)",
+   "evidence": "src/features/profile/wishlist.ts:11 · src/app/u/[userId]/page.tsx:146 · :241 '가고 싶은 곳 {wish.length}' · supabase/config.toml:18 max_rows = 1000 · 함수 본문 order by up.saved_at desc, pl.id 뒤 limit 없음 · 실행 결과 rows=1000 (DB 1007)",
+   "fix": "fetchAll(정렬은 이미 고정)로 끝까지 받거나, 평가 탭처럼 개수 상한 + 'N곳까지 보여요' 줄을 두고 탭 숫자는 count 로 따로 셈",
+   "decision_needed": "가고 싶은 곳 탭을 모두 보여 줄지, 평가 탭처럼 최근 N곳만 보여 줄지",
+   "team": "code",
+   "also": []
+  },
+  {
+   "id": "C03",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/api/cron/closure-check"
+   ],
+   "title": "새벽 폐업 확인 크론에 시간 예산이 없고 개인정보 정리 작업이 그 뒤에 있음",
+   "problem": "import-refresh 는 BUDGET_MS 240초로 끊지만 closure-check 는 예산이 없다. 카카오 150곳을 동시 4개 · 한 건 10초 제한으로 읽으면 최악 38번 × 10초 = 380초, 여기에 네이버 리스트 10개를 차례로 읽어 maxDuration 300초를 넘을 수 있다. 함수가 잘리면 job_runs 줄이 끝난 시각 없이 남고, 같은 경로 뒤에 붙은 cleanup_meetup_points(약속 위치 14일 삭제) · cleanup_notifications · transit_legs 30일 삭제(처리방침 제11조)가 그날 돌지 않는다. api_usage 삭제 결과는 기록도 하지 않는다.",
+   "repro": "코드 읽기 — 실제 운영 실행 시간은 운영 DB 를 읽지 않아 확인 못 함",
+   "evidence": "src/app/api/cron/closure-check/route.ts:12-19 (runClosureCheck 뒤에 정리) · src/features/closure/runClosureCheck.ts:6-7 KAKAO_BATCH 150 · NAVER_LISTS 10, 시간 확인 없음 · src/features/closure/checkers.ts:9 KAKAO_CONCURRENCY 4 · :68-80 네이버 리스트 순차 · src/lib/http/timedFetch.ts EXTERNAL_TIMEOUT_MS 10초 · 비교 src/features/import/runImportRefresh.ts:11 BUDGET_MS",
+   "fix": "정리 rpc 세 개를 외부 확인보다 먼저 돌리고, check() 안에 시작 시각 기준 예산(예: 200초)을 두어 넘으면 남은 카카오 · 네이버 확인을 건너뛰고 detail 에 skipped 수를 남김 · api_usage 삭제 오류도 로그 한 줄",
+   "decision_needed": null,
+   "team": "code",
+   "also": []
+  },
+  {
+   "id": "D2",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/lists",
+    "/home",
+    "/feed",
+    "/u/[id]?tab=lists",
+    "/lists/popular"
+   ],
+   "title": "같은 리스트가 화면마다 다른 모양 · 다른 정보",
+   "problem": "QA177 국물 하나가 홈 '팔로잉의 리스트'·피드 소식 카드에서는 사진 2x2, 리스트 탭 '저장한 리스트'와 홈 '내 리스트'(저장함)에서는 업종 아이콘만, 프로필 리스트 탭에서는 썸네일 없는 글자 줄. 아래 정보도 '큐에이친구 | 4곳 | 새로 담긴 곳 4' / '저장함 | 큐에이친구' / '큐에이친구 | 4곳 | 오늘 업데이트' / '4곳 | 1명 저장' / '4곳'으로 다섯 가지. 결정 기록 '리스트 카드 썸네일은 리스트 탭과 홈 카드 공통'과 어긋나고, 리스트가 주인공인데(171) 가장 덜 다듬어진 모양이 프로필에 있음",
+   "repro": "qa-d(큐에이빈손)로 /home, /feed, /lists, /u/<큐에이친구>?tab=lists 비교",
+   "evidence": "img/design-home-d-full-375.png · img/design-feed-d-full-375.png · img/design-lists-d-375.png · img/design-user-c-lists-375.png · src/features/home/HomeLists.tsx:109(photos={[]}) · src/app/lists/page.tsx:166(photos={[]}) · src/app/u/[userId]/page.tsx:262-264(썸네일 없음)",
+   "fix": "저장한 리스트도 getPlaceCovers 로 사진을 넣고, 프로필 리스트 탭은 리스트 탭 줄(ListThumb + MetaLine)과 같은 줄로. 아래 정보 순서를 '주인 | N곳 | (새로 담긴 곳)' 하나로",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D3",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/home",
+    "/lists?view=tier",
+    "/rate",
+    "/my/stats",
+    "/my/recap",
+    "/meet/[id]"
+   ],
+   "title": "'다녀온 곳 기록하기'가 두 가지 뜻, 도착 화면 이름은 '빠르게 평가하기'",
+   "problem": "홈 회색 줄 · 리스트 탭 등급 보기의 '다녀온 곳 기록하기'는 /rate 로 가는데 도착 화면 제목은 '빠르게 평가하기'. 같은 곳으로 가는 내 기록 통계 · 결산 · 가져오기 끝 화면은 여전히 '빠르게 평가하기'. 반면 끝난 약속 화면의 '다녀온 곳 기록하기'는 방문 기록(/meet/[id]/visit)으로 감. 같은 이름이 다른 일, 다른 이름이 같은 일",
+   "repro": "/home 회색 줄 누르기 › 제목 확인 · /my/stats 줄 · 끝난 약속 화면 비교",
+   "evidence": "img/design-home-375.png · img/design-rate-375.png · img/design-my-stats-375.png · img/design-lists-tier-375.png · src/features/home/RateNudge.tsx:19 · src/app/lists/page.tsx:107 · src/app/rate/page.tsx:16 · src/app/my/stats/page.tsx:71 · src/app/my/recap/page.tsx:41 · src/features/import/ImportFlow.tsx:646 · src/app/meet/[meetupId]/page.tsx:44",
+   "fix": "/rate 진입 이름을 하나로(예: 화면 제목도 '다녀온 곳 기록하기' 또는 진입도 모두 '빠르게 평가하기'). 약속 쪽은 '이 약속에서 간 곳 기록하기'처럼 구분",
+   "decision_needed": "/rate 의 이름을 '다녀온 곳 기록하기'(172 문구)로 통일할까요, '빠르게 평가하기'로 되돌릴까요?",
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D4",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/u/[id]"
+   ],
+   "title": "프로필은 아직 평가가 주인공",
+   "problem": "171 ~ 176 뒤 홈 · 피드 · /l 은 리스트 중심인데 프로필은 기본 탭 '평가', 머리 숫자 '평가 N곳', 3숟가락 비율 막대 · 협찬 건수가 맨 위, 리스트는 마지막 탭의 글자 줄. 공유 링크로 들어온 사람이 보는 첫 화면이 '리스트를 받는 서비스'로 안 읽힘(비로그인 프로필도 같음). 0a086cf 뒤 프로필 화면 변경 없음(a203c3f 만)",
+   "repro": "비로그인 /u/<큐에이많이>, 로그인 /u/<큐에이친구>",
+   "evidence": "img/design-anon-user-375.png · img/design-user-375.png · src/app/u/[userId]/page.tsx:151(기본 평가) · :172 · :236-247",
+   "fix": "리스트가 있는 사람은 리스트 탭을 먼저(또는 머리에 대표 리스트 줄), 숫자에 '리스트 N개' 추가",
+   "decision_needed": "프로필 기본 탭을 리스트로 바꿀까요? (정체성 기획안 범위 밖이었음)",
+   "team": "design",
+   "also": [
+    "I09"
+   ]
+  },
+  {
+   "id": "F1",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/onboarding/character",
+    "/my (캐릭터 카드)"
+   ],
+   "title": "캐릭터 고르기 문구가 아직 '평가할수록 자라요'",
+   "problem": "173 에서 성장 점수를 리스트 쪽으로 옮겼고(리스트 만들기 · 내 리스트 저장됨 · 가져오기 먼저, 평가는 30곳 넘으면 2점), 172 는 평가 권유를 줄이기로 했는데 가입 첫 화면과 내 정보 캐릭터 카드가 여전히 평가를 성장 조건으로 내세움. 성장 화면의 '3곳 이상 담은 리스트 N개면 레벨 업' 안내와도 어긋남",
+   "repro": "새 계정 가입 › 닉네임 › 캐릭터 고르기 화면 / 캐릭터를 안 고른 계정으로 /my",
+   "evidence": "src/app/onboarding/character/page.tsx:53 · src/features/growth/GrowthCard.tsx:15 · img/flow-character-copy.png · img/flow-my-growth-copy.png · /my/growth 실화면 '3곳 이상 담은 리스트 7개면 레벨 업'",
+   "fix": "'리스트를 만들고 기록할수록 자라요' 처럼 리스트 · 기록 쪽 문구로 두 곳 함께 교체",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": [
+    "I04"
+   ]
+  },
+  {
+   "id": "F2",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/meet/[id]/invite",
+    "/meet/[id]"
+   ],
+   "title": "친구 더 초대하기를 다녀온 뒤 약속 취소 · 나가기를 하면 지운 약속 화면에 남음",
+   "problem": "초대 화면의 '약속으로 돌아가기'가 Link replace 로 /meet/[id] 를 하나 더 쌓아 기록이 [/meet, /meet/[id], /meet/[id]] 가 됨. 취소 · 나가기 뒤 useLeave 가 history.back 이라 지워진(나간) 약속의 '열 수 없는 약속이에요' 화면에 도착. 97 R19(목록 두 번)와 다른 경로",
+   "repro": "약속 목록 › 새 약속 만들기 › 나중에 할게요 › 친구 더 초대하기 › 약속으로 돌아가기 › 약속 취소 › 약속 취소하기 (history.length 4 확인). 함께하는 사람의 약속 나가기도 같은 구조",
+   "evidence": "실행: 취소 직후 /meet/eb87…(삭제됨) '열 수 없는 약속이에요 / 취소됐거나 내가 나간 약속이에요' · img/flow-meet-cancel-dead.png · src/app/meet/[meetupId]/invite/page.tsx:70 (Link replace) · src/features/meetup/CloseMeetup.tsx:21,66 (useLeave)",
+   "fix": "초대 화면 '약속으로 돌아가기'(만든 직후가 아닐 때)는 useLeave(`/meet/${id}`) 로 뒤로 가게 하거나, 취소 · 나가기 뒤에는 router.replace('/meet') 로 목록에 고정",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": []
+  },
+  {
+   "id": "F3",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/meet/[id]/course",
+    "/meet/[id]/invite (끝난 약속)",
+    "/meet/[id]/visit",
+    "Suspense 안에서 redirect 하는 화면 모두"
+   ],
+   "title": "주소로 바로 연 화면이 Suspense 안 redirect 로 넘어가면 머리 뒤로가 앱 밖으로 나감",
+   "problem": "Suspense 경계 안의 redirect 는 클라이언트 이동으로 처리돼 NavTracker 가 [옛 주소, 새 주소] 두 칸을 쌓음. 브라우저 기록은 replace 라 한 칸뿐인데 canGoBack 이 참이 되어 router.back 이 앱 밖(about:blank · 이전 앱)으로 감. 같은 화면을 바로 열면 /meet 로 정상 이동하는 것과 다름. 예전 코스 알림 · 링크(/course, 111)로 들어온 사람이 해당",
+   "repro": "새 탭에서 /meet/<id>/course 직접 열기 › /meet/<id> 로 넘어감 › 머리 뒤로 › about:blank. /meet/<끝난 약속>/invite 도 같음. 비교: /meet/<id> 직접 열기 › 뒤로 › /meet",
+   "evidence": "실행 결과 '/meet/dea748 landed /meet/dea7…  back -> about:blank' · src/app/meet/[meetupId]/course/page.tsx:6-15 · src/lib/nav/history.ts recordPath · canGoBack",
+   "fix": "NavTracker 에서 history.length 가 늘지 않은 경로 변경은 stack 맨 위를 바꿔 넣기(replace 로 기록), 또는 해당 redirect 를 Suspense 밖(페이지 최상단 · proxy)으로 옮기기",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": []
+  },
+  {
+   "id": "F4",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/meet/[id]/visit",
+    "/visits"
+   ],
+   "title": "같은 가게를 다시 약속으로 가면 방문이 새로 생기지 않고 옛 방문에 합쳐짐",
+   "problem": "visits 가 (created_by, place_id) 하나뿐이라 약속 끝내기 › 방문 기록에서 전에 다녀온 가게를 고르면 옛 방문 줄을 다시 씀: 방문일은 옛 날짜 그대로(existing.visitedOn), 옛 방문에 약속이 없었으면 이번 약속으로 옮겨지고, 옛 방문이 다른 약속에 묶여 있었으면 이번 약속에는 연결되지 않음. 이미 태그된 친구에게는 새 함께 방문 알림도 안 감. 단골 가게를 또 가는 흔한 경우에 '약속 뒤 다녀온 곳' · 방문일이 어긋남",
+   "repro": "qa-c 로 약속 만들기 › qa-a 참여 › 출발지 둘 › 약속 끝내기 › '가람 삼겹살 망원'(11-21 방문 기록 있음, qa-a 태그) 1곳 기록하기",
+   "evidence": "실행 뒤 DB: visits 29ff3eb5 created_at 2026-11-23 · visited_on 2026-11-21 · meetup_id 가 방금 만든 약속으로 바뀜, visit_members 새 줄 없음 · a 알림 없음 · supabase/migrations/20261123100000_visits.sql:11 unique (created_by, place_id) · src/features/visit/visit.ts syncMyVisit · src/features/visit/actions.ts:68-75",
+   "fix": "약속에서 남긴 방문은 약속마다 새 줄(unique 를 (created_by, place_id, meetup_id) 로) 또는 최소한 방문일을 이번 약속 날로 갱신하고 새로 고른 사람에게 알림",
+   "decision_needed": "같은 가게 방문을 한 줄로 둘지(지금), 약속마다 따로 남길지",
+   "team": "기능 흐름",
+   "also": []
+  },
+  {
+   "id": "I02",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/ (시작 화면)",
+    "미리보기 · 홈 화면 앱 설명"
+   ],
+   "title": "시작 화면 세 장이 평가와 가져오기만 말함",
+   "problem": "첫 30초에 보는 소개 세 장이 '누가 몇 숟가락', '가져오기', '3숟가락은 나만 알고 싶은 곳'. 리스트를 받는다는 말이 한 장도 없음. 한 줄 소개 ONE_LINER 도 기획안 1절 교체안('아는 사람이 고른 맛집 리스트를 받아 내 지도에 채워요')이 반영 안 됨",
+   "repro": "비로그인으로 / 열고 세 장 넘기기",
+   "evidence": "src/features/onboarding/IntroSlides.tsx:11-26 · src/components/brand/Wordmark.tsx:9 · img/identity-01-start.png",
+   "fix": "셋째 장(숟가락 등급 설명)을 '믿는 사람 리스트를 받아 내 지도로'로 바꾸고 숟가락은 첫 장 하나로. 한 줄 소개 교체",
+   "decision_needed": "소개 세 장 순서를 가) 리스트 받기 › 가져오기 › 누가 몇 숟가락(추천) 나) 첫 장 그대로, 셋째 장만 리스트로 다) 그대로 중 무엇으로 할까요?",
+   "team": "identity",
+   "also": []
+  },
+  {
+   "id": "I03",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/my/growth",
+    "/my"
+   ],
+   "title": "레벨 7 위로는 평가로만 오름",
+   "problem": "173 뒤에도 리스트 쪽 점수는 모두 상한(만든 리스트 300 · 내 리스트 저장 450 · 가져온 리스트 50 · 첫 가져오기 30, 합 830)인데 평가 쪽 '다녀온 동네 20점', '메뉴 종류 15점', '30곳 넘는 평가 2점', '함께 간 기록', '맛집 순위'는 상한이 없음. 레벨 7이 1,050점이라 그 위는 사실상 평가 게임. qa-a 실측: 평가 쪽 1,536점, 리스트 쪽 200점",
+   "repro": "qa-a 로 /my/growth 받은 점수 내역",
+   "evidence": "src/domain/growth.ts:28-52, 78-91, 107-110 · img/identity-20-growth-a.png",
+   "fix": "평가 쪽 항목에도 상한, 또는 리스트 쪽 상한을 레벨 곡선에 맞춰 늘림. 4단계 국물파/빵파 갈래도 평가 업종 기준이라 함께 검토",
+   "decision_needed": "가) 평가 쪽 동네 · 메뉴 종류에 상한을 두고 리스트 쪽 상한을 늘림(추천, 기존 레벨은 바닥 그대로) 나) 레벨 상한을 낮춤 다) 그대로",
+   "team": "identity",
+   "also": []
+  },
+  {
+   "id": "I05",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/my/recap",
+    "홈 결산 줄 · 떠 있는 배너"
+   ],
+   "title": "결산이 평가한 사람만, 10곳 미만엔 주황 '빠르게 평가하기'",
+   "problem": "결산은 rated_at 기준이라 리스트만 쓰는 사람(새 정체성의 중심 사용자)은 결산 자체가 없음. 10곳 미만 카드는 '○곳 더 평가하면'과 주황 주 버튼 '빠르게 평가하기'. 기획안 2절 '10곳 미만은 올해 저장한 곳, 만든 리스트 카드로'가 반영 안 됨. 지금이 12월이라 바로 보임",
+   "repro": "평가 1 ~ 9곳 계정으로 /my/recap 넘기기",
+   "evidence": "src/features/recap/recap.ts:164-166 · src/features/recap/RecapStory.tsx:95-108 · src/app/my/recap/page.tsx:33-45",
+   "fix": "10곳 미만 카드를 저장 · 만든 리스트 · 저장한 리스트 숫자로, 주황 버튼은 '내 리스트 보기' 쪽으로. 평가 0곳이어도 저장 · 리스트가 있으면 짧은 결산",
+   "decision_needed": "올해 결산을 가) 10곳 미만 카드만 리스트 쪽으로 바꿈(추천, 작게) 나) 평가 0곳에게도 리스트 결산을 새로 엶 다) 내년부터 다시 설계 중 무엇으로 할까요?",
+   "team": "identity",
+   "also": []
+  },
+  {
+   "id": "I06",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/home"
+   ],
+   "title": "12월 홈 첫 화면에 리스트 카드가 없음",
+   "problem": "쓰던 사람 홈 첫 화면이 도구 네 칸 › 알림 › '다녀온 곳 기록하기 평가 전 584곳' › 결산 줄 › 내 지도 띠. 375x667 에선 리스트가 하나도 안 보이고, 375x812 에선 리스트 제목만 보이고 카드는 결산 배너가 가림. 결산이 줄과 배너로 두 번. 171 검증 기준 '첫 화면 안 리스트 1개 이상' 미달(내 지도 위치는 사용자 결정 2026-12-09, 결산 두 번은 결정 7)",
+   "repro": "qa-a 로 /home 375x667 · 375x812",
+   "evidence": "src/app/home/page.tsx:113-146, 158-161 · img/identity-22-home-a-se.png, identity-21-home-a-first.png",
+   "fix": "결산 기간엔 줄 또는 배너 하나만, 또는 '다녀온 곳 기록하기'와 결산을 한 줄로",
+   "decision_needed": "12월 홈에서 가) 결산은 떠 있는 배너만 두고 줄은 뺌(추천, 리스트가 올라옴) 나) 줄만 두고 배너는 뺌 다) 그대로",
+   "team": "identity",
+   "also": [
+    "D1"
+   ]
+  },
+  {
+   "id": "I07",
+   "priority": "P2",
+   "size": "M",
+   "screens": [
+    "/home (팔로잉 0명)",
+    "/l 에서 가입한 사람"
+   ],
+   "title": "차가운 시작: 팔로우할 사람이 비고 문구는 사실과 다름",
+   "problem": "저장 0곳 새 계정 홈 '팔로우할 사람'에 사람 없이 '사람 찾기' 원 하나, 그 위 '내가 저장한 곳이 겹치는 사람이에요'. 남의 리스트를 저장해도 그 주인이 추천에 안 뜸(saved_lists 는 취향 신호가 아님, 기획안 3절 '기존 신호: 리스트 저장도 같은 쪽 신호' 미반영). /l 로 가입한 사람의 보낸 사람 카드(163)는 가져오기 끝 화면에만 있어 가져오기를 건너뛰면 홈에서 볼 일이 없음",
+   "repro": "새 계정 › 가져오기 건너뜀 › 홈 › 많이 저장된 리스트 저장 › 홈 다시: 팔로우할 사람 빈칸 그대로",
+   "evidence": "src/app/home/page.tsx:70-72, 151-155 · supabase/migrations/20270110100000_taste_reactions_175.sql:39-74, 124 (후보 문턱에 저장한 리스트 없음) · src/features/people/onboardingPeople.ts:24-31 (가져오기 화면만 씀) · img/identity-05-home-new.png, identity-13-home-after-savelist.png",
+   "fix": "홈 팔로우할 사람에 onboarding_people(보낸 사람 · 같은 동네 · 업종) 받침, 저장한 리스트 주인을 후보로. 사람이 없으면 설명 문구를 '아직 추천할 사람이 없어요'로",
+   "decision_needed": null,
+   "team": "identity",
+   "also": [
+    "F6"
+   ]
+  },
+  {
+   "id": "I08",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/l/[listId] 비로그인"
+   ],
+   "title": "링크로 받은 비회원에게 먹킷이 무엇인지 안 보임",
+   "problem": "가입으로 이어지는 가장 큰 입구인데 화면에 로고 · 한 줄 소개가 없음. 아래 바는 엄지 둘 + '리스트 저장' + '새로 담는 곳도 따라와요'. 저장하면 내 지도가 생긴다는 약속이 없고(I01 과 같은 뿌리), 가입 뒤 홈은 '저장해 둔 맛집부터 가져와요' 큰 카드부터",
+   "repro": "비로그인 /l/f2556e14-312e-42e4-9543-28c1e3f8dce6 375 · 320",
+   "evidence": "src/app/l/[listId]/page.tsx:76-95 · src/features/share/PublicListSaveBar.tsx:19-30 · img/identity-15-l-signedout-375.png, identity-16-l-signedout-320.png",
+   "fix": "머리 줄 위에 작은 글자 로고 + 태그라인 한 줄, 아래 안내를 '저장하면 내 먹킷 지도에 모여요'로(I01 결정에 맞춰)",
+   "decision_needed": null,
+   "team": "identity",
+   "also": []
+  },
+  {
+   "id": "I10",
+   "priority": "P2",
+   "size": "S",
+   "screens": [
+    "/home 요즘 많이 저장된 리스트",
+    "/lists/popular"
+   ],
+   "title": "많이 저장된 리스트 순위가 새 계정 저장도 그대로 셈",
+   "problem": "모두에게 보이는 유일한 공개 순위인데 저장 수를 계정 조건 없이 셈. 가짜 계정 몇 개로 리스트를 새 사용자 홈 맨 위에 올릴 수 있음 → 리스트 안 가게 노출 레버(비협상 1 위험). 166 새 계정 조건(7일 미만 · 평가 5곳 미만)이 여기엔 없음. 실제 악용은 확인 안 함",
+   "repro": "코드 확인",
+   "evidence": "supabase/migrations/20270109100000_list_reactions_174.sql:275-282 popular_public_lists (saved_lists 를 그대로 count)",
+   "fix": "순위 계산에서 가입 7일 미만 또는 저장 0곳 계정의 저장을 빼고, 화면 숫자 'N명 저장'도 같은 기준으로",
+   "decision_needed": null,
+   "team": "identity",
+   "also": [
+    "S02"
+   ]
+  },
+  {
+   "id": "C04",
+   "priority": "P3",
+   "size": "S",
+   "screens": [],
+   "title": "단위 시험이 가끔 'window is not defined' 로 실패 처리됨",
+   "problem": "src/app/page.test.tsx 가 StartPage 에 Promise params 를 넘겨 그린 뒤 정리하지 않아, 시험 환경이 내려간 뒤 React 예약 작업이 돌며 잡히지 않은 오류가 난다. vitest 는 시험이 모두 통과해도 Errors 1 로 끝나 pnpm test 가 실패한다.",
+   "repro": "node node_modules/vitest/vitest.mjs run 을 네 번 — 첫 번째만 'Unhandled Errors 1 … originated in src/app/page.test.tsx', 나머지 셋은 통과",
+   "evidence": "src/app/page.test.tsx:8 render(<StartPage params={Promise.resolve({})} …/>) 뒤 unmount · cleanup 없음 · 실행 결과 'ReferenceError: window is not defined at performWorkOnRootViaSchedulerTask'",
+   "fix": "그 시험 끝에 unmount 하거나 afterEach(cleanup) · 그리기 전에 await act(...) 로 Suspense 를 다 풀고 단정",
+   "decision_needed": null,
+   "team": "code",
+   "also": []
+  },
+  {
+   "id": "C05",
+   "priority": "P3",
+   "size": "S",
+   "screens": [],
+   "title": "부르는 곳 없는 함수 넷 — 그중 DB 함수 하나는 비로그인도 부를 수 있음",
+   "problem": "public.recent_public_lists 는 앱 · 다른 DB 함수 · 트리거 · 정책 어디서도 안 쓰이는데 anon · authenticated 실행 권한이 남아 있고, 174 의 별로예요 · list_unrecommended 거르기가 없는 옛 기준으로 공개 리스트를 돌려준다(전체 공개 리스트만이라 유출은 아님). 앱 코드의 regionName(PlaceMap.tsx) 은 어디서도 안 부르고, getThreeTop(rank.ts) · summarizeNaverCuisines(naverCuisine.ts) 은 시험에서만 쓰인다.",
+   "repro": "src 의 .rpc( 이름을 모아 로컬 pg_proc 과 대조 · 남은 함수는 prosrc · pg_trigger · pg_policies · 기본값 식에서 이름 검색",
+   "evidence": "supabase/migrations/20261224100000_block_private_103.sql:355 (마지막 판) · has_function_privilege('anon', recent_public_lists) = true · src/features/map/PlaceMap.tsx:96 regionName · src/features/rank/rank.ts:33 getThreeTop (src/features/lists/dataPerf.db.test.ts:59 에서만) · src/features/import/naver/naverCuisine.ts summarizeNaverCuisines",
+   "fix": "recent_public_lists 는 drop function(새 마이그레이션) · 앱 함수 셋은 지우고 시험도 함께 정리",
+   "decision_needed": null,
+   "team": "code",
+   "also": []
+  },
+  {
+   "id": "C06",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/rate/[placeId]"
+   ],
+   "title": "평가 화면이 사진을 안 올려도 Supabase 브라우저 클라이언트 290KB 를 먼저 받음",
+   "problem": "MediaUploader 가 브라우저 Supabase 클라이언트를 정적으로 불러와 평가 화면 첫 JS 에 supabase-js · @supabase/ssr 묶음이 들어간다. 이 화면이 경로별 묶음 중 가장 크다(gzip 139KB, 다음 /map 104KB). 평가 두 단계(67-2)에서 등급만 누르고 끝나는 사람이 많음.",
+   "repro": "C01 과 같은 빌드 · rate/[placeId] entryJSFiles 중 39iqn2tdem40r.js (GoTrueClient · PostgrestClient 포함, 이 경로에만 있음)",
+   "evidence": "39iqn2tdem40r.js 289,746B (gzip 77KB) · src/features/rating/MediaUploader.tsx (lib/supabase/client 를 쓰는 유일한 파일)",
+   "fix": "사진 고르기를 누른 때 import('@/lib/supabase/client') 로 늦게 불러옴",
+   "decision_needed": null,
+   "team": "code",
+   "also": []
+  },
+  {
+   "id": "D10",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/l/[id]",
+    "/p/[id]"
+   ],
+   "title": "시트 머리 모양이 제각각",
+   "problem": "로그인 시트는 손잡이 + 제목 + X, 좋아한 사람 시트는 손잡이 + 제목(X 없음), 가게 화면 '리스트에 담기'는 제목 없는 펼침 목록(버튼 위로 뜸, 손잡이 · 닫기 없음)",
+   "repro": "비로그인 /l › 리스트 저장 · 주인 /l › N명이 좋아해요 · /p › 리스트에 담기",
+   "evidence": "img/design-sheet-login-375.png · img/design-sheet-likers-375.png · img/design-sheet-addlist-375.png",
+   "fix": "공용 시트 머리(손잡이 + 제목 + 닫기) 하나로",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D11",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/p/[id]",
+    "/meet/[id]"
+   ],
+   "title": "회색 상자 위 옅은 글자 대비 4.37:1",
+   "problem": "text-subtle(#6e737c)를 surface(#f4f5f6) 위 13px 에 쓰면 4.37:1 로 4.5 미만 — 가게 화면 내 평가 방문일, 약속 '귀가 안 넣었어요'",
+   "repro": "글자색 · 배경색 대비 계산(375 첫 화면)",
+   "evidence": "img/design-place-375.png · img/design-meet-open-375.png · src/app/globals.css:21,24",
+   "fix": "surface 위 작은 글자는 text-muted(#5b5f69)",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D12",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/lists/popular"
+   ],
+   "title": "탭 제목과 화면 제목 다름",
+   "problem": "브라우저 · 홈 화면 앱 제목은 '공개 리스트', 화면 머리는 '많이 저장된 리스트', 홈 섹션은 '요즘 많이 저장된 리스트'",
+   "repro": "/lists/popular 문서 제목 확인",
+   "evidence": "img/design-lists-popular-375.png · src/app/lists/popular/page.tsx:13,19",
+   "fix": "metadata title 을 '많이 저장된 리스트'로",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D6",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/home"
+   ],
+   "title": "빈 계정 홈 첫 화면에 가져오기 입구 둘",
+   "problem": "저장 0곳이면 주황 카드 '저장한 맛집 가져오기'와 바로 아래 도구 칸 '가져오기'가 같은 곳으로 감",
+   "repro": "qa-d 와 같은 저장 0곳 계정으로 /home",
+   "evidence": "img/design-home-first-d-375.png · src/app/home/page.tsx:114-124 · homeTools({ empty })",
+   "fix": "empty 일 때 도구 칸에서 가져오기를 빼거나 다른 도구로",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D7",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/map (팔로잉, 팔로우 0명)"
+   ],
+   "title": "글자만 둥근 알약을 이동 버튼에 씀",
+   "problem": "팔로잉 지도 빈 상태의 '사람 찾기'가 아이콘 없는 rounded-full 연주황 알약 링크(/people). 결정 기록 '글자만 둥근 알약은 거르기 칩으로 읽힘, 이동 버튼에 쓰지 않기' 위반",
+   "repro": "팔로우 0명 계정으로 /map › 팔로잉",
+   "evidence": "src/features/map/MapView.tsx:722 (캡처 못 함 — 헤드리스에서 카카오맵이 안 떠 빈 상태 분기까지 못 감)",
+   "fix": "홈 SectionHead 처럼 글자 + › 줄, 또는 네모 버튼",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D8",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/lists/[id]",
+    "/map",
+    "/search",
+    "/l/[id]",
+    "/"
+   ],
+   "title": "누르는 곳 44px 미만",
+   "problem": "리스트 상세 공개 범위 · 지도 색 28px 높이, 편집 30x36, 지도 등급/리스트 전환 28px, 지도 카드 손잡이 64x24, 검색 지우기 28x28, /l 주인 이름 링크 20px, 시작 화면 약관 링크 14px",
+   "repro": "375 · 320 에서 각 화면 버튼 크기 측정(getBoundingClientRect)",
+   "evidence": "img/design-lists-detail-375.png · img/design-map-375.png · src/features/lists/ListDetail.tsx:160,171,246 · src/features/map/MapView.tsx:854 · src/features/search/SearchView.tsx:77 · src/app/l/[listId]/page.tsx:81",
+   "fix": "보이는 크기는 두고 누르는 영역만 before:absolute 로 44px 까지(min-h-11 또는 -my 여백)",
+   "decision_needed": null,
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "D9",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/l/[id]",
+    "/feed",
+    "/p/[id]"
+   ],
+   "title": "'좋아요' 아이콘이 리스트는 엄지, 평가는 하트",
+   "problem": "같은 '좋아요'가 평가 카드는 하트(21 결정), 공유 리스트 아래는 엄지(174 Q1). 알림함에서는 둘 다 '좋아해요'로 섞여 나옴",
+   "repro": "/feed 하트와 /l 아래 버튼 비교",
+   "evidence": "img/design-l-other-vp-375.png · img/design-feed-375.png · img/design-notifications-375.png · src/features/share/ListLikes.tsx:53-98",
+   "fix": "결정 유지면 그대로 · 바꾼다면 리스트 좋아요도 하트로 하고 별로예요만 다른 모양",
+   "decision_needed": "결정 재검토: 174 Q1(엄지)을 유지할까요?",
+   "team": "design",
+   "also": []
+  },
+  {
+   "id": "F5",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/onboarding/nickname"
+   ],
+   "title": "소셜 로그인 직후 닉네임 전에 앱을 닫으면 캐릭터 · 가져오기 단계를 건너뜀",
+   "problem": "처음 가입 흐름(캐릭터 › 저장해 둔 맛집 가져오기)은 auth 콜백이 next 에 넣을 때만 생김. 콜백 뒤 닉네임 화면에서 나갔다가 다시 열면 proxy 가 /onboarding/nickname?next=/home 으로 보내 닉네임 다음 바로 홈",
+   "repro": "닉네임 안 정한 계정으로 / 또는 /home 열기 › 닉네임 저장 › /home 도착 (캐릭터 · 가져오기 없음)",
+   "evidence": "실행: '/ -> /onboarding/nickname?next=%2Fhome' 뒤 저장하면 /home · src/proxy.ts:37-38 · src/app/auth/callback/route.ts afterSignup",
+   "fix": "proxy 의 닉네임 단계 next 가 SIGNED_IN_HOME 이면 afterSignup(next) 를 같이 적용",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": []
+  },
+  {
+   "id": "F7",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/l/[id]"
+   ],
+   "title": "공유 리스트에서 주인을 차단하면 '만든 사람이 비공개로 바꿨거나 지운 리스트예요'",
+   "problem": "차단 확인 뒤 같은 화면이 새로 그려지며 차단한 본인에게 사실과 다른 안내가 뜸",
+   "repro": "qa-d 로 /l/<qa-c 공개 리스트> › ⋮ › 큐에이친구님 차단하기 › 차단하기",
+   "evidence": "실행 결과 '볼 수 없는 리스트예요 | 만든 사람이 비공개로 바꿨거나 지운 리스트예요' · img/flow-block-list-msg.png",
+   "fix": "차단 뒤에는 useLeave 로 이전 화면 + '차단했어요' 위쪽 알림",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": []
+  },
+  {
+   "id": "F8",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/import/google"
+   ],
+   "title": "UTF-8 표시가 없는 zip 은 한글 파일 이름이 깨지고 '가고 싶은 장소'를 못 알아봄",
+   "problem": "파일 이름을 UTF-8 표시(general purpose bit 11)가 있을 때만 바르게 읽음. 맥 터미널 zip 으로 만든 같은 내용은 'QA ë¦¬ì¤í¸' 처럼 깨진 리스트 이름으로 저장되고 가고 싶은 장소도 보통 리스트로 담김. 구글이 보낸 원본 zip 은 표시가 있어 정상일 가능성이 높아 다시 압축한 경우에만 해당",
+   "repro": "Takeout/저장됨/가고 싶은 장소.csv 를 macOS zip CLI 로 묶어 올리기 › 목록에 깨진 이름 · '리스트로 담기'. Python zipfile(0x800)로 묶으면 정상",
+   "evidence": "실행 결과 두 가지 비교(깨짐: 'ê°ê³  ì¶ì ì¥ì 2곳, 리스트로 담기' / 정상: '가고 싶은 장소 2곳, 가고 싶은 곳으로 저장')",
+   "fix": "fflate 이름이 UTF-8 로 맞지 않으면 TextDecoder('utf-8') · ('euc-kr') 로 다시 풀어 보기",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": []
+  },
+  {
+   "id": "F9",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/home 팔로잉의 리스트"
+   ],
+   "title": "팔로잉의 리스트 '새로 담긴 곳 N'이 방금 만든 리스트 전체 · 가져오기 · 새로 고침까지 셈",
+   "problem": "fresh 는 이레 안 added_at 수라 방금 만든 3곳 리스트도 '새로 담긴 곳 3', 가져온 원본 새로 고침으로 들어온 곳도 셈. 176 리스트 소식은 직접 담은 곳(news)만 세기로 해서 두 숫자가 다름",
+   "repro": "qa-c 로 3곳 리스트 만들고 전체 공개 › qa-d(팔로워) 홈 › '새로 담긴 곳 3'",
+   "evidence": "실행 결과 'QA177 국물 | 큐에이친구 | 3곳 | 새로 담긴 곳 3' · supabase/migrations/20270108100000_following_lists_171.sql:8",
+   "fix": "fresh 를 li.news = true 이고 published_at 뒤에 담긴 곳으로",
+   "decision_needed": null,
+   "team": "기능 흐름",
+   "also": [
+    "D5"
+   ]
+  },
+  {
+   "id": "I11",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "/notifications"
+   ],
+   "title": "내 리스트가 저장돼도 주인은 모름",
+   "problem": "리스트를 만들 보상 고리가 좋아요 알림 하나. 저장은 좋아요보다 강한 신호인데 알림함 · 푸시가 없음(알림 종류에 list_save 없음). '저장하면 레벨 점수'만 있음",
+   "repro": "코드 확인",
+   "evidence": "src/features/notifications/ (comment · follow · like · list_like · meetup_* · recap · visit_tag 만)",
+   "fix": "'○○님 외 N명이 내 리스트를 저장했어요' 알림함 한 줄(푸시는 끔이 기본), 좋아요와 같은 30분 묶기",
+   "decision_needed": "리스트 저장 알림을 가) 알림함에만(추천) 나) 알림함 + 푸시 다) 만들지 않음",
+   "team": "identity",
+   "also": []
+  },
+  {
+   "id": "S03",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "성장 · 레벨"
+   ],
+   "title": "imported_items 를 직접 넣어 성장 점수 80점(첫 가져오기 30 + 가져온 리스트 5개 50)을 얻을 수 있음",
+   "problem": "173 growth_of 는 imported_items 의 (source, source_list_id) 수와 존재 여부로 점수를 줘요. 그런데 imported_items 는 정책 '본인 원본만 추가 · 수정'과 INSERT/UPDATE 권한이 남아 있어 REST 로 가짜 원본 줄을 넣으면 가져오기 없이 점수가 올라요. 레벨이 공개(134)라 남에게 보이는 숫자.",
+   "repro": "qa-d 토큰으로 REST POST /rest/v1/imported_items 에 source_list_id 가 다른 5줄(같은 place_id) › rpc/my_growth 가 imported=false · imported_lists=0 에서 imported=true · imported_lists=5 로. 넣은 줄은 바로 지움",
+   "evidence": "pg_policies imported_items INSERT/UPDATE (auth.uid() = user_id) · column_privileges INSERT/UPDATE 전 칸 · supabase/migrations/20270107173000_growth_lists_173.sql:76-78 · src/domain/growth.ts:47-50",
+   "fix": "imported_items 쓰기는 서버(서비스 키)만 — saveImportedList 는 이미 admin, 직접 새로 고침(refreshActions › refreshImport 의 memo · alias update)도 import_sources 처럼 importSourcesWriter 로 옮긴 뒤 insert, update 거두기(57 순서: 코드 먼저)",
+   "decision_needed": null,
+   "team": "보안과 데이터",
+   "also": []
+  },
+  {
+   "id": "S04",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "리스트 좋아요 푸시",
+    "차단"
+   ],
+   "title": "차단해도 리스트 좋아요 · 별로예요 줄이 남고, 좋아요 푸시 '외 N명'이 차단한 사람까지 셈",
+   "problem": "after_block 은 saved_lists 는 지우지만 174 의 list_reactions 는 지우지 않아요. 화면 함수(list_reaction_summary · list_news)는 block_ids 로 거르지만 notifyListLike 는 서비스 키로 전체 좋아요 수를 세어 '○○님 외 N명'의 N 이 주인이 보는 좋아요 수보다 클 수 있어요. 차단을 풀면 예전 반응이 그대로 되살아남.",
+   "repro": "A 가 B 리스트에 좋아요 › B 가 A 를 차단 › C 가 좋아요 › B 푸시 '○○님 외 1명' (좋아한 사람 시트는 C 하나). 코드 · 함수 정의로 확인, 푸시 발송은 실행 안 함",
+   "evidence": "pg_get_functiondef(after_block) — list_reactions 없음 · src/features/share/listLikeNotify.ts:20-25 (count 에 차단 거르기 없음)",
+   "fix": "after_block 에 서로의 리스트에 단 list_reactions 삭제 추가(saved_lists 와 같은 꼴) · 푸시 수는 list_reaction_summary 와 같은 기준",
+   "decision_needed": null,
+   "team": "보안과 데이터",
+   "also": []
+  },
+  {
+   "id": "S05",
+   "priority": "P3",
+   "size": "S",
+   "screens": [
+    "REST 직접 읽기"
+   ],
+   "title": "비회원 키로 전체 회원 목록(닉네임 · 가입 시각 · 사진 경로)과 팔로우 관계 전체를 한 번에 내려받을 수 있음",
+   "problem": "profiles 정책은 비회원에게 모든 줄을, follows 정책은 is_blocked 가 비회원이면 false 라 모든 관계를 열어 둬요. /u 는 사람 하나씩 보는 화면인데 REST 는 28,365명 전체와 팔로우 그래프를 페이지로 긁을 수 있고, 차단당한 사람도 로그아웃하면 차단한 사람의 팔로우 관계를 봐요(차단 사이 숨김이 로그인 상태에서만).",
+   "repro": "publishable key 만으로 GET /rest/v1/profiles?select=created_at (Prefer: count=exact) › Content-Range 0-0/28365 · GET /rest/v1/follows?select=follower_id,followee_id 200",
+   "evidence": "pg_policies profiles SELECT roles {public} NOT hidden_from_me(id) · follows SELECT roles {public} · 로컬 실행 결과",
+   "fix": "anon 의 profiles · follows 직접 select 를 거두고 /u · 팔로워 목록은 사람 하나를 받는 security definer 함수로만(이미 쓰는 profile_* 함수 꼴)",
+   "decision_needed": "비회원도 프로필을 보게 둔 결정(117 · 118)에서 전체 목록 · 팔로우 관계를 한 번에 받는 것까지 열어 둘까요, 사람 단위 함수로만 줄일까요?",
+   "team": "보안과 데이터",
+   "also": []
+  }
+ ],
+ "decisions": [
+  {
+   "id": "Q1",
+   "item": "I01",
+   "question": "저장한 리스트를 지도에 어떻게 보일까요?",
+   "options": [
+    "가) 지도 리스트 보기에 따라오는 핀 — 주인이 담으면 같이 늘고, 내 장소 숫자 · 등급은 안 건드림",
+    "나) 저장할 때 가게를 가고 싶은 곳으로 함께 저장",
+    "다) 그대로, 문구만 정직하게"
+   ],
+   "recommend": "가) 정체성 그대로이고 카카오 구독과 겨룰 최소 조건. 나)는 내 장소가 남의 가게로 불어남"
+  },
+  {
+   "id": "Q2",
+   "item": "I02",
+   "question": "시작 화면 세 장 순서",
+   "options": [
+    "가) 리스트 받기 › 가져오기 › 누가 몇 숟가락",
+    "나) 첫 장 그대로, 셋째 장만 리스트로",
+    "다) 그대로"
+   ],
+   "recommend": "가) 첫인상이 지금은 숟가락 앱. 문구 · 그림만이라 되돌리기 쉬움"
+  },
+  {
+   "id": "Q3",
+   "item": "I05",
+   "question": "올해 결산",
+   "options": [
+    "가) 평가 10곳 미만 카드만 리스트 쪽으로",
+    "나) 평가 0곳에게도 리스트 결산",
+    "다) 내년에 다시 설계"
+   ],
+   "recommend": "가) 작고 지금 철에 맞음"
+  },
+  {
+   "id": "Q4",
+   "item": "I06",
+   "question": "12월 홈 결산 표시",
+   "options": [
+    "가) 떠 있는 배너만",
+    "나) 회색 줄만",
+    "다) 그대로"
+   ],
+   "recommend": "가) 리스트 카드가 첫 화면으로 올라옴"
+  },
+  {
+   "id": "Q5",
+   "item": "-",
+   "question": "홈 '약속 잡기' 칸",
+   "options": [
+    "가) 그대로 두고 출시 뒤 쓰임을 봄",
+    "나) 약속 있을 때만 알림 줄, 칸은 리스트 도구로",
+    "다) 내 정보로 옮김"
+   ],
+   "recommend": "가) 도구 칸은 128 · 12-09 에 되돌린 이력"
+  },
+  {
+   "id": "Q6",
+   "item": "I03",
+   "question": "성장 점수 윗단",
+   "options": [
+    "가) 평가 쪽 동네 · 메뉴 종류에 상한, 리스트 쪽 상한을 늘림(레벨 바닥 그대로)",
+    "나) 레벨 상한을 낮춤",
+    "다) 그대로"
+   ],
+   "recommend": "가) 레벨은 떨어지지 않으면서 리스트로도 오름 — 출시 뒤에 해도 됨"
+  },
+  {
+   "id": "Q7",
+   "item": "I10",
+   "question": "새 계정(가입 7일 미만 · 평가 5곳 미만)을 어디서 거를까요?",
+   "options": [
+    "가) 뭐 먹지 추천과 많이 저장된 리스트 저장 수 모두",
+    "나) 많이 저장된 리스트만",
+    "다) 그대로"
+   ],
+   "recommend": "가) 166 과 같은 글 하나로 가게 레버를 닫음. 뭐 먹지에서 모르는 평가자 374명 중 373명이 조건 미달이었음"
+  },
+  {
+   "id": "Q8",
+   "item": "S05",
+   "question": "비회원이 회원 목록 · 팔로우 관계를 한꺼번에 받는 것",
+   "options": [
+    "가) 비회원은 사람 단위 조회만(함수), 로그인은 그대로",
+    "나) 그대로"
+   ],
+   "recommend": "가) 비회원 프로필 보기(117)는 그대로 두고 통째 내려받기만 막음"
+  },
+  {
+   "id": "Q9",
+   "item": "C02",
+   "question": "프로필 '가고 싶은 곳' 탭",
+   "options": [
+    "가) 모두 보여 주기(1000곳씩 이어 받기)",
+    "나) 평가 탭처럼 최근 N곳만"
+   ],
+   "recommend": "가) 탭 숫자와 목록이 맞음"
+  },
+  {
+   "id": "Q10",
+   "item": "F4",
+   "question": "같은 가게에 다시 간 방문",
+   "options": [
+    "가) 약속마다 따로 남김",
+    "나) 지금처럼 가게마다 한 줄"
+   ],
+   "recommend": "가) 같은 친구와 다시 간 날 · 새 태그가 남아야 기록이 맞음"
+  },
+  {
+   "id": "Q11",
+   "item": "D3",
+   "question": "/rate 화면 이름",
+   "options": [
+    "가) '다녀온 곳 기록하기'로 통일, 끝난 약속의 방문 기록 버튼은 '방문 기록하기'로",
+    "나) '빠르게 평가하기'로 되돌림"
+   ],
+   "recommend": "가) 172 결정(평가 권유 줄이기)과 맞음"
+  },
+  {
+   "id": "Q12",
+   "item": "D4",
+   "question": "프로필 첫 탭",
+   "options": [
+    "가) 리스트 먼저, 숟가락 비율은 평가 탭 안으로",
+    "나) 그대로"
+   ],
+   "recommend": "가) 팔로우 판단을 리스트로"
+  },
+  {
+   "id": "Q13",
+   "item": "D9",
+   "question": "좋아요 아이콘",
+   "options": [
+    "가) 그대로(리스트 엄지, 평가 하트)",
+    "나) 둘 다 하트"
+   ],
+   "recommend": "가) 174 결정, 대상이 달라 구분되는 편이 나음"
+  },
+  {
+   "id": "Q14",
+   "item": "I11",
+   "question": "내 리스트가 저장됐을 때",
+   "options": [
+    "가) 알림함에만 묶어서 한 줄, 푸시 없음",
+    "나) 지금처럼 없음"
+   ],
+   "recommend": "가) 리스트를 만들 보상. 출시 뒤에 해도 됨"
+  }
+ ],
+ "bundles": [
+  {
+   "no": "178",
+   "title": "악용 막기 · 권한",
+   "items": [
+    "S01",
+    "I10",
+    "S03",
+    "S04",
+    "S05",
+    "C05"
+   ],
+   "why": "리스트 소식 고정(P1)과 새 계정으로 순위 · 추천 올리기를 먼저. 마이그레이션 위주, 화면 거의 없음",
+   "needs_mockup": false
+  },
+  {
+   "no": "179",
+   "title": "운영 안정 · 속도",
+   "items": [
+    "C03",
+    "C02",
+    "C01",
+    "C06",
+    "C04"
+   ],
+   "why": "크론 정리 작업 보장 · 1000곳 잘림 · 지도 첫 JS 64KB",
+   "needs_mockup": false
+  },
+  {
+   "no": "180",
+   "title": "흐름 고치기",
+   "items": [
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F7",
+    "F8",
+    "F9"
+   ],
+   "why": "약속 뒤로가기 · 바로 연 주소 뒤로가기 · 방문 기록 · 작은 흐름",
+   "needs_mockup": false
+  },
+  {
+   "no": "181",
+   "title": "저장한 리스트를 내 지도에",
+   "items": [
+    "I01"
+   ],
+   "why": "정체성 문장의 마지막 고리. 지도 · 데이터 · 화면 모두라 한 세션",
+   "needs_mockup": true
+  },
+  {
+   "no": "182",
+   "title": "처음 30초와 차가운 시작",
+   "items": [
+    "I02",
+    "F1",
+    "I08",
+    "I07",
+    "D3",
+    "D6"
+   ],
+   "why": "시작 화면 · 캐릭터 문구 · /l 소개 줄 · 팔로우할 사람 · 이름 통일",
+   "needs_mockup": true
+  },
+  {
+   "no": "183",
+   "title": "12월 홈 · 결산 · 프로필",
+   "items": [
+    "I06",
+    "I05",
+    "D4"
+   ],
+   "why": "지금 철에 보이는 것 · 프로필 첫 탭",
+   "needs_mockup": true
+  },
+  {
+   "no": "184",
+   "title": "디자인 다듬기",
+   "items": [
+    "D2",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12"
+   ],
+   "why": "리스트 카드 한 모양 · 44px · 시트 머리 · 대비",
+   "needs_mockup": true
+  },
+  {
+   "no": "출시 뒤",
+   "title": "미뤄도 되는 것",
+   "items": [
+    "I03",
+    "I11"
+   ],
+   "why": "성장 윗단 · 저장 알림 — 쓰임을 보고",
+   "needs_mockup": false
+  }
+ ],
+ "not_checked": [
+  "보안과 데이터: supabase test db --local 전체 37파일 425개 통과(Result: PASS) — 실패 없음. 174 · 176 시험은 있으나 published_at · added_at 직접 쓰기 시험은 없음(S01)",
+  "보안과 데이터: 새 함수 · 칸 확인해서 문제 없던 것: set_list_reaction(비공개 · 내 리스트 · 차단 사이 · anon 거절 실측), list_reactions 남의 줄 안 읽힘, list_likers 주인 아니면 빈 결과, list_reaction_summary 비공개 리스트 빈 결과, 차단당한 계정에서 profile_lists · profile_ratings · growth_public · profiles 빈 결과, 비회원 profile_ratings · place_ratings 의 나만 메모 빈 값, 비회원 list_meta 비공개 빈 결과, security definer 함수 search_path 빠진 것 0개, private 스키마는 API 미노출",
+  "보안과 데이터: 서버 액션 새것(reactionActions · followUpActions · lists · safety) 은 zod 확인 · 로그인 확인 있음, 푸시 문구에 위치 · 가게 · 리스트 이름 없음, 로그는 user id · 코드만, 커밋된 비밀값 키 모양 없음(이력의 sb_secret_ 는 문서 언급만)",
+  "보안과 데이터: Storage(avatars · 평가 사진) 정책 실측, 웹 화면으로 /l · /p · /u 비회원 흐름 · intent 이어 하기 브라우저 재현 — 이번엔 DB · REST 위주로만 봄, 개발 서버 안 띄움",
+  "보안과 데이터: 운영 DB · 운영 사이트는 보지 않음(지시대로)",
+  "보안과 데이터: taste_matches 의 저장 겹침이 가고 싶은 곳(공개 범위대로)을 세는 것 · 팔로잉에게 좋아요 얼굴이 보이는 것은 결정(172 · 174)으로 보고 넣지 않음",
+  "code: *.db.test.ts (vitest 로컬 DB 시험 32파일) — 실행하면 로컬 DB 에 시험 계정이 쌓여 돌리지 않음. pgTAP(supabase test db)는 37파일 425건 모두 통과(트랜잭션 되돌림)",
+  "code: DB 함수 속도는 시드 규모에서만: 팔로잉 258 · 300명, 공개 리스트 담기 578줄, 평가 공개 2459줄로 트랜잭션 안에서 부풀려(되돌림) list_news 7 ~ 11ms · following_public_lists 6ms · taste_matches 6 ~ 16ms · feed 8 ~ 23ms · following_map_places 47ms(2448곳) · onboarding_people 43ms · eat_candidates 8ms — 느린 것 없음. 팔로잉 수천 · 리스트 수만 규모는 못 봄",
+  "code: 운영 크론 실제 소요 시간 · job_runs 기록 — 운영 DB 읽기 금지라 못 봄 (C03 은 코드 근거)",
+  "code: tsc --noEmit · eslint src 둘 다 오류 · 경고 0 — 항목 없음",
+  "code: 앱 rpc 81개 이름 · 인자 이름을 로컬 pg_proc(public 125개, 같은 이름 겹침 없음)과 대조 — 맞지 않는 것 없음(시험 파일의 is_blocked · block_ids 는 '막혀 있어야 함'을 보는 의도된 호출). 171 ~ 176 함수 돌려주는 칸과 앱 Row 타입도 일치",
+  "code: web-push sendNotification 에 시간 제한 옵션이 없어 after() 가 오래 걸릴 수 있는지 — 실제 지연 재현 못 함",
+  "code: 'use client' 125개 파일 하나하나의 필요성 — 묶음 크기로 큰 것만 봄(C01 · C06)",
+  "code: 프로덕션 빌드는 저장소 .next 를 건드리지 않으려고 스크래치 사본(node_modules 바로가기, next.config 에 turbopack.root '/'만 추가)에서 함 — 운영 빌드와 묶음 이름은 다를 수 있음",
+  "기능 흐름: 같이 띄운 3185 서버(다른 팀)에서는 닉네임 저장이 '저장하지 못했어요'로 실패 — 같은 갱신을 서비스 키로 직접 보내면 성공해 그 서버 프로세스의 서비스 키 문제로 보고 버그에서 뺌. 그래서 저장소 사본을 scratchpad 로 옮겨 supabase status 키만으로 3182 에 띄움 — 카카오 키가 없어 지도 그리기 · 장소 검색 · 메뉴 · 영업시간 · 출발지 검색 · 구글 가져오기 카카오 맞추기는 못 봄",
+  "기능 흐름: 네이버 · 카카오 링크 가져오기 · 가져온 원본 새로 고침 · 끊기(시험 계정에 원본 없음, qa-a 원본은 시드라 건드리지 않음)",
+  "기능 흐름: 평가 사진 올리기 · 프로필 사진 올리기 · 연말 결산 카드 넘기기 · 공유 이미지",
+  "기능 흐름: 평가 댓글 쓰기(시트 입력칸을 못 찾아 미실행) · 평가 신고 · 리스트 신고 실제 제출",
+  "기능 흐름: 약속 코스 담기 · 순서 바꾸기 · 만날 곳 정하기(카카오 지도 · 검색 필요), 약속 시간 바꾸기",
+  "기능 흐름: 지도 탭 세 보기 · 위치 허용 카드 · 뭐 먹지 결과(지도 SDK 없이 목록만 확인)",
+  "기능 흐름: 실제 소셜 로그인 왕복 · 로그인 시트 › ?intent=like 이어 누르기는 코드만 읽음",
+  "기능 흐름: vitest: 112 파일 중 80 통과 · 32 건너뜀, 458 시험 중 362 통과 · 96 건너뜀(DB 시험은 서비스 키 없이 건너뜀), 실패 0",
+  "design: 지도 화면 전부(/map, 홈 내 지도, /l 지도, 약속 지도) — 헤드리스에서 카카오맵이 '지도를 불러오지 못했어요'로 떠 핀 · 카드 · 거르기 칩 · 팔로잉 빈 상태를 못 봄",
+  "design: 온보딩 /onboarding/nickname · character · import · terms — 시험 계정이 모두 가입을 마쳐 /home 으로 넘어감(새 계정을 만들지 않음)",
+  "design: /import/text 는 TEXT_IMPORT_ENABLED 꺼짐이라 404 화면(결정대로)",
+  "design: 좋아요 · 별로예요 · 리스트 저장을 실제로 누른 뒤 상태(되돌리기 알림 등) — 로컬 DB 쓰기를 피함",
+  "design: 사진 깨짐(가게 화면 · 평가 수정의 사진 칸) — 시드 사진 파일이 로컬 Storage 에 없는 것으로 보여 화면 문제인지 못 가림",
+  "design: 아이폰 입력 16px(html[data-ios]) · safe-area 실제 값 — 헤드리스 크롬이라 코드 grep 만(아래 고정 줄은 모두 BottomNav 또는 env(safe-area-inset-bottom) 확인)",
+  "design: 공용 개발 서버: 같은 폴더에서 Next 16 이 dev 서버를 하나만 허용해 3183 을 못 띄우고 다른 팀 서버(3185 › 3182)로 캡처. 중간에 서버가 바뀌어 /import/text 375 · 빈 홈 320 은 다시 찍음. 다른 팀이 만든 'QA177 국물' 리스트 등이 캡처에 섞임",
+  "identity: 지도 화면 — 로컬 3185 에서 카카오맵이 '지도를 불러오지 못했어요'(키 도메인), 핀 모양 · 리스트 보기는 코드로만 봄",
+  "identity: 실제 소셜 로그인 왕복 · /l 로 가입하는 실제 흐름(쿠키 mk_ref) — 매직 링크 쿠키로 대신함",
+  "identity: 가져오기 끝 화면(RatePicks 접힌 줄, 공유 시트) — 링크 가져오기를 돌리지 않음",
+  "identity: 172 측정 지표(주간 평가 수 · 추천 팔로우 비율 · 재방문) — 운영 DB 를 읽지 않아 확인 못 함",
+  "identity: 운영 mukeat.com 화면",
+  "identity: 경쟁 서비스 앱 안 동작 — 앱스토어 원문은 429 로 못 열고 검색 요약만 봄, identity.md 출처 표 참고",
+  "identity: 실기기 · 320 에서 홈 전체"
+ ],
+ "passed": [
+  "pgTAP 37파일 425개 통과",
+  "tsc · eslint 0",
+  "vitest 362 통과 · 96 건너뜀(DB 시험)",
+  "앱 rpc 81개 이름 · 인자 = DB",
+  "171 ~ 176 함수 50ms 아래(팔로잉 300명 부풀림)",
+  "search_path 빠진 security definer 0",
+  "화면 가운데 점 · 이모지 0 · 주황 주 버튼 화면당 하나 · 320 가로 밀림 0 · safe-area 모두",
+  "가게 평균 없음 · 좋아요 숫자 숨김 · 별로예요 비공개 지킴"
+ ]
+}

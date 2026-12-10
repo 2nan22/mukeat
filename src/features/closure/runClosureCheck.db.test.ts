@@ -34,9 +34,9 @@ describe.skipIf(!admin)("runClosureCheck", () => {
         const results = new Map<string, boolean>();
         if (ids.includes(sids.open)) results.set(sids.open, false);
         if (ids.includes(sids.closed)) results.set(sids.closed, true);
-        return { results, unknown: ids.includes(sids.unknown) ? 1 : 0, info: new Map() };
+        return { results, unknown: ids.includes(sids.unknown) ? 1 : 0, skipped: [], info: new Map() };
       },
-      naver: async () => ({ results: new Map(), failedLists: 0, info: new Map() }),
+      naver: async () => ({ results: new Map(), failedLists: 0, skippedLists: 0, info: new Map() }),
     });
 
     expect(result.ok).toBe(true);
@@ -80,15 +80,39 @@ describe.skipIf(!admin)("runClosureCheck", () => {
           results.set(far, true);
           info.set(far, { ...base, name: "딴 가게", lat: 34.4 });
         }
-        return { results, unknown: 0, info };
+        return { results, unknown: 0, skipped: [], info };
       },
-      naver: async () => ({ results: new Map(), failedLists: 0, info: new Map() }),
+      naver: async () => ({ results: new Map(), failedLists: 0, skippedLists: 0, info: new Map() }),
     });
     expect(result.ok).toBe(true);
     const { data: rows } = await admin!.from("places").select("id, name, address, category_name, category_path").in("id", Object.values(ids));
     const by = new Map(rows!.map((r) => [r.id as string, r]));
     expect(by.get(ids[renamed])).toMatchObject({ name: "새 이름", address: "새 주소", category_name: "국밥", category_path: ["음식점", "한식", "국밥"] });
     expect(by.get(ids[far])).toMatchObject({ name: "옛 이름", address: "옛 주소" });
+  });
+
+  it("시간 예산으로 건너뛴 곳은 확인 시각을 그대로 둬 다음 날 먼저 뽑힌다", async () => {
+    const sid = `cl-skip-${runId}`;
+    const old = new Date("2000-01-01").toISOString();
+    const { data } = await admin!
+      .from("places")
+      .insert({ source: "kakao", source_place_id: sid, name: "건너뜀", lat: 33.5, lng: 126.5, cuisine: "korean", source_checked_at: old })
+      .select("id")
+      .single();
+    placeIds.push(data!.id as string);
+    await admin!.from("place_sources").insert({ source: "kakao", source_place_id: sid, place_id: data!.id });
+    let seen = false;
+    const result = await runClosureCheck(admin!, {
+      kakao: async (ids) => {
+        seen = ids.includes(sid);
+        return { results: new Map(), unknown: 0, skipped: ids, info: new Map() };
+      },
+      naver: async () => ({ results: new Map(), failedLists: 0, skippedLists: 0, info: new Map() }),
+    });
+    expect(seen).toBe(true);
+    expect(result.detail.kakaoSkipped).toBeGreaterThan(0);
+    const { data: row } = await admin!.from("places").select("source_checked_at").eq("id", data!.id).single();
+    expect(new Date(row!.source_checked_at as string).toISOString()).toBe(old);
   });
 
   it("네이버 리스트는 DB 가 겹치지 않게 골라 주고, 사용자 키로는 못 부른다 (105)", async () => {

@@ -53,13 +53,14 @@ export async function getHomeMeetup(supabase: SupabaseClient, me: string, now = 
 export type ToolTile = { href: string; icon: "eat" | "people" | "list" | "import"; title: string; primary: boolean };
 
 // 도구 네 칸 (128 으로 되돌림, 사용자 2026-12-09 '알약이 거르기 버튼 같다') — 주황은 하나: 기본 뭐 먹지, 저장 0곳이면 가져오기 카드가 주황이라 모두 회색
+// 저장 0곳이면 가져오기 칸은 뺀다 — 바로 위 가져오기 카드와 같은 곳이라
 export function homeTools({ empty }: { empty: boolean }): ToolTile[] {
-  return [
+  const tools: ToolTile[] = [
     { href: "/eat", icon: "eat", title: "뭐 먹지", primary: !empty },
     { href: "/meet/new", icon: "people", title: "약속 잡기", primary: false },
     { href: "/lists/new", icon: "list", title: "새 리스트", primary: false },
-    { href: "/import", icon: "import", title: "가져오기", primary: false },
   ];
+  return empty ? tools : [...tools, { href: "/import", icon: "import", title: "가져오기", primary: false }];
 }
 
 // 알림 — 답할 것(초대 · 함께 방문 요청)이 먼저, 다음 약속은 그 뒤 · 홈은 첫 줄만 보이고 나머지는 '외 N개'

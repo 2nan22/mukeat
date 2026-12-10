@@ -25,3 +25,9 @@ export function listColorOf(id: string, color: string | null | undefined): ListC
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return LIST_COLOR_KEYS[h % LIST_COLOR_KEYS.length];
 }
+
+// 가장 적게 쓴 색 — 같으면 앞 순서 (DB pick_list_color 와 같은 규칙: 새 리스트 · 저장한 리스트 색)
+export function leastUsedColor(used: readonly ListColor[]): ListColor {
+  const n = (c: ListColor) => used.filter((u) => u === c).length;
+  return LIST_COLOR_KEYS.reduce((best, c) => (n(c) < n(best) ? c : best));
+}

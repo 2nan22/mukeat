@@ -7,6 +7,8 @@ import { z } from "zod";
 import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPublicList } from "./publicList";
+import { LIST_COLOR_KEYS, type ListColor } from "@/domain/listColor";
+import { PIN_ICON_KEYS, type PinIcon } from "@/domain/pinIcon";
 
 async function requireUser() {
   const supabase = await createSupabaseServerClient();
@@ -56,4 +58,29 @@ export async function addToWantToGo(listId: string, placeIds: string[]): Promise
   }
   revalidatePath("/map");
   return { added };
+}
+
+const SavedIds = z.array(z.uuid()).min(1).max(500);
+
+// 저장한 리스트를 지도에 켜고 끄기 — 지도 칩 시트 · 리스트 탭 지도 아이콘이 같은 값 (181 Q2)
+export async function setSavedListsOnMap(listIds: string[], on: boolean): Promise<{ error?: string }> {
+  if (!SavedIds.safeParse(listIds).success || typeof on !== "boolean") return { error: "바꾸지 못했어요." };
+  const { supabase, me } = await requireUser();
+  const { error } = await supabase.from("saved_lists").update({ on_map: on }).eq("user_id", me).in("list_id", listIds);
+  if (error) return { error: "바꾸지 못했어요. 다시 시도해 주세요." };
+  revalidatePath("/lists");
+  revalidatePath("/map");
+  return {};
+}
+
+// 저장한 리스트의 내 핀 — 나만 봄. color null: 내 지도 규칙 색 · icon 'none': 모양 없음 고정 (181-2 Q4)
+const SavedPin = z.object({ color: z.enum(LIST_COLOR_KEYS as [ListColor, ...ListColor[]]).nullable(), icon: z.enum(["none", ...PIN_ICON_KEYS] as [string, ...string[]]).nullable() });
+export async function setSavedListPin(listId: string, pin: { color: ListColor | null; icon: PinIcon | "none" | null }): Promise<{ error?: string }> {
+  const parsed = SavedPin.safeParse(pin);
+  if (!z.uuid().safeParse(listId).success || !parsed.success) return { error: "바꾸지 못했어요." };
+  const { supabase, me } = await requireUser();
+  const { error } = await supabase.from("saved_lists").update({ pin_color: parsed.data.color, pin_icon: parsed.data.icon }).eq("user_id", me).eq("list_id", listId);
+  if (error) return { error: "바꾸지 못했어요. 다시 시도해 주세요." };
+  revalidatePath("/map");
+  return {};
 }

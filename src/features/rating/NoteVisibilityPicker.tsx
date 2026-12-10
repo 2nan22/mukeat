@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "./rating";
+import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "./ratingConst";
 import { VISIBILITY } from "./VisibilitySheet";
 import { noteAudience } from "./noteAudience";
 

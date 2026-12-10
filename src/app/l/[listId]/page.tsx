@@ -1,6 +1,6 @@
 import { PageLoader } from "@/components/ui/EatingLoader";
 import { getPlaceCovers } from "@/features/place/covers";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { BRAND_NAME, BrandSymbol, Wordmark } from "@/components/brand/Wordmark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listIntent } from "@/features/auth/paths";
@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { cache } from "react";
 import { getPublicList } from "@/features/share/publicList";
 import { PublicListView } from "@/features/share/PublicListView";
+import { listColorOf } from "@/domain/listColor";
 import { getListMeta, getMySavedPlaceIds } from "@/features/share/savedLists";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
@@ -52,6 +53,20 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
   const signedIn = Boolean(me);
 
   if (!list) {
+    // 주인을 내가 차단했으면 그 사실대로 — 상대(차단당한 쪽)에게는 여전히 아래 안내만 (180, 177 F7)
+    const blockedByMe = me ? (await supabase.rpc("list_blocked_by_me", { p_list: listId })).data === true : false;
+    if (blockedByMe) {
+      return (
+        <section className="flex flex-1 flex-col items-start gap-3 px-6 pt-24">
+          <Wordmark size="sm" />
+          <h1 className="text-title font-bold tracking-tight">차단한 사람의 리스트예요</h1>
+          <p className="text-body leading-relaxed text-ink-2">차단을 풀면 다시 볼 수 있어요.</p>
+          <Link href="/settings/blocked" className="flex h-11 items-center text-meta font-semibold text-ink underline underline-offset-[3px]">
+            차단한 사람 보기
+          </Link>
+        </section>
+      );
+    }
     return (
       <section className="flex flex-1 flex-col items-start gap-3 px-6 pt-24">
         <Wordmark size="sm" />
@@ -76,6 +91,7 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
 
   return (
     <ListReactionProvider initial={reactions.mine}>
+      {!signedIn && <SignedOutBrandLine />}
       <header className="flex flex-col gap-1 px-5 pt-5 pb-4">
         {meta ? (
           <Link href={`/u/${meta.ownerId}`} className="self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
@@ -100,8 +116,20 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
         save={saveable && meta ? { saved: meta.saved, savedPlaceIds, seenAt } : null}
         resume={listIntent(query.intent)}
         owner={saveable && meta ? { id: meta.ownerId, nickname: list.ownerNickname } : null}
+        pin={meta ? { color: listColorOf(listId, meta.color), icon: meta.icon } : null}
       />
       {!signedIn && <PublicListSaveBar listId={listId} ownerNickname={list.ownerNickname} />}
     </ListReactionProvider>
+  );
+}
+
+// 링크로 받은 비회원에게 먹킷이 무엇인지 한 줄 — 누르는 곳 없이 (리스트에서 벗어나지 않게)
+function SignedOutBrandLine() {
+  return (
+    <div className="flex h-11 shrink-0 items-center gap-2 bg-surface pr-2 pl-4">
+      <BrandSymbol height={22} />
+      <b className="shrink-0 text-[15px] tracking-[-0.02em] text-ink">{BRAND_NAME}</b>
+      <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">아는 사람이 고른 맛집 리스트를 내 지도로 받아요</span>
+    </div>
   );
 }

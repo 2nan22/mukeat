@@ -68,7 +68,7 @@ export function RankBoard({ ranked: initialRanked, unranked: initialUnranked }: 
             <>
               <p>3숟가락을 준 곳이 아직 없어요.</p>
               <Link href="/rate" className="self-start py-2 font-semibold text-ink underline underline-offset-[3px]">
-                빠르게 평가하러 가기
+                다녀온 곳 기록하기
               </Link>
             </>
           )}

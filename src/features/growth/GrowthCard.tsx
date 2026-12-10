@@ -12,7 +12,7 @@ export function GrowthCard({ counts, user }: { counts: GrowthCounts; user: strin
       <section className="flex flex-col gap-3 rounded-[16px] border border-line p-4">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-body font-bold">키울 캐릭터를 골라 주세요</h2>
-          <p className="text-meta text-muted">평가할수록 자라요. 나중에 바꿀 수 있어요.</p>
+          <p className="text-meta text-muted">리스트를 만들고 나눌수록 자라요. 나중에 바꿀 수 있어요.</p>
         </div>
         <CharacterPicker stage={lv.stage} />
       </section>

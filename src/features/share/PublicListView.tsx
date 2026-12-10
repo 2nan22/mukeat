@@ -20,6 +20,9 @@ import { placeFromList } from "./listOrigin";
 import { ReactionButtons, useListReaction } from "./ListLikes";
 import type { ListReaction } from "./listReactions";
 import { setListReaction } from "./reactionActions";
+import { LIST_COLORS, type ListColor } from "@/domain/listColor";
+import type { PinIcon } from "@/domain/pinIcon";
+import { honor } from "@/domain/honor";
 
 // save: 로그인한 남의 리스트일 때 — 리스트 저장 · 가게를 가고 싶은 곳으로 담기
 // seenAt: 저장해 둔 리스트를 마지막으로 본 때 — 그 뒤 담긴 곳에 '새로 추가'
@@ -37,7 +40,10 @@ export function PublicListView({
   save = null,
   resume = null,
   owner = null,
+  pin = null,
 }: {
+  // 주인이 고른 지도 핀 — 지도 미리보기를 주인 색 · 모양으로 (181-2)
+  pin?: { color: ListColor; icon: PinIcon | null } | null;
   list: PublicList;
   signedIn?: boolean;
   covers?: Record<string, string>;
@@ -49,12 +55,17 @@ export function PublicListView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { shown, bar, distanceOf } = useListSort(list.places);
   // 지도도 거른 곳만 — 거르면 남은 곳에 맞춰 다시 맞춘다 · 주인 평가가 안 보이는 곳은 등급 없는 흰 핀
-  const pins = useMemo(() => shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: p.tier })), [shown]);
+  const pins = useMemo(
+    () => shown.map((p) => ({ id: p.placeId, lat: p.lat, lng: p.lng, tier: p.tier, ...(pin ? { color: { bg: LIST_COLORS[pin.color].hex, text: LIST_COLORS[pin.color].text }, icon: pin.icon } : {}) })),
+    [shown, pin],
+  );
   const [saved, setSaved] = useState(save?.saved ?? false);
   const [mine, setMine] = useState<string[]>(save?.savedPlaceIds ?? []);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: boolean } | null>(null);
+  // view: '지도 보기' — 저장한 리스트만 띄운 지도로 (181 Q5)
   const [toast, setToast] = useState<{ text: string; view?: boolean; undo?: boolean } | null>(null);
+  const savedToast = { text: `내 지도에 ${list.places.length}곳이 찍혔어요`, view: true };
   const [pending, start] = useTransition();
   // 좋아요 · 별로예요 — 머리 줄과 같은 값 (ListReactionProvider)
   const reaction = useListReaction();
@@ -95,7 +106,7 @@ export function PublicListView({
       const res = await setListSaved(list.id, true);
       if (res.error) return setMessage({ text: res.error, error: true });
       setSaved(true);
-      setToast({ text: "리스트 탭에 저장했어요", view: true });
+      setToast(savedToast);
       // 저장(서버 액션) 뒤 라우터가 옛 주소(?intent=)를 되살린다 — 라우터로 한 번 더 지움
       router.replace(`/l/${list.id}`, { scroll: false });
     });
@@ -123,7 +134,8 @@ export function PublicListView({
       if (res.error) {
         setSaved(!on);
         setMessage({ text: res.error, error: true });
-      } else setMessage(on ? { text: "리스트 탭에 저장했어요" } : { text: "저장을 풀었어요", undo: true });
+      } else if (on) setToast(savedToast);
+      else setMessage({ text: "저장을 풀었어요", undo: true });
     });
   }
 
@@ -216,19 +228,20 @@ export function PublicListView({
             {saved ? "저장한 리스트" : "리스트 저장"}
           </button>
           </div>
+          {saved && !message && <p className="pt-1 text-center text-caption text-muted">{`${honor(list.ownerNickname)}이 새로 담는 곳도 지도에 따라와요`}</p>}
         </div>
       )}
       {toast && (
         <Toast
           place="top"
           message={toast.text}
-          action={toast.view ? "보기" : toast.undo ? "되돌리기" : undefined}
+          action={toast.view ? "지도 보기" : toast.undo ? "되돌리기" : undefined}
           onAction={() => {
             if (toast.undo) {
               setToast(null);
               return react("dislike", "dislike");
             }
-            router.push("/lists");
+            router.push(`/map?saved=${list.id}`);
           }}
           onClose={() => setToast(null)}
         />

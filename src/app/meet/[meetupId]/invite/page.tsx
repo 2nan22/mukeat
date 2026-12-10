@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { LeaveTextButton } from "@/components/BackButton";
 import { PageLoader } from "@/components/ui/EatingLoader";
 import { PURPOSE_LABEL } from "@/domain/meetup";
 import { meetWhen } from "@/domain/meetTime";
@@ -67,9 +68,16 @@ async function Invite({ params, searchParams }: { params: Promise<{ meetupId: st
         <div className="flex-1" />
         <div className="sticky bottom-0 flex flex-col gap-1 bg-white pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <KakaoInvite url={`${origin}/m/${status.inviteToken}`} title={status.title ?? `${purpose} 약속`} />
-          <Link href={back} replace className="flex h-11 items-center justify-center text-meta text-muted">
-            {created ? "나중에 할게요" : "약속으로 돌아가기"}
-          </Link>
+          {/* 만든 직후는 만들기 폼으로 돌아가지 않게 바꿔 들어가고, 약속 화면에서 왔으면 뒤로 — 바꿔 넣으면 약속 화면이 두 번 쌓여 취소 뒤 지운 약속에 도착했다 (180) */}
+          {created ? (
+            <Link href={back} replace className="flex h-11 items-center justify-center text-meta text-muted">
+              나중에 할게요
+            </Link>
+          ) : (
+            <LeaveTextButton fallback={back} className="flex h-11 items-center justify-center text-meta text-muted">
+              약속으로 돌아가기
+            </LeaveTextButton>
+          )}
         </div>
       </div>
     </>

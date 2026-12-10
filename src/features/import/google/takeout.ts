@@ -165,3 +165,30 @@ function isObject(v: unknown): v is Record<string, unknown> {
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
+
+// zip 안 파일 이름 — UTF-8 표시가 없는 zip(맥 zip · 윈도 탐색기로 다시 묶음)은 fflate 가 바이트를 latin1 로 읽어 한글이 깨진다
+// 그 바이트를 UTF-8, 안 되면 CP949 로 다시 푼다 · 바르게 읽힌 이름(0xFF 넘는 글자 · 유럽 글자)은 그대로
+export function zipEntryName(name: string): string {
+  if (!/[\u0080-\u00ff]/.test(name) || /[^\u0000-\u00ff]/.test(name)) return name;
+  const bytes = Uint8Array.from(name, (c) => c.charCodeAt(0));
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    if (!isKsx1001Pairs(bytes)) return name;
+  }
+  try {
+    return new TextDecoder("euc-kr", { fatal: true }).decode(bytes);
+  } catch {
+    return name;
+  }
+}
+
+// 0x80 넘는 바이트가 모두 KS X 1001 두 바이트(A1 ~ FE 둘)로 짝지어 있나 — 'é' 처럼 한 바이트 유럽 글자를 한글로 잘못 풀지 않게
+function isKsx1001Pairs(bytes: Uint8Array): boolean {
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] < 0x80) continue;
+    if (bytes[i] < 0xa1 || bytes[i] > 0xfe || i + 1 >= bytes.length || bytes[i + 1] < 0xa1 || bytes[i + 1] > 0xfe) return false;
+    i++;
+  }
+  return true;
+}

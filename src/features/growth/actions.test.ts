@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getClaims: async () => ({ data: state.me ? { claims: { sub: state.me } } : null }) },
     from: (table: string) => ({ select: () => ({ in: async () => ({ data: table === "growth_public" ? state.growth : state.people }) }) }),
-    rpc: () => ({ single: async () => ({ data: { ratings: 3, reviews: 0, media: 0, areas: 0, kinds: 0, ranked: 0, likes_points: 0, list_saves: 0, visits: 0, imported: false, top_kind: null, growth_character: "dudu" }, error: null }) }),
+    rpc: (name: string) => (name === "people_public" ? Promise.resolve({ data: state.people }) : { single: async () => ({ data: { ratings: 3, reviews: 0, media: 0, areas: 0, kinds: 0, ranked: 0, likes_points: 0, list_saves: 0, visits: 0, imported: false, top_kind: null, growth_character: "dudu" }, error: null }) }),
     storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: `https://x/${p}` } }) }) },
   }),
 }));

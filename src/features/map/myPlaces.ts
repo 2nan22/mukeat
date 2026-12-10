@@ -32,6 +32,8 @@ export type MapPlace = {
   myTier?: Tier | null;
   // 팔로잉 지도 — 이 곳을 담은 팔로잉의 전체 공개 리스트 (등급 없음)
   listedBy?: Lister[];
+  // 저장한 남의 리스트에만 있는 곳 — 내 장소가 아님(tier 는 쓰지 않음, 181)
+  savedOnly?: boolean;
 };
 
 export type Rater = { userId: string; nickname: string; tier: Tier };

@@ -3,7 +3,7 @@
 import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "./rating";
+import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "./ratingConst";
 
 export const VISIBILITY: Record<RatingVisibility, { label: string; desc: string }> = {
   private: { label: "비공개", desc: "등급, 한 줄 평가, 사진, 메모 모두 나만" },

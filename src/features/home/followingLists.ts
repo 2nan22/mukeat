@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SocialError, type RecentList } from "@/features/social/social";
 import type { Face } from "@/features/share/listReactions";
 
-// fresh: 이레 안 새로 담긴 곳 수 — 기준은 DB 함수 following_public_lists 한 곳
+// fresh: 공개 뒤 이레 안 직접 담은 곳 수 — 기준은 DB 함수 following_public_lists 한 곳
 // likedFollowing · likedFaces: 이 리스트를 좋아한 팔로잉 수 · 얼굴 3명 (174, 숫자는 팔로잉만)
 export type FollowingList = RecentList & { ownerId: string; fresh: number; likedFollowing: number; likedFaces: Face[] };
 

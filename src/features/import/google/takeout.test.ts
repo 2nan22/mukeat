@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coordsFromUrl, parseCsv, readSavedCsv, readSavedPlacesJson, readTakeoutFiles } from "./takeout";
+import { coordsFromUrl, parseCsv, readSavedCsv, readSavedPlacesJson, readTakeoutFiles, zipEntryName } from "./takeout";
 
 const CSV = `﻿성수 맛집 모음
 
@@ -67,5 +67,29 @@ describe("파일 묶음", () => {
     expect(coordsFromUrl("https://www.google.com/maps/@37.1,127.2,15z")).toEqual({ lat: 37.1, lng: 127.2 });
     expect(coordsFromUrl("https://www.google.com/maps/place/x/data=!3d37.3!4d127.4")).toEqual({ lat: 37.3, lng: 127.4 });
     expect(coordsFromUrl("https://www.google.com/maps/place/x")).toEqual({});
+  });
+});
+
+// 180 — UTF-8 표시 없는 zip 의 한글 이름 (fflate 는 latin1 로 읽음)
+describe("zip 파일 이름", () => {
+  const latin1 = (bytes: number[]) => String.fromCharCode(...bytes);
+  const NAME = "Takeout/저장됨/가고 싶은 장소.csv";
+
+  it("맥 zip(UTF-8 바이트, 표시 없음)을 다시 풂", () => {
+    expect(zipEntryName(latin1([...new TextEncoder().encode(NAME)]))).toBe(NAME);
+  });
+
+  it("윈도 탐색기(CP949)를 다시 풂 · 가고 싶은 장소로 알아봄", () => {
+    const cp949 = "54616b656f75742fc0fac0e5b5ca2fb0a1b0ed20bdcdc0ba20c0e5bcd22e637376".match(/../g)!.map((h) => parseInt(h, 16));
+    const name = zipEntryName(latin1(cp949));
+    expect(name).toBe(NAME);
+    const lists = readTakeoutFiles([{ name, text: "Title,Note,URL\n국밥,,\n" }]);
+    expect(lists[0]?.name).toBe("가고 싶은 장소");
+  });
+
+  it("바르게 읽힌 이름 · 유럽 글자는 그대로", () => {
+    expect(zipEntryName(NAME)).toBe(NAME);
+    expect(zipEntryName("Takeout/Enregistrés/Favoris.csv")).toBe("Takeout/Enregistrés/Favoris.csv");
+    expect(zipEntryName("Takeout/Saved/café.csv")).toBe("Takeout/Saved/café.csv");
   });
 });

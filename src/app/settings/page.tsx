@@ -48,6 +48,7 @@ function MainRows({ visibility, blocked, accounts }: { visibility?: string; bloc
     <>
       <Row href="/settings/notifications" label="알림" value={<PushStateValue />} />
       <Row href="/settings/visibility" label="평가 공개 범위" value={visibility} />
+      <Row href="/settings/pins" label="지도 핀" />
       <Row href="/settings/blocked" label="차단한 사람" value={blocked} />
       <Row href="/settings/accounts" label="계정 관리" value={accounts} />
     </>

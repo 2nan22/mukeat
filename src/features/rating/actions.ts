@@ -74,7 +74,9 @@ export async function saveRating(_prev: RatingFormState, formData: FormData): Pr
   const companions = parseCompanions(formData.get("companions"));
   if (companions && VISITED_TIERS.includes(rating.tier)) {
     try {
-      const { invited } = await syncMyVisit(supabase, userId, placeId, rating.visitedOn, companions);
+      // 약속 방문을 고르고 들어왔으면 그 방문, 아니면 약속 없는 방문
+      const visitId = z.uuid().safeParse(formData.get("companionsVisit")).data ?? null;
+      const { invited } = await syncMyVisit(supabase, userId, placeId, rating.visitedOn, companions, { visitId });
       if (invited.length) after(() => notifyVisitTag(userId, invited));
     } catch {
       return { error: "평가는 저장했지만 함께 간 사람을 저장하지 못했어요. 다시 시도해 주세요." };

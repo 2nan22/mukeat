@@ -9,10 +9,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { BottomNav } from "@/components/BottomNav";
-import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
+import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_IN_HOME, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { needsAgreement } from "@/features/legal/legal";
 import { cookies } from "next/headers";
-import { Chevron, MatchRow, NoticeLine, PeopleRow, ToolShelf, type FreshPerson } from "@/features/home/HomeE2";
+import { Chevron, NoticeLine, PeopleRow, ToolShelf, type FreshPerson } from "@/features/home/HomeE2";
 import { getListNews } from "@/features/social/listNews";
 import { FollowingListsRow, MyListsRow, RecentLists } from "@/features/home/HomeLists";
 import { getFollowingLists, type FollowingList } from "@/features/home/followingLists";
@@ -25,7 +25,10 @@ import { getPlaceCovers } from "@/features/place/covers";
 import { getHomeMeetup, homeNotices, homeTools } from "@/features/home/homeMeetup";
 import { countMyTiers, getMyListThumbs, getMyLists } from "@/features/lists/lists";
 import { getMySavedLists } from "@/features/share/savedLists";
-import { getFeed, getFollowCounts, getPopularPublicLists, getTasteMatches, type TasteMatch } from "@/features/social/social";
+import { getFeed, getFollowCounts, getPopularPublicLists } from "@/features/social/social";
+import { getFollowSuggestions, type FollowSuggestion } from "@/features/people/followSuggestions";
+import { FollowSuggestionCards } from "@/features/people/FollowSuggestionCards";
+import { afterSignup, parseRefCookie, REF_COOKIE } from "@/features/auth/referrer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const MY_LISTS = 10;
@@ -59,16 +62,18 @@ async function HomeContent() {
   if (!me) redirect(SIGNED_OUT_HOME);
   const requestNow = new Date(feedAsOf()).getTime();
   // 프로필 확인과 화면 데이터를 한 번에 — 차례로 기다리지 않게 (리다이렉트면 결과는 버린다)
-  const [profile, feed, [counts, matches, following], { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, popular, jar] = await Promise.all([
+  const [profile, feed, [counts, suggestions, following], { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, popular, jar] = await Promise.all([
     getMyProfileFlags(supabase),
     // 팔로잉 새 소식 얼굴 줄 — 평가와 리스트 소식 각 20개에서 사람만 (176)
     Promise.all([getFeed(supabase, { faces: true }), getListNews(supabase, { limit: 20, faces: true })]).then(([ratings, news]): FreshPerson[] => [
       ...ratings.map((r) => ({ ownerId: r.ownerId, ownerNickname: r.ownerNickname, at: r.ratedAt })),
       ...news.map((n) => ({ ownerId: n.ownerId, ownerNickname: n.ownerNickname, at: n.at })),
     ]),
-    // 팔로잉이 있으면 팔로잉의 리스트, 없으면 팔로우할 사람 — 쓰는 쪽만 조회
+    // 팔로잉이 있으면 팔로잉의 리스트, 없으면 팔로우할 사람(가입할 때 본 리스트 · 프로필 쿠키 포함) — 쓰는 쪽만 조회
     getFollowCounts(supabase, me).then(async (c) =>
-      c.following > 0 ? ([c, [] as TasteMatch[], await getFollowingLists(supabase, 6)] as const) : ([c, await getTasteMatches(supabase, 10), [] as FollowingList[]] as const),
+      c.following > 0
+        ? ([c, [] as FollowSuggestion[], await getFollowingLists(supabase, 6)] as const)
+        : ([c, await getFollowSuggestions(supabase, parseRefCookie((await cookies()).get(REF_COOKIE)?.value), 10), [] as FollowingList[]] as const),
     ),
     supabase.from("visit_members").select("id", { count: "exact", head: true }).eq("user_id", me).eq("status", "invited"),
     getHomeMeetup(supabase, me, requestNow),
@@ -92,7 +97,7 @@ async function HomeContent() {
   const covers = Object.fromEntries([...coverMap].map(([id, c]) => [id, c.url]));
   // 프로필이 없으면 지워진 계정의 로그인이 남은 것 — 반복 대신 로그아웃
   if (!profile) redirect(SESSION_ENDED);
-  if (!profile.nickname_set_at) redirect(`${NICKNAME_SETUP}?next=/home`);
+  if (!profile.nickname_set_at) redirect(`${NICKNAME_SETUP}?next=${encodeURIComponent(afterSignup(SIGNED_IN_HOME))}`);
   if (needsAgreement(profile)) redirect("/onboarding/terms?next=/home");
 
   // 얼굴 테두리 기준 시각 — 요청 때 한 번
@@ -150,8 +155,8 @@ async function HomeContent() {
           </section>
         ) : (
           <section className="flex flex-col gap-3">
-            <SectionHead title="팔로우할 사람" sub="내가 저장한 곳이 겹치는 사람이에요" more="/people" moreLabel="사람 찾기" />
-            <MatchRow matches={matches} />
+            <SectionHead title="팔로우할 사람" more="/people" moreLabel="사람 찾기" />
+            <FollowSuggestionCards people={suggestions} />
           </section>
         )}
 

@@ -10,6 +10,8 @@ const MAX_CLOSED_RATIO = 0.3;
 const MIN_FOR_GUARD = 20;
 // 가게 정보가 한 번에 이만큼 넘게 바뀌면 출처 쪽 이상으로 보고 반영하지 않는다
 const MAX_CHANGED_RATIO = 0.3;
+// 크론 시작부터 외부 확인에 쓰는 시간 — 300초 제한 안 계산은 route.ts maxDuration 옆 주석
+export const CLOSURE_BUDGET_MS = 200_000;
 
 export type ClosureCheckResult = { ok: boolean; checked: number; closed: number; reopened: number; detail: Record<string, unknown>; error?: string };
 
@@ -17,12 +19,17 @@ type Checkers = { kakao: typeof checkKakaoPlaces; naver: typeof checkNaverLists 
 
 // 매일 새벽 — 확인한 지 오래된 카카오 장소 N곳 + 가져온 네이버 리스트 몇 개를 다시 읽어 폐업 여부를 갱신
 // 영업 중인 곳은 가게 정보(이름 · 주소 · 좌표 · 업종)가 바뀌었으면 같이 반영 (46)
-export async function runClosureCheck(admin: SupabaseClient, checkers: Checkers = { kakao: checkKakaoPlaces, naver: checkNaverLists }): Promise<ClosureCheckResult> {
+// deadline(ms 시각)이 지나면 남은 확인은 건너뛰고 다음 날로 — 오래된 순이라 내일 먼저 뽑힌다
+export async function runClosureCheck(
+  admin: SupabaseClient,
+  checkers: Checkers = { kakao: checkKakaoPlaces, naver: checkNaverLists },
+  deadline = Date.now() + CLOSURE_BUDGET_MS,
+): Promise<ClosureCheckResult> {
   const started = await admin.from("job_runs").insert({ job: JOB_NAME }).select("id").single();
   const runId = started.data?.id as number | undefined;
   let result: ClosureCheckResult;
   try {
-    result = await check(admin, checkers);
+    result = await check(admin, checkers, deadline);
   } catch (e) {
     result = { ok: false, checked: 0, closed: 0, reopened: 0, detail: {}, error: e instanceof Error ? e.message : String(e) };
   }
@@ -35,7 +42,7 @@ export async function runClosureCheck(admin: SupabaseClient, checkers: Checkers 
   return result;
 }
 
-async function check(admin: SupabaseClient, checkers: Checkers): Promise<ClosureCheckResult> {
+async function check(admin: SupabaseClient, checkers: Checkers, deadline: number): Promise<ClosureCheckResult> {
   // 카카오 — 확인한 지 오래된 순
   const kakaoRows = await admin
     .from("place_sources")
@@ -46,13 +53,13 @@ async function check(admin: SupabaseClient, checkers: Checkers): Promise<Closure
     .limit(KAKAO_BATCH);
   if (kakaoRows.error) throw new Error(`kakao select ${kakaoRows.error.code}`);
   const kakaoByPid = new Map((kakaoRows.data as { place_id: string; source_place_id: string }[]).map((r) => [r.source_place_id, r.place_id]));
-  const kakao = await checkers.kakao([...kakaoByPid.keys()]);
+  const kakao = await checkers.kakao([...kakaoByPid.keys()], { deadline });
 
   // 네이버 — 가져온 공유 리스트 중 몇 개를 무작위로. DB 가 리스트 id 만 골라 준다(원본 기록을 통째로 읽지 않게, 97 R37)
   const listRows = await admin.rpc("closure_naver_lists", { p_limit: NAVER_LISTS });
   if (listRows.error) throw new Error(`naver lists ${listRows.error.code}`);
   const listIds = (listRows.data as string[]) ?? [];
-  const naver = await checkers.naver(listIds);
+  const naver = await checkers.naver(listIds, { deadline });
   const naverByPid = await placeIdsFor(admin, "naver", [...naver.results.keys()]);
 
   // 장소 ID 기준 판정
@@ -67,7 +74,7 @@ async function check(admin: SupabaseClient, checkers: Checkers): Promise<Closure
   const closed = [...decided].filter(([pid, open]) => !open && before.get(pid) !== false).map(([pid]) => pid);
   const reopened = [...decided].filter(([pid, open]) => open && before.get(pid) === false).map(([pid]) => pid);
   const closedTotal = [...decided.values()].filter((v) => !v).length;
-  const detail: Record<string, unknown> = { kakaoChecked: kakao.results.size, kakaoUnknown: kakao.unknown, naverLists: listIds.length, naverFailedLists: naver.failedLists, naverChecked: naver.results.size };
+  const detail: Record<string, unknown> = { kakaoChecked: kakao.results.size, kakaoUnknown: kakao.unknown, kakaoSkipped: kakao.skipped.length, naverLists: listIds.length, naverFailedLists: naver.failedLists, naverSkippedLists: naver.skippedLists, naverChecked: naver.results.size };
 
   if (decided.size >= MIN_FOR_GUARD && closedTotal / decided.size > MAX_CLOSED_RATIO) {
     return { ok: false, checked: decided.size, closed: 0, reopened: 0, detail: { ...detail, closedTotal }, error: "폐업 비율이 비정상적으로 높아 갱신하지 않음" };
@@ -79,8 +86,9 @@ async function check(admin: SupabaseClient, checkers: Checkers): Promise<Closure
   const now = new Date().toISOString();
   await updatePlaces(admin, closed, { available: false, source_checked_at: now });
   await updatePlaces(admin, reopened, { available: true, source_checked_at: now });
-  // 판정이 그대로거나 모름이어도 확인 시각은 남긴다 — 같은 곳만 계속 보지 않게
-  const touched = [...new Set([...kakaoByPid.values(), ...decided.keys()])].filter((pid) => !closed.includes(pid) && !reopened.includes(pid));
+  // 판정이 그대로거나 모름이어도 확인 시각은 남긴다 — 같은 곳만 계속 보지 않게. 예산으로 건너뛴 곳은 남겨 내일 먼저
+  const skipped = new Set(kakao.skipped.map((sid) => kakaoByPid.get(sid)));
+  const touched = [...new Set([...kakaoByPid.values(), ...decided.keys()])].filter((pid) => !closed.includes(pid) && !reopened.includes(pid) && !skipped.has(pid));
   await updatePlaces(admin, touched, { source_checked_at: now });
 
   return { ok: true, checked: decided.size, closed: closed.length, reopened: reopened.length, detail };

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { PlaceSourceName } from "@/domain/importedPlace";
 import { refreshImportedList } from "./refreshActions";
-import { SOURCE_LABEL } from "./sources";
+import { SOURCE_LABEL } from "./sourceLinks";
 import { MetaLine } from "@/components/ui/MetaLine";
 
 function ago(iso: string | null): string {

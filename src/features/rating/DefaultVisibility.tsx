@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setDefaultVisibility } from "./actions";
-import { RATING_VISIBILITIES, type RatingVisibility } from "./rating";
+import { RATING_VISIBILITIES, type RatingVisibility } from "./ratingConst";
 
 const LABEL: Record<RatingVisibility, string> = { private: "비공개", followers: "팔로워 공개", public: "전체 공개" };
 

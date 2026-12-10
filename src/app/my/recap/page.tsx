@@ -38,7 +38,7 @@ async function Recap({ searchParams }: { searchParams: PageProps<"/my/recap">["s
           <span className="text-body font-semibold">{year}년에 등급을 매긴 곳이 없어요</span>
           <span className="text-meta text-muted">다녀온 곳에 등급을 매기면 결산을 볼 수 있어요</span>
           <Link href="/rate" className="mt-2 flex h-11 items-center rounded-btn-m bg-surface px-4 text-body font-semibold text-ink">
-            빠르게 평가하기
+            다녀온 곳 기록하기
           </Link>
         </div>
       </main>

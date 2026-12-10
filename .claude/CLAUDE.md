@@ -131,7 +131,7 @@
 ✓ 가입 직후 볼 사람 · 첫 숟가락 공개 범위 · 가고 싶은 곳 팔로워 공개 (163 · 164) · 공유 리스트 받은 사람 · 가게 화면 평가 최근순 거르기 · 새 계정 조건 (165 · 166) · 시작 화면 첫 장 '이 집, 누가 몇 숟가락 줬을까' (167) — 운영 배포 2026-12-08 (main 9e685fd, 마이그레이션 먼저) · 화면 https://claude.ai/artifact/HVSxF7aG8zzaCpYrUZfz1M
     - 시안 https://claude.ai/artifact/KUUWomes7DDdxu2dS6yFeT · 질문 17개 모두 디자인팀 추천 (사용자 '추천대로 진행' 2026-12-08)
     - 운영 순서: 마이그레이션 먼저(166 place_ratings 인자 늘어남, 코드가 먼저면 가게 화면 깨짐) › main push · 163 · 164 · 162 는 순서 상관없음
-    - 새 계정 조건(가입 7일 미만 또는 평가 5곳 미만은 팔로워에게만)은 place_ratings · place_covers · my_rater_standing · onboarding_people 에 같은 글 — 바꿀 때 모두
+    - 새 계정 조건(가입 7일 미만 또는 평가 5곳 미만은 팔로워에게만)은 place_ratings · place_covers · my_rater_standing · onboarding_people 에 같은 글 + eat_candidates · popular_public_lists(178)는 private.settled_rater 한 곳 — 바꿀 때 모두
     - 동네는 도로명 주소라 구 단위('성동구 한식을 많이 평가했어요') · 링크 가입 보낸 사람 쿠키 mk_ref 하루 · 공유 리스트로 가입하면 닉네임 뒤 그 리스트로(캐릭터 · 가져오기 건너뜀)
     - 실기기 · 실제 소셜 로그인 왕복 확인 남음
     - 170 가게 평가 필터 (사용자 '칩이 어색 · 무신사 리뷰처럼') — 칩 줄 › 줄에 '사진 있는 평가만' 체크 + 필터 시트(팔로우한 사람만 · 취향 일치한 사람만, 함께 가능 · '평가 N개 보기') · place_ratings p_filter text[] · counts · 비회원은 사진 체크만
@@ -150,8 +150,14 @@
         - 운영 순서: 마이그레이션 먼저(20270109100000_list_reactions_174 — 새 표 · 함수 · my_notifications · following_public_lists 칸 늘어남, 기존 권한 거두기 없음) › main push
     - 175 취향 일치 새 식 — 운영 배포 2026-12-09 (main e205077, 코드 먼저 › 마이그레이션) — 평가 1.0 · 저장 0.6 · 내가 좋아요한 그 사람 리스트 0.8 · 그 사람 리스트에 담긴 뒤 내가 저장한 곳 0.4(모두 ln(1+N)), 가중치 · 이유는 private.taste_* 한 곳 · 별로예요 누른 쪽에서만 그 주인 0 · 차단 0 · 새 계정 좋아요도 셈(내 좋아요는 내 추천만 바꿔 거를 까닭 없음, 사용자 2026-12-09) · 후보는 저장 겹침 2곳 · 좋아요 1개 · 리스트에서 저장 2곳 중 하나 · 이유 줄 '이 사람 리스트를 N개 좋아했어요' · '이 사람 리스트에서 N곳을 저장했어요' · 결과 https://claude.ai/artifact/J8QUjY2KRU6nKZyerfQ8X9
         - 운영 순서: main push(코드 먼저 — 새 코드는 옛 함수의 빈 칸을 0 · 모르는 이유를 rating 으로 읽음) › 마이그레이션 20270110100000_taste_reactions_175(taste_matches · taste_with_many 돌려주는 칸 늘어남, 권한 거두기 없음)
-    - 176 피드와 홈에 리스트 소식 — dev 머지 전(feat/176_feed_list_news) · 시안 https://claude.ai/artifact/R4rXDwQzc6CSTkntsWT1hB 질문 10개 추천대로(2026-12-10) — 만들었어요(lists.published_at, 처음 전체 공개이면서 3곳 이상이 된 때 한 번 · 트리거만 씀) · 담았어요(list_items.news, 전체 공개 중 직접 담은 곳 · 가져오기 · 새로 고침은 false, 리스트마다 한국 시간 하루 한 카드 · 자리는 그날 마지막 담은 때) · 같은 날 셋 이상 공개 묶음 · 팔로잉만 · 내 소식 없음 · 차단 · 별로예요 · list_unrecommended 뺌 · 피드 평가와 시간순(feedItems) · 홈 '팔로잉 새 소식' 얼굴 줄
+    - 176 피드와 홈에 리스트 소식 — 운영 배포 2026-12-10 (main e736cd2, 마이그레이션 먼저) · 시안 https://claude.ai/artifact/R4rXDwQzc6CSTkntsWT1hB · 구현 화면 https://claude.ai/artifact/BVAH8AZmQ8Cf9NXUPv84qB 질문 10개 추천대로(2026-12-10) — 만들었어요(lists.published_at, 처음 전체 공개이면서 3곳 이상이 된 때 한 번 · 트리거만 씀) · 담았어요(list_items.news, 전체 공개 중 직접 담은 곳 · 가져오기 · 새로 고침은 false, 리스트마다 한국 시간 하루 한 카드 · 자리는 그날 마지막 담은 때) · 같은 날 셋 이상 공개 묶음 · 팔로잉만 · 내 소식 없음 · 차단 · 별로예요 · list_unrecommended 뺌 · 피드 평가와 시간순(feedItems) · 홈 '팔로잉 새 소식' 얼굴 줄
         - 운영 순서: 마이그레이션 먼저(20270111100000_list_news_176 — 새 칸 · 트리거 · 새 함수 list_news, 코드가 news 칸 · list_news 를 씀, 권한 거두기 없음) › main push · 이미 전체 공개인 3곳 이상 리스트는 만든 때로 채움(옛 담기는 소식 없음)
+✓ 4차 전수 QA · 정체성 검토 — 다섯 팀 · 43건 › 37건(P0 0 · P1 2) https://claude.ai/artifact/5sXF6Zhf9JDKRVpe3HHWZ9 · 목록 docs/qa/177/findings.json · 고칠 묶음 178 악용 · 179 운영 안정 · 180 흐름 · 181 저장한 리스트를 내 지도에 · 182 처음 30초 · 183 12월 홈 · 프로필 · 184 디자인 · 결정 질문 14개 (177)
+    - 178 악용 막기 · 권한 — 리스트 시각 트리거(published_at · created_at 사용자 못 씀 · updated_at · added_at 지금 넘지 못함) · 새 계정 조건을 뭐 먹지 · 많이 저장된 리스트 저장 수에도(Q7) · imported_items 쓰기 서버 키만 · 차단 때 list_reactions 지움 · 좋아요 푸시 '외 N명' 차단 제외 · 비회원은 profiles · follows 직접 못 읽고 people_public · follow_counts · follow_people 로만(Q8) · recent_public_lists 지움 · 운영 순서: 마이그레이션 A 20270112100000_abuse_guard_178(새 함수 · 트리거, 코드가 새 함수를 씀) › main push › 마이그레이션 B 20270112100100_abuse_guard_revoke_178(권한 거두기, 코드 먼저)
+    - 179 운영 안정 · 속도 — 새벽 크론 정리 먼저 · 외부 확인 200초 예산(건너뛴 곳은 다음 날 먼저) · 프로필 가고 싶은 곳 모두(fetchAll · 숫자 count head) · 첫 JS 에서 zod · proj4 · supabase-js 빼기(/map gzip 104 › 41KB · /rate/[placeId] 139 › 41KB, 브라우저 상수는 sourceLinks · ratingConst · listConst) · 시작 화면 시험 정리 — 마이그레이션 없음, 순서 상관없음
+    - 180 흐름 고치기 — F2 초대 화면 뒤로 · F3 Suspense 안 redirect 뒤 기록 맨 위 바꿔 넣기(NavTracker 기록 길이) · F4 방문 약속마다(visits 고유 (만든 사람, 가게, 약속), 평가 화면은 ?visit= 또는 약속 없는 방문만) · F5 닉네임 전 새 계정 캐릭터 · 가져오기 · F7 차단한 내 쪽 '차단한 사람의 리스트예요'(list_blocked_by_me) · F8 zip 이름 UTF-8 › CP949 · F9 · D5 팔로잉의 리스트 news 기준 · 저장한 리스트 뺌 · '이번 주 담긴 곳' — 운영 순서: 마이그레이션 먼저(20270112120000 visits 고유 조건 · 121000 새 함수 · 122000 같은 칸) › main push
+    - 182 처음 30초 · 차가운 시작 — 시작 화면 리스트 받기 › 가져오기 › 누가 몇 숟가락(첫 장 '아는 사람이 고른 맛집 리스트, 내 지도로 받아요') · 한 줄 소개 · 캐릭터 '리스트를 만들고 나눌수록 자라요' · 비회원 /l 브랜드 줄 · 로그인 시트 '내 지도에 저장' · 팔로우할 사람 카드(follow_suggestions: 가입할 때 본 리스트 · 프로필 › 저장 · 좋아요한 리스트 주인 › 취향 일치 › 많이 저장된 리스트 주인, 자리 잡은 사람 30일 2명 이상) · 빈 계정 도구 세 칸 · /rate '다녀온 곳 기록하기' · 끝난 약속 '방문 기록하기' — '내 지도에 찍혀요' 말이 181 이 있어야 참이라 181 과 함께 배포 · 운영 순서: 마이그레이션 먼저(20270113100000_follow_suggestions_182 새 함수, 코드가 씀) › main push
+    - 181 저장한 리스트를 내 지도에 · 181-2 핀 모양 고르기 — 리스트 보기에 저장한 리스트 가게 테두리 핀(묶지 않음 · 넓게 보면 작은 점 · 등급 보기 · 내 리스트 칩 고르면 숨김) · 칩 '저장한 리스트 N' 시트 · 리스트 탭 지도 아이콘(saved_lists.on_map 기본 켬) · 볼 수 없게 된 리스트 회색 줄 · 카드 '가고 싶은 곳으로 저장' · /l 저장 뒤 '내 지도에 N곳이 찍혔어요' › /map?saved= · 리스트 핀 색 8 + 모양 17(lists.icon · saved_lists.pin_color · pin_icon 나만) · 설정 › 지도 핀(profiles.pin_style) · 핀 그리기 PlaceMap pinMarkup 한 곳 · 운영 순서: 마이그레이션 먼저(20270114100000_saved_list_pins_181 — 새 칸 · my_saved_lists · list_meta 돌려주는 칸 늘어남 · 새 함수, 권한 거두기 없음) › main push · saved_lists update 는 본 시각 · 지도 · 핀 칸만(20270114100100_saved_lists_update_cols_181, 권한 거두기라 코드 먼저 › 마이그레이션)
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
 ```
@@ -159,10 +165,10 @@
 ### 결정 기록 (근거는 Vault)
 - 이름은 '먹킷'(MUKKIT)으로 임시 결정 (사용자 결정 2026-11-23) — 후보 수십 개(에이전트 · GPT · Gemini)를 봤지만 마땅한 게 없어 우선 사용, 떠오르면 다시 바꾼다
     - 바꿀 때 고칠 곳: components/brand/Wordmark.tsx(BRAND_NAME · 글자 로고) · manifest · 화면 문구의 '먹킷'(받침 있는 이름이라 조사 그대로) · 약관 · 처리방침
-    - 로컬 폴더 2026_mychelin → 2026_mukkit (2026-11-24, 사용자 요청) · 옛 이름은 바로가기(심볼릭 링크)로 남김 — 열려 있던 편집기 · 세션이 끊기지 않게, 다 닫은 뒤 지워도 됨 · 로컬 Supabase 는 config.toml project_id(mychelin) 그대로라 컨테이너 · 데이터 유지
+    - 로컬 폴더 2026_mychelin → 2026_mukkit (2026-11-24, 사용자 요청) · 옛 이름 바로가기는 2026-12-10 지움(사용자 요청) · 로컬 Supabase 는 config.toml project_id(mychelin) 그대로라 컨테이너 · 데이터 유지
     - 외부 이름 (2026-11-23): GitHub 2nan22/mukkit · Vercel 프로젝트 mukkit · 운영 주소 https://mukkit-app.vercel.app (mukkit.vercel.app 은 남이 씀 'Eater 먹킷리스트') · 옛 주소 mychelin-bice.vercel.app 은 Vercel · Supabase Redirect URLs 에서 삭제(2026-11-23, 상표 연상 정리) · 카카오 사이트 도메인의 옛 주소는 사용자가 삭제 · Supabase 프로젝트 '먹킷 MUKKIT'(3자 이상 규칙) · Supabase Site URL · Redirect URLs 새 주소만
     - 상표(KIPRIS) · 구글플레이는 확인 못 함 — 출시 전 변리사 확인. 비슷한 기능의 경쟁 앱 '냠(NYAM)' 있음 · 앱스토어에 '맛슐랭(MatChelin)' 있음
-- 도메인 mukeat.com (127, 사용자 2026-12-03 Cloudflare 구매) — Vercel 연결(@ CNAME vercel-dns · www › mukeat.com 리다이렉트, DNS only) · 옛 주소 mukkit-app.vercel.app 은 이미 보낸 링크 때문에 유지 · GitHub 저장소 2nan22/mukkit › 2nan22/mukeat (127) · 코드 안 mukkit 이름도 mukeat(기기 저장 키는 옛 키를 한 번 이어 받음) · 로컬 폴더 2026_mukkit › 2026_mukeat (2026-12-03, 옛 이름 2026_mukkit · 2026_mychelin 은 바로가기) · 옛 운영 주소는 Vercel 에서 mukeat.com 으로 308 리다이렉트 · 구글 OAuth 앱 프로덕션 게시(테스트 상태라 테스트 사용자만 구글 로그인 되던 것) · Search Console 도메인 확인(Cloudflare TXT, 지우지 말 것) · 브랜드 인증 뒤 구글 로그인 화면 '먹킷(mukeat)'(2026-12-03 확인)
+- 도메인 mukeat.com (127, 사용자 2026-12-03 Cloudflare 구매) — Vercel 연결(@ CNAME vercel-dns · www › mukeat.com 리다이렉트, DNS only) · 옛 주소 mukkit-app.vercel.app 은 이미 보낸 링크 때문에 유지 · GitHub 저장소 2nan22/mukkit › 2nan22/mukeat (127) · 코드 안 mukkit 이름도 mukeat(기기 저장 키는 옛 키를 한 번 이어 받음) · 로컬 폴더 2026_mukkit › 2026_mukeat (2026-12-03, 옛 이름 바로가기는 2026-12-10 지움) · 옛 운영 주소는 Vercel 에서 mukeat.com 으로 308 리다이렉트 · 구글 OAuth 앱 프로덕션 게시(테스트 상태라 테스트 사용자만 구글 로그인 되던 것) · Search Console 도메인 확인(Cloudflare TXT, 지우지 말 것) · 브랜드 인증 뒤 구글 로그인 화면 '먹킷(mukeat)'(2026-12-03 확인)
 - 영문 표기 MUKEAT (120, 사용자 2026-12-02 'Mukkit -> mukeat', 도메인 mukeat.com 후보 · 아직 안 삼) — 교체 지점 Wordmark.tsx BRAND_NAME_EN · TAGLINE · ONE_LINER. 운영 주소 · GitHub · Vercel · 기기 저장 키(mukkit-*) · 결산 파일 이름은 그대로
 - 브랜드 표기 — 주황 수저 심볼 + 한글 '먹킷' 크게 · 영문(지금 MUKEAT) 작게 두 줄 (44, 사용자 결정 2026-11-23 B안 — 영문만이면 '무킷'으로 읽힘). 두 줄 묶음의 위 · 아래를 심볼 높이에 맞추고 두 줄 너비를 같게 · 앱 아이콘은 입체 그대로(1안). 입체 앱 아이콘은 홈 화면 아이콘에만, 실행 화면은 흰 바탕 + 투명 바탕 심볼(manifest any 아이콘)
 - 네이버 가져오기 — 공개 범위 '일부 공개' · '전체 공개' 리스트의 공유 링크로 로그인 없이 수집 (비공식 내부 API)
@@ -198,7 +204,7 @@
     - 가게를 깎아내리는 센 말(최악 · 비추 등)은 등급 이름에 쓰지 않는다 — 평가가 가게 공격이 되지 않게
     - 미쉐린 정의 번역 말투('일부러 찾아갈 만한 곳' 등)는 쓰지 않는다
     - 아이콘 (41, 사용자 결정 2026-11-23 A안) — 3 · 2 · 1 색 숟가락 · 추천 안 함 사선 그은 회색 숟가락 · 가고 싶은 곳 깃발 · 평가 전 빈 숟가락. 배지 · 칩 · 카드 · 핀 모두 TierIcon 하나로
-- 태그라인 '같이 채우는 음식 버킷리스트 / EAT THE LIST.' (121, 사용자 결정 2026-12-02 — 상용 문구 조사: 짧은 명사구 8 ~ 13자 · 사람 부르는 말 · 영문 동사 하나, '별점 대신'은 냠 · '친구가 가 본 곳'은 맛슐랭이 쓰는 자리라 피함 · '모두의'는 불특정 다수 별점처럼 읽혀 '같이') · 한 줄 소개 '광고도 별점 평균도 없이, 먹고 싶던 곳과 먹어 본 곳을 아는 사람과 나눠요' (120) · 옛 것 '아는 사람의 맛집 지도 / NO SCORES. JUST PEOPLE.'
+- 태그라인 '같이 채우는 음식 버킷리스트 / EAT THE LIST.' (121, 사용자 결정 2026-12-02 — 상용 문구 조사: 짧은 명사구 8 ~ 13자 · 사람 부르는 말 · 영문 동사 하나, '별점 대신'은 냠 · '친구가 가 본 곳'은 맛슐랭이 쓰는 자리라 피함 · '모두의'는 불특정 다수 별점처럼 읽혀 '같이') · 한 줄 소개 '아는 사람이 고른 맛집 리스트를 받아 내 지도에 채워요' (182, 옛 120 '광고도 별점 평균도 없이, 먹고 싶던 곳과 먹어 본 곳을 아는 사람과 나눠요') · 옛 것 '아는 사람의 맛집 지도 / NO SCORES. JUST PEOPLE.'
 - 로컬 DB 초기화(`pnpm db:reset`)는 계정이 지워지므로 사용자에게 먼저 묻는다 — 새 마이그레이션은 `supabase migration up --local`
 - 카카오맵 가져오기 — 공개 즐겨찾기 폴더를 링크로 로그인 없이 수집 (비공식 내부 API)
 - 구글 지도 가져오기 (76, 사용자 요청 '최대한 편하게') — 공유 리스트를 읽는 공식 통로가 없어 테이크아웃 zip 을 올린다 · /import/google

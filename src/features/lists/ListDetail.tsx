@@ -9,10 +9,11 @@ import { ShareButton } from "@/components/ui/ShareButton";
 import { Toast } from "@/components/ui/Toast";
 import { sharePath } from "@/features/share/shareLinks";
 import { CUISINE_LABEL } from "@/domain/cuisine";
-import { addPlacesToList, loadPickablePlaces, removeList, removePlacesFromList, restorePlacesToList, saveListInfo, setListColor, setListVisibility } from "./actions";
-import { LIST_COLOR_KEYS, LIST_COLORS } from "@/domain/listColor";
+import { addPlacesToList, loadPickablePlaces, removeList, removePlacesFromList, restorePlacesToList, saveListInfo, setListPin, setListVisibility } from "./actions";
 import type { RemovedItem } from "./lists";
-import { LIST_NAME_MAX, VISIBILITIES, VISIBILITY_LABEL, type ListSummary } from "./lists";
+import { LIST_NAME_MAX, VISIBILITIES, VISIBILITY_LABEL } from "./listConst";
+import type { ListSummary } from "./lists";
+import { PinPickSheet, pinPreview } from "@/features/map/PinPickSheet";
 import { RefreshImportButton } from "@/features/import/RefreshImportButton";
 import type { ImportStatus } from "@/features/import/importStatus";
 import { PlacePicker } from "./PlacePicker";
@@ -44,6 +45,8 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
   const [name, setName] = useState(list.name);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const [colorOpen, setColorOpen] = useState(false);
+  // 고르면 바로 보이게 — 저장은 뒤에서 (실패하면 서버 값으로 돌아감)
+  const [pin, setPin] = useState({ color: list.color, icon: list.icon });
   const [removing, setRemoving] = useState(false);
   const [undo, setUndo] = useState<{ name: string; items: RemovedItem[] } | null>(null);
   // 담기 시트를 열 때만 내 장소 전부를 받는다
@@ -166,40 +169,34 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
           </button>
           <button
             type="button"
-            onClick={() => (setColorOpen((v) => !v), setVisibilityOpen(false))}
-            aria-expanded={colorOpen}
+            onClick={() => (setColorOpen(true), setVisibilityOpen(false))}
+            aria-haspopup="dialog"
             className="flex h-7 items-center gap-1.5 rounded-full bg-surface px-2.5 font-medium text-ink-2"
           >
-            <span aria-hidden="true" className="size-3 rounded-full" style={{ background: LIST_COLORS[list.color].hex }} />
-            지도 색
+            <span aria-hidden="true" className="flex scale-75" dangerouslySetInnerHTML={{ __html: pinPreview("list", pin.color, pin.icon) }} />
+            지도 핀
           </button>
         </div>
         {colorOpen && (
-          <div role="radiogroup" aria-label="지도 핀 색" className="flex flex-wrap gap-1 rounded-[16px] border border-line p-2">
-            {LIST_COLOR_KEYS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={list.color === c}
-                aria-label={LIST_COLORS[c].label}
-                disabled={pending}
-                onClick={() => act(() => setListColor(list.id, c), () => setColorOpen(false))}
-                className="flex size-11 items-center justify-center"
-              >
-                <span
-                  className={`flex size-8 items-center justify-center rounded-full ${list.color === c ? "ring-2 ring-ink ring-offset-2" : ""}`}
-                  style={{ background: LIST_COLORS[c].hex }}
-                >
-                  {list.color === c && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={LIST_COLORS[c].text} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M5 12l5 5 9-10" />
-                    </svg>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
+          <PinPickSheet
+            kind="list"
+            title="지도 핀"
+            subtitle={list.name}
+            color={pin.color}
+            icon={pin.icon}
+            footNote={list.visibility === "private" ? "고르면 지도에 바로 바뀌어요" : "고르면 지도에 바로 바뀌어요. 공유한 리스트를 보는 사람에게도 이 모양으로 보여요"}
+            onPick={(next) => {
+              const want = { color: next.color ?? pin.color, icon: next.icon };
+              const before = pin;
+              setPin(want);
+              act(async () => {
+                const res = await setListPin(list.id, want.color, want.icon);
+                if (res.error) setPin(before);
+                return res;
+              });
+            }}
+            onClose={() => setColorOpen(false)}
+          />
         )}
         {visibilityOpen && <ListVisibilityOptions options={VISIBILITIES} value={list.visibility} disabled={pending} onPick={(v) => act(() => setListVisibility(list.id, v), () => setVisibilityOpen(false))} />}
       </section>

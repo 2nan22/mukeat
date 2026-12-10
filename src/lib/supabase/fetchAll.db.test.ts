@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { countMyTiers } from "@/features/lists/lists";
 import { getMyMapPlaces } from "@/features/map/myPlaces";
+import { countProfileWishlist, getProfileWishlist } from "@/features/profile/wishlist";
 import { hasLocalDb, runId, signUpTestUser, testAdminClient } from "@/test/localSupabase";
 
 // 행 수 제한(max_rows 1000)을 넘는 사용자 — 숫자 · 지도가 1000에서 잘리지 않는지 (55) · `pnpm test:local-db`
@@ -29,5 +30,10 @@ describe.skipIf(!hasLocalDb)("1000곳 넘게 저장한 사용자", () => {
     }
     expect(await countMyTiers(supabase, userId)).toEqual({ three: 5, want_to_go: N - 5 });
     expect(await getMyMapPlaces(supabase, userId)).toHaveLength(N);
+    // 프로필 가고 싶은 곳 탭 — 목록 · 숫자 모두 (177 C02), 쪽 사이 겹침 없음
+    const wish = await getProfileWishlist(supabase, userId);
+    expect(wish).toHaveLength(N - 5);
+    expect(new Set(wish.map((w) => w.placeId)).size).toBe(N - 5);
+    expect(await countProfileWishlist(supabase, userId)).toBe(N - 5);
   }, 60_000);
 });

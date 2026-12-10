@@ -2,28 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TAGLINE, Wordmark } from "@/components/brand/Wordmark";
-import { ImportArt, RateArt, TrustArt } from "./IntroArt";
+import { ImportArt, ListArt, TrustArt } from "./IntroArt";
 
-// 시작하기 화면 소개 3장 — 누가 몇 숟가락 줬는지 → 가져오기 → 숟가락 뜻. 옆으로 넘긴다 (자동 넘김 없음)
+// 시작하기 화면 소개 3장 — 리스트 받기 → 가져오기 → 누가 몇 숟가락. 옆으로 넘긴다 (자동 넘김 없음)
 // 그림은 실제 화면을 본뜬 장식 — 화면 낭독기는 제목 · 설명만 읽는다
 const SLIDES = [
   {
-    title: "이 집, 누가\n몇 숟가락 줬을까",
-    body: "아는 사람이 준 숟가락을 이름과 함께 보여 줘요.",
-    art: <TrustArt />,
-    tint: "bg-[#eceef3]",
+    title: "아는 사람이 고른\n맛집 리스트,\n내 지도로 받아요",
+    body: "저장하면 내 지도에 찍히고, 새로 담는 곳도 따라와요.",
+    art: <ListArt />,
+    tint: "bg-[#f8ece3]",
   },
   {
     title: "저장해 둔 맛집,\n지도로 꺼내요",
-    body: "네이버 지도나 카카오맵 리스트를 링크 하나로 가져와요.",
+    body: "네이버 지도, 카카오맵, 구글 지도에 저장한 곳을 한 지도에 모아요.",
     art: <ImportArt />,
     tint: "bg-[#eaeee6]",
   },
   {
-    title: "3숟가락은\n나만 알고 싶은 곳",
-    body: "또 가도 좋으면 2숟가락, 한 번이면 충분하면 1숟가락.",
-    art: <RateArt />,
-    tint: "bg-[#f8ece3]",
+    title: "이 집, 누가\n몇 숟가락 줬을까",
+    body: "별점 평균 대신 아는 사람이 준 숟가락을 이름과 함께 보여 줘요.",
+    art: <TrustArt />,
+    tint: "bg-[#eceef3]",
   },
 ] as const;
 

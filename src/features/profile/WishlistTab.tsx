@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { PlaceRow } from "@/components/ui/PlaceRow";
 import { TierBadge } from "@/components/ui/TierBadge";
 import { TierIcon } from "@/components/ui/TierIcon";
@@ -11,14 +11,24 @@ import { areaName } from "@/features/people/peopleReason";
 import { saveWantToGo } from "@/features/place/actions";
 import type { WishPlace } from "./wishlist";
 
-// 한 번에 그리는 줄 수 — 평가 탭과 같이 최근 것부터 일부만
-const SHOWN = 100;
+// 한 번에 그리는 줄 수 — 맨 아래에 닿으면 이만큼 더 그린다(줄은 이미 다 받음)
+const STEP = 100;
 
 // 프로필 › 가고 싶은 곳 탭 (164) — 남이 볼 때 줄마다 내 상태(나도 저장 · 가고 싶은 곳 · 내 장소에 있음)
 export function WishlistTab({ places, nickname, mine, shown }: { places: WishPlace[]; nickname: string; mine: boolean; shown: boolean }) {
   const [saved, setSaved] = useState<Record<string, true>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [limit, setLimit] = useState(STEP);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || limit >= places.length) return;
+    const io = new IntersectionObserver((entries) => entries[0]?.isIntersecting && setLimit((n) => n + STEP), { rootMargin: "600px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [limit, places.length]);
 
   function save(placeId: string) {
     setError(null);
@@ -50,7 +60,7 @@ export function WishlistTab({ places, nickname, mine, shown }: { places: WishPla
       )}
       {places.length === 0 && <p className="py-10 text-center text-meta text-muted">가고 싶은 곳이 아직 없어요</p>}
       <ul>
-        {places.slice(0, SHOWN).map((p) => {
+        {places.slice(0, limit).map((p) => {
           const area = regionOf(p.address);
           const tier = saved[p.placeId] ? "wantToGo" : p.myTier;
           return (
@@ -77,7 +87,7 @@ export function WishlistTab({ places, nickname, mine, shown }: { places: WishPla
           );
         })}
       </ul>
-      {places.length > SHOWN && <p className="py-6 text-center text-meta text-muted">최근 {SHOWN}곳까지 보여요</p>}
+      {limit < places.length && <div ref={sentinel} className="h-14" aria-hidden="true" />}
       {error && (
         <p role="alert" className="py-2 text-meta text-danger">
           {error}

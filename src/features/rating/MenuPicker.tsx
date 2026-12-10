@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MENU_NAME_MAX, MENUS_MAX } from "./rating";
+import { MENU_NAME_MAX, MENUS_MAX } from "./ratingConst";
 
 // 먹은 메뉴 (선택) — 가게 메뉴판에서 고르거나 직접 적기
 // 메뉴판은 늦게 올 수 있어(외부 조회) 폼을 막지 않고 도착하면 뒤에 붙인다
