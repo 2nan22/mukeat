@@ -8,12 +8,12 @@ import { countUnrated, nextUnrated } from "@/features/rating/rating";
 import { getMyDefaultVisibility } from "@/features/profile/flags";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "빠르게 평가하기" };
+export const metadata = { title: "다녀온 곳 기록하기" };
 
 export default function QuickRatePage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <AppHeader kind="close" fallback="/home" title="빠르게 평가하기" />
+      <AppHeader kind="close" fallback="/home" title="다녀온 곳 기록하기" />
       <Suspense fallback={<PageLoader />}>
         <QuickRateLoader />
       </Suspense>

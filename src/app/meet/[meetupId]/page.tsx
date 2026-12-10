@@ -41,7 +41,7 @@ function DoneVisits({ meetupId, visits, hasCourse }: { meetupId: string; visits:
     return (
       <Link href={href} className="flex min-h-14 items-center justify-between gap-3 rounded-[16px] border border-line-strong px-4 py-3">
         <span className="flex flex-col gap-0.5">
-          <span className="text-body font-semibold">다녀온 곳 기록하기</span>
+          <span className="text-body font-semibold">방문 기록하기</span>
           <span className="text-meta text-muted">{hasCourse ? "코스대로 미리 채워 둘게요" : "1차, 2차 가게와 함께한 사람을 남겨요"}</span>
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true">

@@ -68,7 +68,7 @@ async function Stats() {
           <span>
             평가 전 <b>{s.unrated.toLocaleString("ko-KR")}</b>곳
           </span>
-          <span className="text-meta font-semibold">빠르게 평가하기 ›</span>
+          <span className="text-meta font-semibold">다녀온 곳 기록하기 ›</span>
         </Link>
       )}
 
