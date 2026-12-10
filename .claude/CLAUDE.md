@@ -131,7 +131,7 @@
 ✓ 가입 직후 볼 사람 · 첫 숟가락 공개 범위 · 가고 싶은 곳 팔로워 공개 (163 · 164) · 공유 리스트 받은 사람 · 가게 화면 평가 최근순 거르기 · 새 계정 조건 (165 · 166) · 시작 화면 첫 장 '이 집, 누가 몇 숟가락 줬을까' (167) — 운영 배포 2026-12-08 (main 9e685fd, 마이그레이션 먼저) · 화면 https://claude.ai/artifact/HVSxF7aG8zzaCpYrUZfz1M
     - 시안 https://claude.ai/artifact/KUUWomes7DDdxu2dS6yFeT · 질문 17개 모두 디자인팀 추천 (사용자 '추천대로 진행' 2026-12-08)
     - 운영 순서: 마이그레이션 먼저(166 place_ratings 인자 늘어남, 코드가 먼저면 가게 화면 깨짐) › main push · 163 · 164 · 162 는 순서 상관없음
-    - 새 계정 조건(가입 7일 미만 또는 평가 5곳 미만은 팔로워에게만)은 place_ratings · place_covers · my_rater_standing · onboarding_people 에 같은 글 — 바꿀 때 모두
+    - 새 계정 조건(가입 7일 미만 또는 평가 5곳 미만은 팔로워에게만)은 place_ratings · place_covers · my_rater_standing · onboarding_people 에 같은 글 + eat_candidates · popular_public_lists(178)는 private.settled_rater 한 곳 — 바꿀 때 모두
     - 동네는 도로명 주소라 구 단위('성동구 한식을 많이 평가했어요') · 링크 가입 보낸 사람 쿠키 mk_ref 하루 · 공유 리스트로 가입하면 닉네임 뒤 그 리스트로(캐릭터 · 가져오기 건너뜀)
     - 실기기 · 실제 소셜 로그인 왕복 확인 남음
     - 170 가게 평가 필터 (사용자 '칩이 어색 · 무신사 리뷰처럼') — 칩 줄 › 줄에 '사진 있는 평가만' 체크 + 필터 시트(팔로우한 사람만 · 취향 일치한 사람만, 함께 가능 · '평가 N개 보기') · place_ratings p_filter text[] · counts · 비회원은 사진 체크만
@@ -153,6 +153,7 @@
     - 176 피드와 홈에 리스트 소식 — 운영 배포 2026-12-10 (main e736cd2, 마이그레이션 먼저) · 시안 https://claude.ai/artifact/R4rXDwQzc6CSTkntsWT1hB · 구현 화면 https://claude.ai/artifact/BVAH8AZmQ8Cf9NXUPv84qB 질문 10개 추천대로(2026-12-10) — 만들었어요(lists.published_at, 처음 전체 공개이면서 3곳 이상이 된 때 한 번 · 트리거만 씀) · 담았어요(list_items.news, 전체 공개 중 직접 담은 곳 · 가져오기 · 새로 고침은 false, 리스트마다 한국 시간 하루 한 카드 · 자리는 그날 마지막 담은 때) · 같은 날 셋 이상 공개 묶음 · 팔로잉만 · 내 소식 없음 · 차단 · 별로예요 · list_unrecommended 뺌 · 피드 평가와 시간순(feedItems) · 홈 '팔로잉 새 소식' 얼굴 줄
         - 운영 순서: 마이그레이션 먼저(20270111100000_list_news_176 — 새 칸 · 트리거 · 새 함수 list_news, 코드가 news 칸 · list_news 를 씀, 권한 거두기 없음) › main push · 이미 전체 공개인 3곳 이상 리스트는 만든 때로 채움(옛 담기는 소식 없음)
 ✓ 4차 전수 QA · 정체성 검토 — 다섯 팀 · 43건 › 37건(P0 0 · P1 2) https://claude.ai/artifact/5sXF6Zhf9JDKRVpe3HHWZ9 · 목록 docs/qa/177/findings.json · 고칠 묶음 178 악용 · 179 운영 안정 · 180 흐름 · 181 저장한 리스트를 내 지도에 · 182 처음 30초 · 183 12월 홈 · 프로필 · 184 디자인 · 결정 질문 14개 (177)
+    - 178 악용 막기 · 권한 (dev 미머지) — 리스트 시각 트리거(published_at · created_at 사용자 못 씀 · updated_at · added_at 지금 넘지 못함) · 새 계정 조건을 뭐 먹지 · 많이 저장된 리스트 저장 수에도(Q7) · imported_items 쓰기 서버 키만 · 차단 때 list_reactions 지움 · 좋아요 푸시 '외 N명' 차단 제외 · 비회원은 profiles · follows 직접 못 읽고 people_public · follow_counts · follow_people 로만(Q8) · recent_public_lists 지움 · 운영 순서: 마이그레이션 A 20270112100000_abuse_guard_178(새 함수 · 트리거, 코드가 새 함수를 씀) › main push › 마이그레이션 B 20270112100100_abuse_guard_revoke_178(권한 거두기, 코드 먼저)
 ✗ 이후: 더 나은 이름이 떠오르면 다시 변경
 ✗ 외부 리뷰 본문 수집 · 표시 — 법적 위험, 원문 링크만
 ```
