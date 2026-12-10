@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { cache } from "react";
 import { getPublicList } from "@/features/share/publicList";
 import { PublicListView } from "@/features/share/PublicListView";
+import { listColorOf } from "@/domain/listColor";
 import { getListMeta, getMySavedPlaceIds } from "@/features/share/savedLists";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
@@ -115,6 +116,7 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
         save={saveable && meta ? { saved: meta.saved, savedPlaceIds, seenAt } : null}
         resume={listIntent(query.intent)}
         owner={saveable && meta ? { id: meta.ownerId, nickname: list.ownerNickname } : null}
+        pin={meta ? { color: listColorOf(listId, meta.color), icon: meta.icon } : null}
       />
       {!signedIn && <PublicListSaveBar listId={listId} ownerNickname={list.ownerNickname} />}
     </ListReactionProvider>
