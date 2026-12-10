@@ -98,15 +98,16 @@ export async function addPlaces(supabase: SupabaseClient, userId: string, listId
   await touch(supabase, listId);
 }
 
-export type RemovedItem = { placeId: string; addedAt: string };
+// news: 피드 '담았어요'로 세는 곳이었는지 — 되돌려도 가져온 곳이 새 소식이 되지 않게 (176)
+export type RemovedItem = { placeId: string; addedAt: string; news?: boolean };
 
 // 뺀 장소의 담은 시각을 돌려준다 — 되돌리기 때 원래 자리로 넣으려고
 export async function removePlaces(supabase: SupabaseClient, userId: string, listId: string, placeIds: string[]): Promise<RemovedItem[]> {
   await assertOwnList(supabase, userId, listId);
-  const { data, error } = await supabase.from("list_items").delete().eq("list_id", listId).in("place_id", placeIds).select("place_id, added_at");
+  const { data, error } = await supabase.from("list_items").delete().eq("list_id", listId).in("place_id", placeIds).select("place_id, added_at, news");
   if (error) throw new ListWriteError("remove", error.code);
   await touch(supabase, listId);
-  return (data ?? []).map((r) => ({ placeId: r.place_id as string, addedAt: r.added_at as string }));
+  return (data ?? []).map((r) => ({ placeId: r.place_id as string, addedAt: r.added_at as string, news: r.news as boolean }));
 }
 
 export async function restorePlaces(supabase: SupabaseClient, userId: string, listId: string, items: RemovedItem[]): Promise<void> {
@@ -114,7 +115,7 @@ export async function restorePlaces(supabase: SupabaseClient, userId: string, li
   if (items.length === 0) return;
   const { error } = await supabase
     .from("list_items")
-    .upsert(items.map((i) => ({ list_id: listId, place_id: i.placeId, added_at: i.addedAt })), { onConflict: "list_id,place_id", ignoreDuplicates: true });
+    .upsert(items.map((i) => ({ list_id: listId, place_id: i.placeId, added_at: i.addedAt, news: i.news ?? true })), { onConflict: "list_id,place_id", ignoreDuplicates: true });
   if (error) throw new ListWriteError("add", error.code);
   await touch(supabase, listId);
 }
