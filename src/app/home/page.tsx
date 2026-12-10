@@ -12,7 +12,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_IN_HOME, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { needsAgreement } from "@/features/legal/legal";
 import { cookies } from "next/headers";
-import { Chevron, NoticeLine, PeopleRow, ToolShelf, type FreshPerson } from "@/features/home/HomeE2";
+import { NoticeLine, PeopleRow, ToolShelf, type FreshPerson } from "@/features/home/HomeE2";
 import { getListNews } from "@/features/social/listNews";
 import { FollowingListsRow, MyListsRow, RecentLists } from "@/features/home/HomeLists";
 import { getFollowingLists, type FollowingList } from "@/features/home/followingLists";
@@ -33,7 +33,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const MY_LISTS = 10;
 
-// 홈 — 리스트가 주인공: 찾기 줄 · 도구 네 칸(128 으로 되돌림) · 알림 한 줄 · 회색 줄(다녀온 곳 기록하기 · 결산) › 내 지도(사용자 2026-12-09) › 팔로잉의 리스트(없으면 많이 저장된 리스트)
+// 홈 — 리스트가 주인공: 찾기 줄 · 도구 네 칸(128 으로 되돌림) · 알림 한 줄 · 회색 줄(다녀온 곳 기록하기) › 내 지도(사용자 2026-12-09) › 팔로잉의 리스트(없으면 많이 저장된 리스트)
 // › 내 리스트 › 많이 저장된 리스트 › 팔로잉 새 소식 얼굴 줄(평가 · 리스트 소식, 176). 섹션 사이 40 · 안 12, 주황 하나 · 검정 알약 하나
 export default function HomePage() {
   return (
@@ -78,7 +78,7 @@ async function HomeContent() {
     supabase.from("visit_members").select("id", { count: "exact", head: true }).eq("user_id", me).eq("status", "invited"),
     getHomeMeetup(supabase, me, requestNow),
     countMyTiers(supabase, me),
-    // 결산 철이면 알림함에도 한 줄 (해마다 한 번, 94)
+    // 결산 철이면 탭바 위 배너만(183) · 알림함에도 한 줄 (해마다 한 번, 94)
     recapReady(supabase, me).then(async (ok) => {
       if (ok) await supabase.rpc("claim_recap_notice");
       return ok;
@@ -129,18 +129,7 @@ async function HomeContent() {
           )}
           <ToolShelf tools={homeTools({ empty })} />
           <NoticeLine notices={notices} />
-          {(nudge || showRecap) && (
-            <div className="flex flex-col gap-2">
-              {nudge && <RateNudge unrated={unrated} />}
-              {showRecap && (
-                <Link href="/my/recap" className="mx-5 flex min-h-[52px] items-center gap-2 rounded-[14px] bg-surface px-4">
-                  <span className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.015em]">{recapYear()} 먹킷 결산</span>
-                  <span className="shrink-0 text-meta text-muted">보기</span>
-                  <Chevron />
-                </Link>
-              )}
-            </div>
-          )}
+          {nudge && <RateNudge unrated={unrated} />}
         </div>
 
         <MyMap home={home} />
