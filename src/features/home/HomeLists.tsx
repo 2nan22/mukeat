@@ -42,7 +42,8 @@ function Row({ children }: { children: React.ReactNode[] }) {
   return <ul className="relative flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">{children}</ul>;
 }
 
-// 팔로잉의 리스트 — 280px 큰 카드, 사진 2×2 · 이름 두 줄 · 사람 | N곳 | 새로 담긴 곳 N
+// 팔로잉의 리스트 — 280px 큰 카드, 사진 2×2 · 이름 두 줄 · 사람 | N곳 | 이번 주 담긴 곳 N
+// '새로 담긴 곳'은 저장한 리스트의 본 뒤 수 하나로만 — 여기는 이레 안 직접 담은 곳이라 말을 가름 (180, 177 D5)
 export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; covers: Covers }) {
   return (
     <section className="flex flex-col gap-3">
@@ -53,7 +54,7 @@ export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; c
             <Link href={`/l/${l.id}`} className="flex w-[280px] flex-col gap-1.5">
               <ListThumb size="card" frame="aspect-[7/5] rounded-[16px]" photos={coverPhotos(l, covers)} cuisines={topCuisines(l.points)} />
               <span className={NAME}>{l.name}</span>
-              <MetaLine items={[l.ownerNickname, `${l.count}곳`, l.fresh > 0 ? `새로 담긴 곳 ${l.fresh}` : null]} />
+              <MetaLine items={[l.ownerNickname, `${l.count}곳`, l.fresh > 0 ? `이번 주 담긴 곳 ${l.fresh}` : null]} />
               {/* 좋아한 팔로잉이 있을 때만 — 버튼은 /l 에만 (174 A안) */}
               <LikedLine followingLikes={l.likedFollowing} faces={l.likedFaces} />
             </Link>
