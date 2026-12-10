@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isRecapSeason, isRecapYear, pastRecapYear, recapYear, summarizeRecap, type RecapRow } from "./recap";
+import { isRecapSeason, isRecapYear, pastRecapYear, recapYear, summarizeRecap, type RecapLists, type RecapRow } from "./recap";
+import { shareHeadline, shareSections } from "./shareImage";
 
 const row = (o: Partial<RecapRow>): RecapRow => ({
   placeId: o.placeId ?? Math.random().toString(36),
@@ -77,5 +78,50 @@ describe("summarizeRecap", () => {
     expect(r.cuisines).toEqual([{ cuisine: "japanese", count: 2 }]);
     expect(r.regions).toEqual([{ region: "서울 마포구", count: 4 }]);
     expect(summarizeRecap([row({ cuisine: "japanese" })], 2026).cuisines).toEqual([]);
+  });
+});
+
+// 평가 10곳 미만 리스트판 (183) — 리스트 숫자는 그때만, 이미지는 전체 공개 리스트 이름만
+describe("결산 리스트판", () => {
+  const lists: RecapLists = {
+    made: 4,
+    added: 58,
+    savedOthers: 3,
+    savers: 7,
+    likers: 5,
+    topSaved: "비 오는 날 국물",
+    filled: [
+      { id: "a", name: "성수 점심", count: 21, isPublic: true },
+      { id: "b", name: "회사 근처", count: 14, isPublic: false },
+      { id: "c", name: "주말 데이트", count: 9, isPublic: true },
+    ],
+  };
+  const opts = { regions: false, people: false, lists: true };
+
+  it("10곳 미만에만 리스트 숫자를 붙인다", () => {
+    expect(summarizeRecap([row({})], 2026, [], lists).lists).toEqual(lists);
+    expect(summarizeRecap(Array.from({ length: 10 }, () => row({})), 2026, [], lists).lists).toBeNull();
+  });
+  it("이미지 큰 숫자는 만든 리스트, 이름은 전체 공개만 · 받은 저장 · 좋아요 숫자는 없음", () => {
+    const r = summarizeRecap([row({ tier: "three" })], 2026, [], lists);
+    expect(shareHeadline(r)).toEqual({ label: "올해 만든 리스트", value: "4개" });
+    const sections = shareSections(r, opts);
+    expect(sections).toEqual([{ label: "가장 많이 채운 리스트", items: ["성수 점심", "주말 데이트"] }]);
+    expect(JSON.stringify(sections)).not.toMatch(/7|5명|저장/);
+  });
+  it("이름 넣기를 끄면 리스트 칸 없음 · 순위는 리스트판에 안 넣음", () => {
+    const r = summarizeRecap([row({ tier: "three" })], 2026, [], lists);
+    expect(r.ranking).toHaveLength(1);
+    expect(shareSections(r, { ...opts, lists: false })).toEqual([]);
+  });
+  it("만든 리스트 0개면 큰 숫자는 등급 그대로", () => {
+    const r = summarizeRecap([row({ cuisine: "japanese" }), row({ cuisine: "japanese" })], 2026, [], { ...lists, made: 0 });
+    expect(shareHeadline(r)).toEqual({ label: "올해 등급을 매긴 곳", value: "2곳" });
+    expect(shareSections(r, opts).map((s) => s.label)).toEqual(["가장 많이 채운 리스트", "많이 찾은 음식 종류"]);
+  });
+  it("10곳 이상은 예전 이미지 그대로", () => {
+    const r = summarizeRecap(Array.from({ length: 10 }, () => row({ cuisine: "japanese" })), 2026, [], lists);
+    expect(shareHeadline(r).label).toBe("올해 등급을 매긴 곳");
+    expect(shareSections(r, opts).map((s) => s.label)).toEqual(["많이 찾은 음식 종류"]);
   });
 });

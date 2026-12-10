@@ -4,7 +4,8 @@ import type { Recap } from "./recap";
 
 // 결산 공유 이미지 (94) — 세로 9:16 한 장을 기기에서 그린다 (서버에 올리지 않음)
 // 동네 · 함께 간 사람은 켤 때만 · '나만' 공개로 매긴 곳은 넣지 않는다
-export type ShareOptions = { regions: boolean; people: boolean };
+// 평가 10곳 미만은 리스트판(183) — 큰 숫자는 만든 리스트, 전체 공개 리스트 이름만(받은 저장 · 좋아요 숫자는 안 넣음)
+export type ShareOptions = { regions: boolean; people: boolean; lists: boolean };
 
 const W = 1080;
 const H = 1920;
@@ -18,8 +19,23 @@ const BRAND = "#c8410b";
 
 type Section = { label: string; items: string[] };
 
+// 리스트 이름은 두세 개까지 — 섹션이 넘치지 않게
+const LIST_ROWS = 3;
+
+export function shareHeadline(r: Recap): { label: string; value: string } {
+  if (r.lists && r.lists.made > 0) return { label: "올해 만든 리스트", value: `${r.lists.made.toLocaleString("ko-KR")}개` };
+  return { label: "올해 등급을 매긴 곳", value: `${r.rated.toLocaleString("ko-KR")}곳` };
+}
+
 export function shareSections(r: Recap, o: ShareOptions): Section[] {
   const out: Section[] = [];
+  if (r.lists) {
+    const names = r.lists.filled.filter((f) => f.isPublic).slice(0, LIST_ROWS).map((f) => f.name);
+    if (o.lists && names.length) out.push({ label: "가장 많이 채운 리스트", items: names });
+    // 큰 숫자가 등급이면(만든 리스트 0개) 음식 종류를 함께
+    if (r.lists.made === 0 && r.cuisines.length) out.push({ label: "많이 찾은 음식 종류", items: r.cuisines.map((c) => CUISINE_LABEL[c.cuisine]) });
+    return out;
+  }
   if (r.cuisines.length) out.push({ label: "많이 찾은 음식 종류", items: r.cuisines.map((c) => CUISINE_LABEL[c.cuisine]) });
   const shown = r.ranking.filter((p) => !p.isPrivate);
   // 가게 전체 순위로 읽히지 않게 '내가 매긴' 을 칸 이름에 (94 디자인 검토)
@@ -39,7 +55,8 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
 
 export async function drawShareImage(canvas: HTMLCanvasElement, r: Recap, o: ShareOptions): Promise<void> {
   const sections = shareSections(r, o);
-  const sample = [`${r.year} 먹킷 결산`, "올해 등급을 매긴 곳", `${r.rated}곳`, `${BRAND_NAME} ${BRAND_NAME_EN} ${TAGLINE.ko}`, ...sections.flatMap((s) => [s.label, ...s.items])].join("");
+  const head = shareHeadline(r);
+  const sample = [`${r.year} 먹킷 결산`, head.label, head.value, `${BRAND_NAME} ${BRAND_NAME_EN} ${TAGLINE.ko}`, ...sections.flatMap((s) => [s.label, ...s.items])].join("");
   // 글꼴은 글자 묶음별로 받아 오므로 그리기 전에 쓸 글자를 불러 둔다
   try {
     await Promise.all([document.fonts.load(`700 48px ${FONT}`, sample), document.fonts.load(`500 48px ${FONT}`, sample)]);
@@ -56,8 +73,8 @@ export async function drawShareImage(canvas: HTMLCanvasElement, r: Recap, o: Sha
 
   // 인스타그램 스토리 위쪽(약 250px)은 앱 화면이 덮으므로 머리는 그 아래부터
   text(ctx, `${r.year} 먹킷 결산`, PAD, 330, 40, 700, SOFT);
-  text(ctx, "올해 등급을 매긴 곳", PAD, 440, 46, 500, SOFT);
-  text(ctx, `${r.rated.toLocaleString("ko-KR")}곳`, PAD - 6, 600, 168, 800, "#ffffff");
+  text(ctx, head.label, PAD, 440, 46, 500, SOFT);
+  text(ctx, head.value, PAD - 6, 600, 168, 800, "#ffffff");
 
   // 칸이 넷이면 줄을 좁혀 아래 로고(1720 위)에서 끝나게
   const dense = sections.length > 3;
