@@ -1,4 +1,4 @@
-import { VISIBILITY_LABEL, type Visibility } from "./lists";
+import { VISIBILITY_LABEL, type Visibility } from "./listConst";
 
 const HINT: Record<Visibility, string> = {
   private: "나만 볼 수 있어요",

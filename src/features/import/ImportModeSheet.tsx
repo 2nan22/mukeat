@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { TierBadge } from "@/components/ui/TierBadge";
 import { TIER_MEANING, tierFromDb } from "@/domain/tier";
-import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "@/features/rating/rating";
+import { RATING_VISIBILITIES, type NoteVisibility, type RatingVisibility } from "@/features/rating/ratingConst";
 import { VISIBILITY } from "@/features/rating/VisibilitySheet";
 import { NoteVisibilityPicker } from "@/features/rating/NoteVisibilityPicker";
 import { IMPORT_TIERS, modeToValue, type ImportMode } from "./importMode";

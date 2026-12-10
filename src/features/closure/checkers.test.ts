@@ -16,7 +16,7 @@ describe("checkKakaoPlaces", () => {
       if (id === "3") return respond(500);
       return respond(200, { unexpected: true });
     });
-    const { results, unknown } = await checkKakaoPlaces(["1", "2", "3", "4"], fetchMock as unknown as typeof fetch);
+    const { results, unknown } = await checkKakaoPlaces(["1", "2", "3", "4"], { fetchImpl: fetchMock as unknown as typeof fetch });
     expect([...results]).toEqual(expect.arrayContaining([["1", true], ["2", false]]));
     expect(results.size).toBe(2);
     expect(unknown).toBe(2);
@@ -32,10 +32,35 @@ describe("checkNaverLists", () => {
         return list;
       }),
     } as unknown as NaverSharedListSource;
-    const { results, failedLists } = await checkNaverLists(["ok", "bad"], source);
+    const { results, failedLists } = await checkNaverLists(["ok", "bad"], { source });
     expect(results.get("n1")).toBe(true);
     expect(results.get("n2")).toBe(false);
     expect(failedLists).toBe(1);
+  });
+});
+
+describe("시간 예산", () => {
+  it("카카오는 예산이 지나면 새로 읽지 않고 건너뛴 수를 센다", async () => {
+    const fetchMock = vi.fn(async () => respond(200, { summary: { name: "a" } }));
+    const { results, skipped } = await checkKakaoPlaces(["1", "2", "3"], { fetchImpl: fetchMock as unknown as typeof fetch, deadline: Date.now() - 1 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(results.size).toBe(0);
+    expect(skipped).toEqual(["1", "2", "3"]);
+  });
+
+  it("네이버는 예산이 지나면 남은 리스트를 읽지 않고 건너뛴 수를 센다", async () => {
+    let now = 1_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const source = {
+      fetchList: vi.fn(async () => {
+        now += 500;
+        return { places: [{ sourcePlaceId: "n1", available: true }] } as unknown as ImportedList;
+      }),
+    } as unknown as NaverSharedListSource;
+    const { results, skippedLists } = await checkNaverLists(["a", "b", "c"], { source, deadline: 1_400 });
+    vi.restoreAllMocks();
+    expect(results.get("n1")).toBe(true);
+    expect(skippedLists).toBe(2);
   });
 });
 

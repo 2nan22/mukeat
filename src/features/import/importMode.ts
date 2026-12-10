@@ -1,16 +1,17 @@
-import { z } from "zod";
 import { TIER_LABEL, tierFromDb } from "@/domain/tier";
 
 // 가져올 때 리스트마다 묻는 것 — 등급별로 나눠 둔 리스트인가, 그냥 모아 둔 리스트인가
 export const IMPORT_TIERS = ["three", "two", "one", "not_recommended", "want_to_go"] as const;
 export type ImportTier = (typeof IMPORT_TIERS)[number];
 
-export const ImportModeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("plain") }),
-  z.object({ kind: z.literal("tier"), tier: z.enum(IMPORT_TIERS) }),
-]);
+export type ImportMode = { kind: "plain" } | { kind: "tier"; tier: ImportTier };
 
-export type ImportMode = z.infer<typeof ImportModeSchema>;
+// 기기에 담아 둔 값 확인용 — 서버 입력 검사는 importModeSchema.ts(zod, 브라우저 묶음에 안 싣게 따로)
+export function isImportMode(v: unknown): v is ImportMode {
+  if (!v || typeof v !== "object") return false;
+  const m = v as { kind?: unknown; tier?: unknown };
+  return m.kind === "plain" || (m.kind === "tier" && IMPORT_TIERS.some((t) => t === m.tier));
+}
 
 export const IMPORT_TIER_LABEL = Object.fromEntries(
   IMPORT_TIERS.map((t) => [t, TIER_LABEL[tierFromDb(t)]]),

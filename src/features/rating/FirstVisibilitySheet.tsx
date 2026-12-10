@@ -3,7 +3,7 @@
 import { useBackClose } from "@/lib/nav/useBackClose";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RATING_VISIBILITIES, type RatingVisibility } from "./rating";
+import { RATING_VISIBILITIES, type RatingVisibility } from "./ratingConst";
 
 const CHOICE: Record<RatingVisibility, { label: string; desc: string; more?: string }> = {
   private: { label: "비공개", desc: "나만 봐요. 피드와 추천에 안 나가요" },

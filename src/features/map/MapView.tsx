@@ -13,7 +13,7 @@ import { TierIcon } from "@/components/ui/TierIcon";
 import { TIER_LABEL, type Tier } from "@/domain/tier";
 import { LIST_COLORS } from "@/domain/listColor";
 import type { MapList } from "@/features/lists/lists";
-import { SOURCE_LABEL } from "@/features/import/sources";
+import { SOURCE_LABEL } from "@/features/import/sourceLinks";
 import { SourceMark } from "@/components/brand/BrandLogo";
 import { PlaceMap, type MapViewport, type MyLocation } from "./PlaceMap";
 import { PeekCards, type NearPlace } from "./PeekCards";
