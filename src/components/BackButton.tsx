@@ -12,3 +12,13 @@ export function BackButton({ fallback, kind = "back", className = "" }: { fallba
     </button>
   );
 }
+
+// 글자 버튼 모양의 뒤로 — 왔던 화면이 있으면 뒤로 가 같은 화면이 기록에 두 번 쌓이지 않게
+export function LeaveTextButton({ fallback, className, children }: { fallback: string; className?: string; children: React.ReactNode }) {
+  const leave = useLeave(fallback);
+  return (
+    <button type="button" onClick={leave} className={className}>
+      {children}
+    </button>
+  );
+}
