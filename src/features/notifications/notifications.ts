@@ -3,7 +3,7 @@ import { listLikersHref } from "@/features/share/listHref";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // 앱 안 알림함 — 받는 사람만 · 차단한 사이 · 볼 수 없게 된 평가 알림은 함수가 거른다
-export type NotificationKind = "comment" | "like" | "list_like" | "follow" | "meetup_invite" | "meetup_join" | "meetup_ready" | "meetup_cancel" | "meetup_course" | "visit_tag" | "recap";
+export type NotificationKind = "comment" | "like" | "list_like" | "list_save" | "follow" | "meetup_invite" | "meetup_join" | "meetup_ready" | "meetup_cancel" | "meetup_course" | "visit_tag" | "recap";
 export type AppNotification = {
   id: string;
   kind: NotificationKind;
@@ -24,6 +24,8 @@ export type AppNotification = {
   // 리스트 좋아요 (174)
   listId: string | null;
   listName: string | null;
+  // 리스트 저장 (184) — 저장한 사람은 숫자만, 누군지는 내려오지 않는다
+  saveCount: number;
 };
 
 export async function getNotifications(supabase: SupabaseClient): Promise<AppNotification[]> {
@@ -46,6 +48,7 @@ export async function getNotifications(supabase: SupabaseClient): Promise<AppNot
     meetupStartsAt: (r.meetup_starts_at as string) ?? null,
     listId: (r.list_id as string) ?? null,
     listName: (r.list_name as string) ?? null,
+    saveCount: (r.save_count as number | null) ?? 0,
   }));
 }
 
@@ -62,6 +65,8 @@ export function notificationHref(n: AppNotification): string {
       return n.ownerId && n.placeId ? `/p/${n.placeId}/r/${n.ownerId}` : "/home";
     case "list_like":
       return n.listId ? listLikersHref(n.listId) : "/lists";
+    case "list_save":
+      return n.listId ? `/lists/${n.listId}` : "/lists";
     case "follow":
       return `/u/${n.actorId}`;
     case "meetup_invite":
@@ -78,7 +83,7 @@ export function notificationHref(n: AppNotification): string {
   }
 }
 
-// 같은 평가의 댓글 · 좋아요, 같은 리스트의 좋아요는 한 줄로 — 최근 것 하나를 대표로, 함께 묶인 수와 다른 사람 수를 붙인다
+// 같은 평가의 댓글 · 좋아요, 같은 리스트의 좋아요 · 저장은 한 줄로 — 최근 것 하나를 대표로, 함께 묶인 수와 다른 사람 수를 붙인다
 export type GroupedNotification = AppNotification & { count: number; otherActors: number };
 
 export function groupNotifications(items: AppNotification[]): GroupedNotification[] {
@@ -88,12 +93,14 @@ export function groupNotifications(items: AppNotification[]): GroupedNotificatio
     const key =
       (n.kind === "comment" || n.kind === "like") && n.ownerId && n.placeId
         ? `${n.kind}:${n.ownerId}:${n.placeId}`
-        : n.kind === "list_like" && n.listId
-          ? `list_like:${n.listId}`
+        : (n.kind === "list_like" || n.kind === "list_save") && n.listId
+          ? `${n.kind}:${n.listId}`
           : null;
     const hit = key ? byKey.get(key) : undefined;
     if (hit) {
       hit.row.count += 1;
+      // 저장 알림은 줄마다 다른 사람이라 숫자를 더한다
+      hit.row.saveCount += n.saveCount;
       hit.actors.add(n.actorId);
       hit.row.otherActors = hit.actors.size - 1;
       if (!n.read) hit.row.read = false;
