@@ -74,7 +74,7 @@ export function SearchView({ initialQuery }: { initialQuery: string }) {
           className="min-w-0 flex-1 bg-transparent text-body outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
-          <button type="button" onClick={() => setQuery("")} aria-label="검색어 지우기" className="flex size-7 items-center justify-center rounded-full text-muted">
+          <button type="button" onClick={() => setQuery("")} aria-label="검색어 지우기" className="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-muted">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>

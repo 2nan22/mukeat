@@ -276,7 +276,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
                   {mine.rank ? `3숟가락 중 ${mine.rank}위` : "순위 정하기"}
                 </Link>
               )}
-              {mine.visitedOn && <span className="ml-auto text-meta whitespace-nowrap text-subtle">{dot(mine.visitedOn)}</span>}
+              {mine.visitedOn && <span className="ml-auto text-meta whitespace-nowrap text-muted">{dot(mine.visitedOn)}</span>}
             </div>
             {mine.review && <p className="text-body leading-relaxed">{mine.review}</p>}
             <AteMenus menus={mine.menus} />

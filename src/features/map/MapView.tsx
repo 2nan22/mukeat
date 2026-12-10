@@ -1,5 +1,6 @@
 "use client";
 
+import { TAP_44 } from "@/components/ui/tap";
 import { Sheet } from "@/components/ui/Sheet";
 import { locationAsked, locationState, markLocationAsked } from "@/lib/geo/permission";
 import { Memo } from "@/components/ui/Memo";
@@ -612,7 +613,7 @@ export function MapView({
                       role="radio"
                       aria-checked={byList === on}
                       onClick={() => setByList(on)}
-                      className={`h-7 rounded-full px-2.5 text-meta whitespace-nowrap ${byList === on ? "font-bold text-ink ring-[1.5px] ring-ink ring-inset" : "text-muted"}`}
+                      className={`h-7 rounded-full px-2.5 text-meta whitespace-nowrap ${TAP_44} ${byList === on ? "font-bold text-ink ring-[1.5px] ring-ink ring-inset" : "text-muted"}`}
                     >
                       {on ? "리스트" : "등급"}
                     </button>
@@ -829,7 +830,14 @@ export function MapView({
           <div className="flex flex-col items-start gap-2 pt-5 pb-1">
             <span className="text-body font-bold">{following > 0 ? "팔로잉 지도가 아직 비어 있어요" : "아직 팔로우한 사람이 없어요"}</span>
             <span className="text-meta text-muted">{following > 0 ? "팔로우한 사람이 공개한 평가와 리스트만 보여요" : "팔로우한 사람이 평가하고 리스트에 담은 곳이 지도에 모여요"}</span>
-            <Link href="/people" className="mt-1 flex h-11 items-center rounded-full bg-brand-soft px-4 text-meta font-bold text-brand">
+            {/* 이동 버튼은 아이콘 붙은 회색 네모 — 글자만 둥근 알약은 거르기 칩으로 읽힘 (184 D7) */}
+            <Link href="/people" className="mt-1.5 flex h-11 items-center gap-1.5 rounded-[12px] bg-surface px-4 text-body font-bold text-ink">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+                <circle cx="10" cy="8" r="4" />
+                <path d="M3 20c.8-3.5 3.6-5.5 7-5.5 1.4 0 2.6.3 3.6.9" />
+                <circle cx="17.5" cy="16.5" r="2.8" />
+                <path d="M19.5 18.5l2 2" />
+              </svg>
               사람 찾기
             </Link>
           </div>
@@ -859,7 +867,7 @@ export function MapView({
                   e.preventDefault();
                   setSnap(e.key === "ArrowUp" ? up1(snap) : down1(snap));
                 }}
-                className="mx-auto flex h-6 w-16 items-center justify-center"
+                className="relative mx-auto -my-2.5 flex h-11 w-16 items-center justify-center"
               >
                 <span aria-hidden="true" className="h-1 w-9 rounded-full bg-line-strong" />
               </button>
@@ -970,7 +978,7 @@ function PullCard({ placeId, onClose, children }: { placeId: string; onClose: ()
 
   return (
     <div ref={card} onPointerDown={onDown} className="touch-none transition-transform duration-200 ease-out">
-      <button type="button" onClick={open} aria-label="장소 상세 보기" className="mx-auto flex h-6 w-16 items-center justify-center">
+      <button type="button" onClick={open} aria-label="장소 상세 보기" className="relative mx-auto -my-2.5 flex h-11 w-16 items-center justify-center">
         <span aria-hidden="true" className="h-1 w-9 rounded-full bg-subtle/50" />
       </button>
       {children}

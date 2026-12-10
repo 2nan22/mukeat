@@ -94,7 +94,7 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
       {!signedIn && <SignedOutBrandLine />}
       <header className="flex flex-col gap-1 px-5 pt-5 pb-4">
         {meta ? (
-          <Link href={`/u/${meta.ownerId}`} className="self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
+          <Link href={`/u/${meta.ownerId}`} className="-my-3 flex min-h-11 items-center self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
             {list.ownerNickname}님의 리스트
           </Link>
         ) : (

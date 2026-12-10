@@ -250,9 +250,9 @@ async function Meet({ params }: { params: Promise<{ meetupId: string }> }) {
           <span className="text-caption text-muted">내 위치</span>
           <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-1 group-open:hidden">
             <dt className="text-muted">출발</dt>
-            <dd className="truncate text-ink-2">{label("origin") ?? <span className="text-subtle">안 넣었어요</span>}</dd>
+            <dd className="truncate text-ink-2">{label("origin") ?? <span className="text-muted">안 넣었어요</span>}</dd>
             <dt className="text-muted">귀가</dt>
-            <dd className="truncate text-ink-2">{label("return") ?? <span className="text-subtle">안 넣었어요</span>}</dd>
+            <dd className="truncate text-ink-2">{label("return") ?? <span className="text-muted">안 넣었어요</span>}</dd>
           </dl>
         </span>
         <span className="flex h-11 shrink-0 items-center font-semibold text-ink group-open:hidden">바꾸기</span>
