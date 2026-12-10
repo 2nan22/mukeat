@@ -19,7 +19,6 @@ import { TierBadge } from "@/components/ui/TierBadge";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { placeIntent } from "@/features/auth/paths";
 import { regionOf } from "@/domain/region";
-import { getMyLists } from "@/features/lists/lists";
 import { getMyMedia, getMyRaterStanding, getOtherRatings, getPlace, sourceLinks, type OtherRating } from "@/features/place/place";
 import { RatingTools } from "@/features/place/RatingTools";
 import { ratingFilterHref, ratingFilters } from "@/features/place/ratingFilter";
@@ -168,22 +167,18 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
   const fromList = listOfOrigin(query.from);
   const from = fromList ? `l:${fromList}` : null;
   // 장소 id 만 있으면 되는 조회는 한 번에 — 차례로 기다리지 않게
-  const [place, mine, myMedia, { ratings: rated, total, counts }, lists, myVisits, covers, listed, listMeta] = await Promise.all([
+  const [place, mine, myMedia, { ratings: rated, total, counts }, myVisits, covers, listMeta] = await Promise.all([
     getPlace(supabase, placeId),
     me ? getSavedPlace(supabase, me, placeId) : null,
     me ? getMyMedia(supabase, me, placeId) : [],
     getOtherRatings(supabase, placeId, filters),
-    me ? getMyLists(supabase, me) : [],
     me ? getMyVisits(supabase, placeId) : [],
     getPlaceCovers(supabase, [placeId]),
-    me ? supabase.from("list_items").select("list_id, lists!inner(owner_id)").eq("place_id", placeId).eq("lists.owner_id", me) : { data: [] },
     fromList ? getListMeta(supabase, fromList).catch(() => null) : null,
   ]);
   const listOwnerId = listMeta?.ownerId ?? null;
   const others = listOwnerFirst(rated, listOwnerId);
   if (!place) notFound();
-  // 담기 시트에 '담김' 표시 — 내 리스트 것만
-  const inLists = (listed.data ?? []).map((r) => r.list_id as string);
   const myRated = Boolean(mine && ["three", "two", "one", "notRecommended"].includes(mine.tier));
   // 전체 공개로 평가했는데 새 계정이라 가게 화면엔 아직 팔로워에게만 — 본인에게만 알림 (팔로워 공개 · 비공개는 조건과 무관)
   const standing = myRated && mine?.visibility === "public" ? await getMyRaterStanding(supabase) : null;
@@ -281,7 +276,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
                   {mine.rank ? `3숟가락 중 ${mine.rank}위` : "순위 정하기"}
                 </Link>
               )}
-              {mine.visitedOn && <span className="ml-auto text-meta whitespace-nowrap text-subtle">{dot(mine.visitedOn)}</span>}
+              {mine.visitedOn && <span className="ml-auto text-meta whitespace-nowrap text-muted">{dot(mine.visitedOn)}</span>}
             </div>
             {mine.review && <p className="text-body leading-relaxed">{mine.review}</p>}
             <AteMenus menus={mine.menus} />
@@ -348,7 +343,7 @@ async function PlaceDetail({ params, searchParams }: { params: Promise<{ placeId
       )}
 
       {me ? (
-        <PlaceBottomBar placeId={place.id} saved={Boolean(mine)} rated={myRated} lists={lists.map((l) => ({ id: l.id, name: l.name }))} inLists={inLists} intent={intent} />
+        <PlaceBottomBar placeId={place.id} placeName={place.name} saved={Boolean(mine)} rated={myRated} intent={intent} />
       ) : (
         <PublicPlaceBar placeId={place.id} />
       )}

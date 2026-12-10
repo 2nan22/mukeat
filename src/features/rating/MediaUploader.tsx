@@ -1,8 +1,7 @@
 "use client";
 
-import { useBackClose } from "@/lib/nav/useBackClose";
+import { Sheet } from "@/components/ui/Sheet";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MEDIA_BUCKET as BUCKET, signMedia, thumbPathOf, withThumbPaths } from "@/features/media/sign";
 
@@ -49,11 +48,6 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
   // 지우기 전에 한 번 묻는다 — 바로 지워지고 되돌릴 수 없어서 (77)
   const [confirm, setConfirm] = useState<Media | null>(null);
   // 추가 칸 label 은 relative — 숨은 파일 입력(sr-only, absolute)이 가로 스크롤 줄 밖으로 나가 화면이 옆으로 밀리던 것 (77)
-  const confirmSheet = useRef<HTMLElement>(null);
-  useBackClose(confirm !== null, () => setConfirm(null));
-  useEffect(() => {
-    if (confirm) confirmSheet.current?.focus({ preventScroll: true });
-  }, [confirm]);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,43 +207,22 @@ export function MediaUploader({ userId, placeId }: { userId: string; placeId: st
         )}
       </div>
       <span className="text-caption text-muted">{items.length > 1 ? "첫 사진이 대표 사진이에요. ‹ 를 누르면 앞으로 옮겨요" : "위치 정보는 지우고 올려요"}</span>
-      {confirm &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={() => setConfirm(null)}>
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="media-del-title"
-              tabIndex={-1}
-              ref={confirmSheet}
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.key === "Escape" && setConfirm(null)}
-              className="flex w-full max-w-[480px] flex-col gap-1 rounded-t-[20px] bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
-            >
-              <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-              <h2 id="media-del-title" className="pt-3 text-section font-bold">
-                {confirm.kind === "video" ? "이 영상을 지울까요?" : "이 사진을 지울까요?"}
-              </h2>
-              <p className="pb-2 text-meta text-muted">지우면 되돌릴 수 없어요</p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  const m = confirm;
-                  setConfirm(null);
-                  void remove(m);
-                }}
-                className="flex h-12 items-center text-body font-semibold text-danger disabled:opacity-50"
-              >
-                지우기
-              </button>
-              <button type="button" onClick={() => setConfirm(null)} className="flex h-12 items-center text-body text-ink">
-                닫기
-              </button>
-            </section>
-          </div>,
-          document.body,
-        )}
+      {confirm && (
+        <Sheet title={confirm.kind === "video" ? "이 영상을 지울까요?" : "이 사진을 지울까요?"} subtitle="지우면 되돌릴 수 없어요" onClose={() => setConfirm(null)} className="gap-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const m = confirm;
+              setConfirm(null);
+              void remove(m);
+            }}
+            className="flex h-12 items-center text-body font-semibold text-danger disabled:opacity-50"
+          >
+            지우기
+          </button>
+        </Sheet>
+      )}
       {error && (
         <p role="alert" className="text-meta text-danger">
           {error}

@@ -1,12 +1,11 @@
 "use client";
 
+import { Sheet } from "@/components/ui/Sheet";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AvatarFace, forgetAvatarLook } from "@/components/ui/Avatar";
 import { Toast } from "@/components/ui/Toast";
 import type { AvatarLook } from "@/features/growth/actions";
-import { useBackClose } from "@/lib/nav/useBackClose";
 import { chooseProfileImage, removePhoto, saveAvatar, type ProfileImageKind } from "./avatarActions";
 
 const EDGE = 320;
@@ -138,12 +137,13 @@ export function ProfileImagePicker({ me, nickname, initial, character, character
       <p className="-mt-1 text-meta text-muted">{STATE[kind]}</p>
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />
       {open && (
-        <ImageSheet onClose={() => setOpen(false)}>
-          <h2 id="avatar-title" className="pt-2 text-section font-bold tracking-[-0.02em]">
-            프로필 이미지
-          </h2>
-          <p className="text-meta text-muted">{kind === "character" ? "사진이나 이름 글자로 바꾸면 캐릭터와 레벨은 보이지 않아요" : "지금은 캐릭터와 레벨이 보이지 않아요"}</p>
-          <div role="radiogroup" aria-labelledby="avatar-title" className="grid grid-cols-3 gap-2 pt-3">
+        <Sheet
+          title="프로필 이미지"
+          subtitle={kind === "character" ? "사진이나 이름 글자로 바꾸면 캐릭터와 레벨은 보이지 않아요" : "지금은 캐릭터와 레벨이 보이지 않아요"}
+          onClose={() => setOpen(false)}
+          className="gap-1"
+        >
+          <div role="radiogroup" aria-label="프로필 이미지" className="grid grid-cols-3 gap-2 pt-3">
             <Tile on={kind === "character"} disabled={pending} onClick={() => pick("character")} label="캐릭터" sub={`Lv.${character.level} ${characterName}`}>
               <AvatarFace name={nickname} size={64} look={character} />
             </Tile>
@@ -186,7 +186,7 @@ export function ProfileImagePicker({ me, nickname, initial, character, character
           <button type="button" onClick={() => setOpen(false)} className="mt-3 h-12 rounded-[12px] bg-surface text-body font-bold">
             닫기
           </button>
-        </ImageSheet>
+        </Sheet>
       )}
       {toast && !open && <Toast message={toast} place="top" duration={2500} onClose={() => setToast(null)} />}
     </section>
@@ -219,26 +219,3 @@ function Tile({ on, disabled, onClick, label, sub, children }: { on: boolean; di
   );
 }
 
-function ImageSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  const sheet = useRef<HTMLElement>(null);
-  useEffect(() => sheet.current?.focus(), []);
-  useBackClose(true, onClose);
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={onClose}>
-      <section
-        ref={sheet}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="avatar-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex w-full max-w-[480px] flex-col gap-1 rounded-t-[20px] bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
-      >
-        <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-        {children}
-      </section>
-    </div>,
-    document.body,
-  );
-}

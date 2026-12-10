@@ -1,11 +1,11 @@
 "use client";
 
+import { Sheet } from "@/components/ui/Sheet";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from "react";
 import { Avatar, AvatarLooksProvider } from "@/components/ui/Avatar";
 import { FollowButton } from "@/features/social/FollowButton";
 import type { AvatarLook } from "@/features/growth/actions";
-import { useBackClose } from "@/lib/nav/useBackClose";
 import { likedLine, type Face, type Liker, type ListReaction } from "./listReactions";
 import { loadListLikers } from "./reactionActions";
 
@@ -121,7 +121,6 @@ function LikersSheet({ listId, onClose }: { listId: string; onClose: () => void 
   const [looks, setLooks] = useState<Record<string, AvatarLook>>({});
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
-  useBackClose(true, onClose);
   useEffect(() => {
     start(async () => {
       const res = await loadListLikers(listId);
@@ -132,55 +131,37 @@ function LikersSheet({ listId, onClose }: { listId: string; onClose: () => void 
   }, [listId]);
   const follow = (id: string, on: boolean) => setPeople((ps) => ps?.map((p) => (p.id === id ? { ...p, iFollow: on } : p)) ?? null);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={onClose}>
-      <section
-        tabIndex={-1}
-        ref={(el) => el?.focus({ preventScroll: true })}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="likers-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex max-h-[80dvh] w-full max-w-[480px] flex-col rounded-t-[20px] bg-white pt-3 outline-none"
-      >
-        <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-9 shrink-0 rounded-full bg-line-strong" />
-        <div className="flex flex-col gap-0.5 px-5 pb-2">
-          <h2 id="likers-title" className="text-section font-bold tracking-[-0.02em]">
-            좋아한 사람
-          </h2>
-          <p className="text-meta text-muted">나만 볼 수 있어요</p>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          {error && (
-            <p role="alert" className="py-3 text-meta text-danger">
-              {error}
-            </p>
-          )}
-          {people === null && !error && <p className="py-6 text-center text-meta text-muted">불러오는 중</p>}
-          {people && (
-            <AvatarLooksProvider looks={looks}>
-              <ul className="flex flex-col">
-                {people.map((p) => {
-                  const look = looks[p.id];
-                  return (
-                    <li key={p.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
-                      <Link href={`/u/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                        <Avatar name={p.nickname} size={40} userId={p.id} />
-                        <span className="truncate text-body font-semibold">{p.nickname}</span>
-                        {look && "level" in look && <span className="shrink-0 text-meta font-semibold text-ink-2">Lv.{look.level}</span>}
-                      </Link>
-                      {/* 32px 버튼의 누르는 자리를 위아래로 넓혀 44px */}
-                      <div className="[&_button]:relative [&_button]:before:absolute [&_button]:before:-inset-y-1.5 [&_button]:before:inset-x-0 [&_button]:before:content-['']">
-                        <FollowButton targetId={p.id} following={p.iFollow} nickname={p.nickname} followLabel={p.followsMe ? "맞팔로우" : "팔로우"} compact onChange={(on) => follow(p.id, on)} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </AvatarLooksProvider>
-          )}
-        </div>
-      </section>
-    </div>
+    <Sheet title="좋아한 사람" subtitle="나만 볼 수 있어요" onClose={onClose} flush className="max-h-[80dvh]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
+        {error && (
+          <p role="alert" className="py-3 text-meta text-danger">
+            {error}
+          </p>
+        )}
+        {people === null && !error && <p className="py-6 text-center text-meta text-muted">불러오는 중</p>}
+        {people && (
+          <AvatarLooksProvider looks={looks}>
+            <ul className="flex flex-col">
+              {people.map((p) => {
+                const look = looks[p.id];
+                return (
+                  <li key={p.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+                    <Link href={`/u/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <Avatar name={p.nickname} size={40} userId={p.id} />
+                      <span className="truncate text-body font-semibold">{p.nickname}</span>
+                      {look && "level" in look && <span className="shrink-0 text-meta font-semibold text-ink-2">Lv.{look.level}</span>}
+                    </Link>
+                    {/* 32px 버튼의 누르는 자리를 위아래로 넓혀 44px */}
+                    <div className="[&_button]:relative [&_button]:before:absolute [&_button]:before:-inset-y-1.5 [&_button]:before:inset-x-0 [&_button]:before:content-['']">
+                      <FollowButton targetId={p.id} following={p.iFollow} nickname={p.nickname} followLabel={p.followsMe ? "맞팔로우" : "팔로우"} compact onChange={(on) => follow(p.id, on)} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </AvatarLooksProvider>
+        )}
+      </div>
+    </Sheet>
   );
 }

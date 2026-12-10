@@ -1,5 +1,6 @@
 "use client";
 
+import { TAP_44 } from "@/components/ui/tap";
 import { useLeave } from "@/lib/nav/useLeave";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -146,7 +147,7 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
         ) : (
           <div className="flex items-center gap-1">
             <h2 className="min-w-0 truncate text-title font-bold tracking-tight">{list.name}</h2>
-            <button type="button" onClick={() => setEditing(true)} aria-label="이름 바꾸기" className="flex size-9 shrink-0 items-center justify-center text-muted">
+            <button type="button" onClick={() => setEditing(true)} aria-label="이름 바꾸기" className="-my-1 flex size-11 shrink-0 items-center justify-center text-muted">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
               </svg>
@@ -160,7 +161,7 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
             type="button"
             onClick={() => (setVisibilityOpen((v) => !v), setColorOpen(false))}
             aria-expanded={visibilityOpen}
-            className="flex h-7 items-center gap-1 rounded-full bg-surface px-2.5 font-medium text-ink-2"
+            className={`flex h-7 items-center gap-1 rounded-full bg-surface px-2.5 font-medium text-ink-2 ${TAP_44}`}
           >
             {VISIBILITY_LABEL[list.visibility]}
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -171,7 +172,7 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
             type="button"
             onClick={() => (setColorOpen(true), setVisibilityOpen(false))}
             aria-haspopup="dialog"
-            className="flex h-7 items-center gap-1.5 rounded-full bg-surface px-2.5 font-medium text-ink-2"
+            className={`flex h-7 items-center gap-1.5 rounded-full bg-surface px-2.5 font-medium text-ink-2 ${TAP_44}`}
           >
             <span aria-hidden="true" className="flex scale-75" dangerouslySetInnerHTML={{ __html: pinPreview("list", pin.color, pin.icon) }} />
             지도 핀
@@ -240,7 +241,7 @@ export function ListDetail({ list, places, covers: firstCovers = {}, saves = 0, 
         {items.length > 0 && (
           <div className="pb-1">
             {bar(
-              <button type="button" onClick={() => setRemoving((v) => !v)} className="flex h-9 shrink-0 items-center pl-2 text-meta font-medium text-ink-2">
+              <button type="button" onClick={() => setRemoving((v) => !v)} className="-my-1 ml-0.5 flex min-h-11 shrink-0 items-center px-2 text-meta font-medium text-ink-2">
                 {removing ? "완료" : "편집"}
               </button>,
             )}

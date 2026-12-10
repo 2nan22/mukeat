@@ -175,7 +175,16 @@ export const MATCH_REASONS = ["rating", "saved", "liked", "list_saved"] as const
 export type MatchReason = (typeof MATCH_REASONS)[number];
 export type TasteMatch = Taste & { userId: string; nickname: string; threeRatio: number; saveOverlap: number; likedLists: number; listSaved: number; reason: MatchReason };
 export type ProfileStats = { three: number; two: number; one: number; notRecommended: number; sponsored: number };
-export type ProfileList = { id: string; name: string; count: number };
+// 남의 프로필 리스트 줄 (183) — 저장 수는 /l 머리와 같은 값 · 좋아요는 팔로잉 수와 얼굴만 · items 는 썸네일용 최근 담긴 곳
+export type ProfileList = {
+  id: string;
+  name: string;
+  count: number;
+  saves: number;
+  followingLikes: number;
+  faces: { id: string; nickname: string }[];
+  items: { placeId: string; cuisine: Cuisine }[];
+};
 
 export async function getTasteWith(supabase: SupabaseClient, other: string): Promise<Taste | null> {
   const { data, error } = await supabase.rpc("taste_with", { p_other: other });
@@ -212,7 +221,24 @@ export async function getProfileStats(supabase: SupabaseClient, owner: string): 
 export async function getProfileLists(supabase: SupabaseClient, owner: string): Promise<ProfileList[]> {
   const { data, error } = await supabase.rpc("profile_lists", { p_owner: owner });
   if (error) throw new SocialError("profile_lists", error.code);
-  return (data as { id: string; name: string; count: number }[]).map((r) => ({ id: r.id, name: r.name, count: r.count }));
+  const rows = data as { id: string; name: string; count: number; saves: number; following_likes: number; faces: string[]; items: { place_id: string; cuisine: Cuisine }[] }[];
+  // 얼굴 이름 — 좋아한 팔로잉이 있을 때만(로그인한 사람) · 못 읽은 사람은 뺀다
+  const faceIds = [...new Set(rows.flatMap((r) => r.faces ?? []))];
+  const names = new Map<string, string>();
+  if (faceIds.length) {
+    const { data: people, error: pe } = await supabase.from("profiles").select("id, nickname").in("id", faceIds);
+    if (pe) throw new SocialError("profile_lists_faces", pe.code);
+    for (const p of people ?? []) if (p.nickname) names.set(p.id as string, p.nickname as string);
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    count: r.count,
+    saves: r.saves ?? 0,
+    followingLikes: r.following_likes ?? 0,
+    faces: (r.faces ?? []).flatMap((id) => (names.has(id) ? [{ id, nickname: names.get(id)! }] : [])),
+    items: (r.items ?? []).map((i) => ({ placeId: i.place_id, cuisine: i.cuisine })),
+  }));
 }
 
 export async function getBio(supabase: SupabaseClient, id: string): Promise<string> {

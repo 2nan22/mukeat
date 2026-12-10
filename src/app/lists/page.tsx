@@ -9,7 +9,7 @@ import { SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { SOURCE_LABEL } from "@/features/import/sources";
 import { TierSpoons } from "@/components/ui/TierIcon";
 import { ListThumb } from "@/components/ui/ListThumb";
-import { countMyTiers, getImportedLists, getMyListThumbs, getMyLists, VISIBILITY_LABEL } from "@/features/lists/lists";
+import { countMyTiers, getImportedLists, getMyListThumbs, getMyLists, getSavedListThumbs, VISIBILITY_LABEL } from "@/features/lists/lists";
 import { getMyHiddenSavedLists, getMySavedLists } from "@/features/share/savedLists";
 import { SavedListRows } from "@/features/share/SavedListRows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -48,7 +48,7 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
     getMySavedLists(supabase),
     getMyHiddenSavedLists(supabase).catch(() => []),
   ]);
-  const thumbs = await getMyListThumbs(supabase, lists.map((l) => l.id));
+  const [thumbs, savedThumbs] = await Promise.all([getMyListThumbs(supabase, lists.map((l) => l.id)), getSavedListThumbs(supabase, saved.map((l) => l.id))]);
 
   const unrated = tiers.unrated ?? 0;
 
@@ -161,7 +161,7 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
         </section>
 
         {/* 남의 리스트 — 공유 링크에서 '리스트 저장'. 주인이 새로 담은 곳은 표시 · 지도에 보일지 (181) */}
-        <SavedListRows saved={saved} hidden={hidden} updated={Object.fromEntries(saved.map((l) => [l.id, updatedLabel(l.updatedAt)]))} />
+        <SavedListRows saved={saved} hidden={hidden} thumbs={Object.fromEntries(savedThumbs)} />
           {imported.length > 0 && (
             <Link href="/import/sources" className="flex h-12 items-center justify-between border-t border-line text-body">
               <span className="text-muted">가져온 원본 {imported.length}개</span>
@@ -177,12 +177,4 @@ async function ListsContent({ searchParams }: { searchParams: PageProps<"/lists"
       )}
     </div>
   );
-}
-
-function updatedLabel(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days < 1) return "오늘 업데이트";
-  if (days < 7) return `${days}일 전 업데이트`;
-  if (days < 30) return `${Math.floor(days / 7)}주 전 업데이트`;
-  return `${Math.floor(days / 30)}달 전 업데이트`;
 }

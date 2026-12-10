@@ -76,7 +76,7 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
     );
   }
 
-  // 로그인한 남의 리스트 — 저장 · 담기. 저장해 둔 리스트면 본 시각을 갱신('새로 추가된 곳' 지움)
+  // 로그인한 남의 리스트 — 저장 · 담기. 저장해 둔 리스트면 본 시각을 갱신('새로 담긴 곳' 지움)
   const saveable = Boolean(me && meta && !meta.mine);
   // 갱신 전 본 시각을 먼저 읽어 '새로 추가' 표시에 쓴다
   const [savedPlaceIds, covers, seen, reactions] = await Promise.all([
@@ -94,7 +94,7 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
       {!signedIn && <SignedOutBrandLine />}
       <header className="flex flex-col gap-1 px-5 pt-5 pb-4">
         {meta ? (
-          <Link href={`/u/${meta.ownerId}`} className="self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
+          <Link href={`/u/${meta.ownerId}`} className="-my-3 flex min-h-11 items-center self-start text-meta font-semibold text-muted underline-offset-2 hover:underline">
             {list.ownerNickname}님의 리스트
           </Link>
         ) : (

@@ -1,9 +1,8 @@
 "use client";
 
-import { useBackClose } from "@/lib/nav/useBackClose";
+import { Sheet } from "@/components/ui/Sheet";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { honor } from "@/domain/honor";
 import { Avatar } from "@/components/ui/Avatar";
 import { setFollow } from "./actions";
@@ -34,7 +33,6 @@ export function FollowButton({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  useBackClose(confirming, () => setConfirming(false));
   const apply = (on: boolean) =>
     start(async () => {
       const res = await setFollow(targetId, on);
@@ -54,46 +52,34 @@ export function FollowButton({
       >
         {following ? "팔로잉" : followLabel}
       </button>
-      {confirming &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={() => setConfirming(false)}>
-            <section
-              tabIndex={-1}
-              ref={(el) => el?.focus({ preventScroll: true })}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="unfollow-title"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.key === "Escape" && setConfirming(false)}
-              className="flex w-full max-w-[480px] flex-col gap-1 rounded-t-[20px] bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
-            >
-              <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-              {/* 누구인지 먼저 — 프로필 동그라미 · 닉네임 가운데 (인스타그램 형식, 77) */}
-              {nickname && (
-                <div className="flex justify-center pt-4">
-                  <Avatar name={nickname} size={56} userId={targetId} />
-                </div>
-              )}
-              <h2 id="unfollow-title" className={`pt-3 pb-2 text-section font-bold ${nickname ? "text-center" : ""}`}>
-                {nickname ? `${honor(nickname)} 팔로우를 취소할까요?` : "팔로우를 취소할까요?"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirming(false);
-                  apply(false);
-                }}
-                className={`flex h-12 items-center text-body font-semibold text-danger ${nickname ? "justify-center border-t border-line" : ""}`}
-              >
-                팔로우 취소
-              </button>
-              <button type="button" onClick={() => setConfirming(false)} className={`flex h-12 items-center text-body text-ink ${nickname ? "justify-center border-t border-line" : ""}`}>
-                닫기
-              </button>
-            </section>
-          </div>,
-          document.body,
-        )}
+      {confirming && (
+        <Sheet
+          title={
+            // 누구인지 먼저 — 프로필 동그라미를 제목 앞에 (인스타그램 형식, 77)
+            nickname ? (
+              <span className="flex items-center gap-3">
+                <Avatar name={nickname} size={40} userId={targetId} />
+                <span className="min-w-0">{honor(nickname)} 팔로우를 취소할까요?</span>
+              </span>
+            ) : (
+              "팔로우를 취소할까요?"
+            )
+          }
+          onClose={() => setConfirming(false)}
+          className="gap-1"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setConfirming(false);
+              apply(false);
+            }}
+            className="mt-2 flex h-12 items-center text-body font-semibold text-danger"
+          >
+            팔로우 취소
+          </button>
+        </Sheet>
+      )}
       {error && (
         <p role="alert" className="text-caption text-danger">
           {error}

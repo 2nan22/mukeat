@@ -1,6 +1,7 @@
 // 키우는 캐릭터 · 레벨 (63) — 점수 규칙 한 곳. 개수는 DB my_growth() 가 지금 남은 기록에서 센다
 // 양보다 기록의 질 · 넓이: 평가는 30곳이 넘으면 덜 주고, 사진 · 한 줄 평가 · 처음 간 동네 · 업종에 더 준다
 // 173 리스트 쪽으로 — 리스트 만들기 · 내 리스트 저장됨 · 가져오기에 점수, 평가 · 사진 · 한 줄 평가는 상한을 낮춤
+// 183 동네 · 메뉴 종류에 상한, 리스트 쪽 상한을 늘림 — 리스트만으로 Lv.8, 상한 있는 평가 항목만으로 Lv.7
 // 바뀌기 전 점수는 DB growth_floor 에 한 번 적어 두고 그보다 내려가지 않는다(floorPoints)
 
 export type GrowthCounts = {
@@ -36,19 +37,20 @@ export const POINTS = {
   media: 5,
   mediaCap: 30,
   area: 20,
+  areaCap: 10,
   kind: 15,
+  kindCap: 10,
   ranked: 10,
-  // 리스트 만들기 (173) — 10개까지
+  // DB growth_of 가 10위까지만 센다
+  rankedCap: 10,
   list: 30,
-  listCap: 10,
-  // 남이 내 리스트를 저장 — 30번까지 (173, 10점 상한 없음에서 바꿈)
+  listCap: 20,
   listSave: 15,
-  listSaveCap: 30,
+  listSaveCap: 60,
   visit: 10,
   firstImport: 30,
-  // 가져온 리스트 하나마다 (173) — 5개까지
   importList: 10,
-  importListCap: 5,
+  importListCap: 10,
 } as const;
 
 export type GrowthItem = { key: keyof typeof ITEM_LABEL; points: number };
@@ -83,8 +85,8 @@ function earnedItems(c: GrowthCounts): GrowthItem[] {
     { key: "rating", points: ratingPoints },
     { key: "review", points: capped(c.reviews, POINTS.reviewCap, POINTS.review) },
     { key: "media", points: capped(c.media, POINTS.mediaCap, POINTS.media) },
-    { key: "area", points: c.areas * POINTS.area },
-    { key: "kind", points: c.kinds * POINTS.kind },
+    { key: "area", points: capped(c.areas, POINTS.areaCap, POINTS.area) },
+    { key: "kind", points: capped(c.kinds, POINTS.kindCap, POINTS.kind) },
     { key: "ranked", points: c.ranked * POINTS.ranked },
     { key: "likes", points: c.likesPoints },
     { key: "visit", points: c.visits * POINTS.visit },
@@ -96,6 +98,59 @@ export function growthItems(c: GrowthCounts): GrowthItem[] {
   const items = earnedItems(c);
   const earned = items.reduce((n, i) => n + i.points, 0);
   return [...items, { key: "floor", points: Math.max(0, c.floorPoints - earned) }];
+}
+
+// 레벨 화면 두 묶음 — 리스트로 · 평가로 (183)
+export const LIST_KEYS = ["list", "listSave", "importList", "firstImport"] as const;
+export const RATING_KEYS = ["rating", "review", "media", "area", "kind", "ranked", "likes", "visit"] as const;
+
+// 줄마다 지금 개수 · 상한 — 상한이 없거나 개수로 말할 수 없는 줄은 null
+export type GrowthLine = GrowthItem & { count: number | null; cap: number | null; full: boolean };
+
+export function growthLine(c: GrowthCounts, item: GrowthItem): GrowthLine {
+  const of = (count: number, cap: number) => ({ ...item, count, cap, full: count >= cap });
+  switch (item.key) {
+    case "list":
+      return of(c.lists, POINTS.listCap);
+    case "listSave":
+      return of(c.listSaves, POINTS.listSaveCap);
+    case "importList":
+      return of(c.importedLists, POINTS.importListCap);
+    case "firstImport":
+      return { ...item, count: null, cap: null, full: c.imported };
+    case "review":
+      return of(c.reviews, POINTS.reviewCap);
+    case "media":
+      return of(c.media, POINTS.mediaCap);
+    case "area":
+      return of(c.areas, POINTS.areaCap);
+    case "kind":
+      return of(c.kinds, POINTS.kindCap);
+    case "ranked":
+      return of(c.ranked, POINTS.rankedCap);
+    case "rating":
+      return { ...item, count: c.ratings, cap: null, full: false };
+    case "visit":
+      return { ...item, count: c.visits, cap: null, full: false };
+    default:
+      return { ...item, count: null, cap: null, full: false };
+  }
+}
+
+// 상한 안내 상자 — 다 받은 항목 하나(평가 쪽 새 상한부터), 리스트 쪽이 남았는지
+const CAP_ORDER = ["area", "kind", "review", "media", "ranked", "list", "importList", "listSave"] as const;
+
+export function cappedNotice(c: GrowthCounts): { line: GrowthLine; listLeft: boolean } | null {
+  const lines = growthItems(c).map((i) => growthLine(c, i));
+  const line = CAP_ORDER.map((k) => lines.find((l) => l.key === k)!).find((l) => l.full);
+  if (!line) return null;
+  const listLeft = lines.some((l) => (LIST_KEYS as readonly string[]).includes(l.key) && !l.full);
+  return { line, listLeft };
+}
+
+// 예전 점수 유지로 받치는 중인지 — 그동안은 '다음 레벨까지 N점'이 참이 아니라 숫자를 보이지 않는다
+export function isHeld(c: GrowthCounts): boolean {
+  return growthItems(c).some((i) => i.key === "floor" && i.points > 0);
 }
 
 export function growthTotal(c: GrowthCounts): number {
@@ -148,7 +203,7 @@ export function branchOf(topKind: string | null, stage: number): Branch | null {
 export function nextHint(c: GrowthCounts, lv: Level): string {
   if (lv.max) return "최고 레벨이에요";
   const left = lv.need - lv.into;
-  const held = growthItems(c).some((i) => i.key === "floor" && i.points > 0);
+  const held = isHeld(c);
   const listsLeft = POINTS.listCap - c.lists;
   const needLists = Math.max(1, Math.ceil(left / POINTS.list));
   if (!c.imported && c.lists === 0) return "저장해 둔 맛집 리스트를 가져와 보세요";
@@ -156,5 +211,6 @@ export function nextHint(c: GrowthCounts, lv: Level): string {
   if (c.importedLists < POINTS.importListCap) return "다른 지도 앱 리스트도 가져와 보세요";
   if (c.listSaves < POINTS.listSaveCap) return "내 리스트를 공유하면 저장될 때마다 점수가 올라요";
   if (c.ratings < POINTS.ratingCap) return "다녀온 곳을 평가해 보세요";
-  return "처음 가는 동네에서 평가해 보세요";
+  if (c.areas < POINTS.areaCap) return "처음 가는 동네에서 평가해 보세요";
+  return "다녀온 곳을 평가해 보세요";
 }

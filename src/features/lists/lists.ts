@@ -162,11 +162,20 @@ const THUMB_LISTS_PER_CALL = 25;
 export type ListThumb = { photos: string[]; cuisines: Cuisine[] };
 
 // 리스트 카드 썸네일 — 담긴 곳의 대표 사진(내 사진 · 팔로잉) 최대 4장 + 많이 담긴 업종 순서
-export async function getMyListThumbs(supabase: SupabaseClient, listIds: string[]): Promise<Map<string, ListThumb>> {
+export function getMyListThumbs(supabase: SupabaseClient, listIds: string[]): Promise<Map<string, ListThumb>> {
+  return listThumbs(supabase, "list_thumb_items", listIds);
+}
+
+// 저장한 리스트 썸네일 — 링크 공개 리스트도 읽게 저장한 사람 전용 함수로 (184 D2)
+export function getSavedListThumbs(supabase: SupabaseClient, listIds: string[]): Promise<Map<string, ListThumb>> {
+  return listThumbs(supabase, "saved_list_thumb_items", listIds);
+}
+
+async function listThumbs(supabase: SupabaseClient, rpc: "list_thumb_items" | "saved_list_thumb_items", listIds: string[]): Promise<Map<string, ListThumb>> {
   const out = new Map<string, ListThumb>();
   if (listIds.length === 0) return out;
   // 리스트마다 최근 40곳을 DB 함수 하나로 — 리스트 수만큼 따로 묻던 것 (97 R33). 25개씩(25 × 40 = 1000행 한도)
-  const results = await Promise.all(chunks(listIds, THUMB_LISTS_PER_CALL).map((part) => supabase.rpc("list_thumb_items", { p_lists: part, p_per: THUMB_ITEMS })));
+  const results = await Promise.all(chunks(listIds, THUMB_LISTS_PER_CALL).map((part) => supabase.rpc(rpc, { p_lists: part, p_per: THUMB_ITEMS })));
   const failed = results.find((r) => r.error);
   if (failed?.error) throw new ListWriteError("thumbs", failed.error.code);
   const rows = results.flatMap((r) => (r.data ?? []) as { list_id: string; place_id: string; cuisine: Cuisine }[]);
