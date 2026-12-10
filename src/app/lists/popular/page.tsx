@@ -43,12 +43,12 @@ async function Grid() {
           <Link key={l.id} href={`/l/${l.id}`} className="flex min-w-0 flex-col gap-1.5">
             <ListThumb
               size="card"
-              count={l.count}
               photos={l.points.flatMap((p) => (covers[p.placeId] ? [covers[p.placeId]] : [])).slice(0, 4)}
               cuisines={topCuisines(l.points)}
             />
             <span className="truncate text-body font-bold">{l.name}</span>
-            <MetaLine items={[l.ownerNickname, l.saves ? `${l.saves}명 저장` : null]} />
+            {/* 곳 수는 사진 위 배지 대신 아래 줄 — 'N곳 | N명 저장 | 주인' (184 D2) */}
+            <MetaLine items={[`${l.count}곳`, l.saves ? `${l.saves}명 저장` : null, l.ownerNickname]} />
           </Link>
         ))}
       </div>
