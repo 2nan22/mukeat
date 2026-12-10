@@ -8,8 +8,10 @@ import { navStart } from "@/lib/nav/navStart";
 // 키보드 · 화면 읽기는 카드 안 가게 이름 링크로 간다 (같은 곳)
 const OWN_TAP = "a, button, input, textarea, select, label, video, img, [role=button], [role=dialog], [data-no-tap]";
 
-export function TapToPlace({ placeId, className, children }: { placeId: string; className?: string; children: ReactNode }) {
+// href: 장소 말고 다른 곳으로 — 피드 리스트 소식 카드는 /l (176)
+export function TapToPlace({ placeId, href, className, children }: { placeId?: string; href?: string; className?: string; children: ReactNode }) {
   const router = useRouter();
+  const to = href ?? `/p/${placeId}`;
   function onClick(e: MouseEvent<HTMLElement>) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if ((e.target as Element).closest(OWN_TAP)) return;
@@ -20,8 +22,8 @@ export function TapToPlace({ placeId, className, children }: { placeId: string; 
       if (getComputedStyle(el).position === "fixed") return;
     }
     if (window.getSelection()?.toString()) return;
-    navStart(`/p/${placeId}`);
-    router.push(`/p/${placeId}`);
+    navStart(to);
+    router.push(to);
   }
   return (
     <article onClick={onClick} className={`cursor-pointer active:bg-surface ${className ?? ""}`}>

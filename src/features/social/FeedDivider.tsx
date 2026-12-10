@@ -1,4 +1,4 @@
-// 피드 '여기까지 새 평가' 구분선 (70-3, 인스타그램 '모두 확인했습니다'처럼) — 새 평가가 없을 때는 FeedCaughtUp 이 잠깐 안내 (131)
+// 피드 '여기까지 새 소식' 구분선 (70-3, 인스타그램 '모두 확인했습니다'처럼 · 리스트 소식이 섞여 '소식', 176) — 새 소식이 없을 때는 FeedCaughtUp 이 잠깐 안내 (131)
 export function FeedDivider() {
   return (
     // 카드 하나 위에선 무거워 보여 원 · 글자를 한 단계 줄임 (80 디자인 검토)
@@ -8,8 +8,8 @@ export function FeedDivider() {
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       </span>
-      <span className="text-[14px] font-semibold tracking-[-0.01em]">여기까지 새 평가예요</span>
-      <span className="text-meta text-muted">아래는 지난번에 본 평가예요</span>
+      <span className="text-[14px] font-semibold tracking-[-0.01em]">여기까지 새 소식이에요</span>
+      <span className="text-meta text-muted">아래는 지난번에 본 소식이에요</span>
     </div>
   );
 }

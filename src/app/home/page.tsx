@@ -12,7 +12,8 @@ import { BottomNav } from "@/components/BottomNav";
 import { NICKNAME_SETUP, SESSION_ENDED, SIGNED_OUT_HOME } from "@/features/auth/paths";
 import { needsAgreement } from "@/features/legal/legal";
 import { cookies } from "next/headers";
-import { Chevron, MatchRow, NoticeLine, PeopleRow, ToolShelf } from "@/features/home/HomeE2";
+import { Chevron, MatchRow, NoticeLine, PeopleRow, ToolShelf, type FreshPerson } from "@/features/home/HomeE2";
+import { getListNews } from "@/features/social/listNews";
 import { FollowingListsRow, MyListsRow, RecentLists } from "@/features/home/HomeLists";
 import { getFollowingLists, type FollowingList } from "@/features/home/followingLists";
 import { RateNudge } from "@/features/home/RateNudge";
@@ -30,7 +31,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 const MY_LISTS = 10;
 
 // 홈 — 리스트가 주인공: 찾기 줄 · 도구 네 칸(128 으로 되돌림) · 알림 한 줄 · 회색 줄(다녀온 곳 기록하기 · 결산) › 내 지도(사용자 2026-12-09) › 팔로잉의 리스트(없으면 많이 저장된 리스트)
-// › 내 리스트 › 많이 저장된 리스트 › 팔로잉 새 평가 얼굴 줄. 섹션 사이 40 · 안 12, 주황 하나 · 검정 알약 하나
+// › 내 리스트 › 많이 저장된 리스트 › 팔로잉 새 소식 얼굴 줄(평가 · 리스트 소식, 176). 섹션 사이 40 · 안 12, 주황 하나 · 검정 알약 하나
 export default function HomePage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
@@ -60,7 +61,11 @@ async function HomeContent() {
   // 프로필 확인과 화면 데이터를 한 번에 — 차례로 기다리지 않게 (리다이렉트면 결과는 버린다)
   const [profile, feed, [counts, matches, following], { count: visitTags }, meetup, tiers, showRecap, home, myLists, saved, popular, jar] = await Promise.all([
     getMyProfileFlags(supabase),
-    getFeed(supabase, { faces: true }),
+    // 팔로잉 새 소식 얼굴 줄 — 평가와 리스트 소식 각 20개에서 사람만 (176)
+    Promise.all([getFeed(supabase, { faces: true }), getListNews(supabase, { limit: 20, faces: true })]).then(([ratings, news]): FreshPerson[] => [
+      ...ratings.map((r) => ({ ownerId: r.ownerId, ownerNickname: r.ownerNickname, at: r.ratedAt })),
+      ...news.map((n) => ({ ownerId: n.ownerId, ownerNickname: n.ownerNickname, at: n.at })),
+    ]),
     // 팔로잉이 있으면 팔로잉의 리스트, 없으면 팔로우할 사람 — 쓰는 쪽만 조회
     getFollowCounts(supabase, me).then(async (c) =>
       c.following > 0 ? ([c, [] as TasteMatch[], await getFollowingLists(supabase, 6)] as const) : ([c, await getTasteMatches(supabase, 10), [] as FollowingList[]] as const),
@@ -140,8 +145,8 @@ async function HomeContent() {
 
         {follows ? (
           <section className="flex flex-col gap-3">
-            <SectionHead title="팔로잉 새 평가" more="/feed" moreLabel="피드 보기" />
-            {feed.length > 0 ? <PeopleRow ratings={feed} now={now} /> : <p className="px-5 text-meta text-muted">팔로잉의 새 평가가 아직 없어요</p>}
+            <SectionHead title="팔로잉 새 소식" more="/feed" moreLabel="피드 보기" />
+            {feed.length > 0 ? <PeopleRow people={feed} now={now} /> : <p className="px-5 text-meta text-muted">팔로잉의 새 소식이 아직 없어요</p>}
           </section>
         ) : (
           <section className="flex flex-col gap-3">
