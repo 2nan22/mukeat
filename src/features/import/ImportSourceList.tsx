@@ -1,6 +1,6 @@
 "use client";
 
-import { useBackClose } from "@/lib/nav/useBackClose";
+import { Sheet } from "@/components/ui/Sheet";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -177,9 +177,9 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
   const [count, setCount] = useState<Count>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const sheet = useRef<HTMLElement>(null);
-  useBackClose(true, onClose);
   const name = nameOf(row);
+  // 처리 중에는 닫지 않는다 — 끊기 · 지우기가 반쯤 된 채 화면을 떠나지 않게
+  const close = () => !pending && onClose();
 
   useEffect(() => {
     let live = true;
@@ -188,19 +188,14 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
       live = false;
     };
   }, [row.source, row.sourceListId]);
-  // 단계가 바뀌어도 시트에 포커스 — 사라진 버튼에 남지 않게
-  useEffect(() => sheet.current?.focus(), [step]);
-  // Esc 는 어디에 포커스가 있든 닫기 · 뒤 화면 스크롤 막기
+  // 뒤 화면 스크롤 막기
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !pending && onClose();
-    document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [pending, onClose]);
+  }, []);
 
   const deletable = typeof count === "number" ? count : 0;
   const canWipe = typeof count === "number" && count > 0;
@@ -220,142 +215,123 @@ function SourceSheet({ row, initialStep, onClose, onDone }: { row: ImportSourceR
       onDone(res.done ?? "");
     });
 
+  const head =
+    step === "menu"
+      ? { title: name, subtitle: `${row.count}곳` }
+      : step === "setup"
+        ? { title: "새로 담긴 곳은 어떤 등급으로 저장할까요?", subtitle: "한 번만 정하면 다음부터 새벽에도 자동으로 새로 고쳐요" }
+        : step === "choose"
+          ? { title: `‘${name}’ 연결을 끊을까요?`, subtitle: row.sync ? "끊으면 원본이 바뀌어도 먹킷에 반영되지 않아요" : "가져온 원본 목록에서 빠져요" }
+          : { title: `‘${name}’에서 온 ${deletable}곳을 지울까요?` };
+
+  // 단계가 바뀌어도 시트에 포커스 — 사라진 버튼에 남지 않게
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={pending ? undefined : onClose}>
-      <section
-        ref={sheet}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={step === "confirm" ? "장소 지우기 확인" : step === "choose" ? "연결 끊기" : step === "setup" ? "처음 새로 고치기" : `${name} 관리`}
-        onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-[480px] flex-col gap-3 rounded-t-[20px] bg-white px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] outline-none"
-      >
-        <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-        {step === "menu" ? (
-          <>
-            <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">{name}</h2>
-              <span className="text-meta text-muted">{row.count}곳</span>
-              <span className={`text-meta ${syncLine(row.sync).warn ? "font-semibold text-ink" : "text-muted"}`}>{syncLine(row.sync).text}</span>
-            </div>
-            <div className="flex flex-col">
-              {(row.source as string) !== "google" && (
-                <button type="button" disabled={pending} onClick={() => (row.sync ? refresh() : setStep("setup"))} className="flex h-12 items-center text-body text-ink disabled:opacity-50">
-                  {pending ? "원본을 확인하는 중…" : "지금 새로 고치기"}
-                </button>
-              )}
-              {/* 등급을 매겨 가져와 먹킷 리스트가 없는 원본 — 원하면 리스트로 */}
-              {!row.listId && (
-                <Link href={`/lists/new?from=${row.source}:${encodeURIComponent(row.sourceListId)}`} replace className="flex h-12 items-center text-body text-ink">
-                  리스트로 만들기
-                </Link>
-              )}
-              <button type="button" disabled={pending} onClick={() => setStep("choose")} className="flex h-12 items-center text-body text-ink disabled:opacity-50">
-                연결 끊기
+    <Sheet title={head.title} subtitle={head.subtitle} onClose={close} focusKey={step} className="gap-3">
+      {step === "menu" ? (
+        <>
+          <span className={`-mt-2 text-meta ${syncLine(row.sync).warn ? "font-semibold text-ink" : "text-muted"}`}>{syncLine(row.sync).text}</span>
+          <div className="flex flex-col">
+            {(row.source as string) !== "google" && (
+              <button type="button" disabled={pending} onClick={() => (row.sync ? refresh() : setStep("setup"))} className="flex h-12 items-center text-body text-ink disabled:opacity-50">
+                {pending ? "원본을 확인하는 중…" : "지금 새로 고치기"}
               </button>
-            </div>
-            {error && (
-              <p role="alert" className="text-meta text-danger">
-                {error}
-              </p>
             )}
-            <button type="button" disabled={pending} onClick={onClose} className="mt-1 h-12 rounded-btn-m bg-surface text-body font-medium text-ink">
-              닫기
-            </button>
-          </>
-        ) : step === "setup" ? (
-          <>
-            <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">새로 담긴 곳은 어떤 등급으로 저장할까요?</h2>
-              <p className="text-meta text-muted">한 번만 정하면 다음부터 새벽에도 자동으로 새로 고쳐요</p>
-            </div>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">새 곳에 줄 등급</legend>
-              {IMPORT_TIERS.map((t) => (
-                <Option key={t} checked={tier === t} onPick={() => setTier(t)} title={IMPORT_TIER_LABEL[t]} desc={t === row.suggestedTier ? "이 원본에 가장 많이 준 등급" : ""} />
-              ))}
-            </fieldset>
-            {error && (
-              <p role="alert" className="text-meta text-danger">
-                {error}
-              </p>
+            {/* 등급을 매겨 가져와 먹킷 리스트가 없는 원본 — 원하면 리스트로 */}
+            {!row.listId && (
+              <Link href={`/lists/new?from=${row.source}:${encodeURIComponent(row.sourceListId)}`} replace className="flex h-12 items-center text-body text-ink">
+                리스트로 만들기
+              </Link>
             )}
-            <button type="button" disabled={pending} onClick={refresh} className="mt-1 h-btn-l rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40">
-              {pending ? "원본을 확인하는 중…" : "새로 고치기"}
+            <button type="button" disabled={pending} onClick={() => setStep("choose")} className="flex h-12 items-center text-body text-ink disabled:opacity-50">
+              연결 끊기
             </button>
-            <button type="button" disabled={pending} onClick={onClose} className="h-11 text-body text-muted">
-              취소
-            </button>
-          </>
-        ) : step === "choose" ? (
-          <>
-            <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">&lsquo;{name}&rsquo; 연결을 끊을까요?</h2>
-              <p className="text-meta text-muted">{row.sync ? "끊으면 원본이 바뀌어도 먹킷에 반영되지 않아요" : "가져온 원본 목록에서 빠져요"}</p>
-            </div>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">끊는 방법</legend>
-              <Option checked={!wipe} onPick={() => setWipe(false)} title="연결만 끊기" desc="저장한 곳, 등급, 메모는 그대로예요" />
-              <Option
-                checked={wipe}
-                disabled={!canWipe}
-                onPick={() => setWipe(true)}
-                title="장소까지 지우기"
-                desc={
-                  count === null
-                    ? "지울 곳을 세고 있어요"
-                    : count === "error"
-                      ? "지울 곳을 세지 못했어요. 잠시 뒤 다시 열어 주세요"
-                      : count === 0
-                        ? "지울 곳이 없어요. 모두 다른 리스트나 원본에도 있어요"
-                        : `${count}곳의 등급, 메모, 사진을 지워요. 다른 리스트나 원본에도 있는 곳은 남아요`
-                }
-              />
-            </fieldset>
-            {error && (
-              <p role="alert" className="text-meta text-danger">
-                {error}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={pending || (wipe && !canWipe)}
-              onClick={() => (wipe ? setStep("confirm") : run(false))}
-              className="mt-1 h-btn-l rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40"
-            >
-              {wipe ? "다음" : pending ? "끊는 중…" : "연결 끊기"}
-            </button>
-            <button type="button" disabled={pending} onClick={() => (setError(null), setStep("menu"))} className="h-11 text-body text-muted">
-              취소
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-col gap-1 pt-1">
-              <h2 className="text-[18px] leading-snug font-bold tracking-[-0.02em]">
-                &lsquo;{name}&rsquo;에서 온 {deletable}곳을 지울까요?
-              </h2>
-              <p className="text-meta leading-relaxed text-muted">
-                등급, 메모, 사진, 받은 좋아요와 댓글까지 지워져요. 되돌릴 수 없어요.
-                {row.listId && " 이 원본으로 만든 리스트도 함께 지워져요."}
-              </p>
-            </div>
-            {error && (
-              <p role="alert" className="text-meta text-danger">
-                {error}
-              </p>
-            )}
-            <button type="button" disabled={pending} onClick={() => run(true)} className="mt-1 h-btn-l rounded-btn-m bg-danger text-body font-bold text-white disabled:opacity-40">
-              {pending ? "지우는 중…" : `${deletable}곳 지우기`}
-            </button>
-            <button type="button" disabled={pending} onClick={() => setStep("choose")} className="h-11 text-body text-muted">
-              돌아가기
-            </button>
-          </>
-        )}
-      </section>
-    </div>
+          </div>
+          {error && (
+            <p role="alert" className="text-meta text-danger">
+              {error}
+            </p>
+          )}
+        </>
+      ) : step === "setup" ? (
+        <>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="sr-only">새 곳에 줄 등급</legend>
+            {IMPORT_TIERS.map((t) => (
+              <Option key={t} checked={tier === t} onPick={() => setTier(t)} title={IMPORT_TIER_LABEL[t]} desc={t === row.suggestedTier ? "이 원본에 가장 많이 준 등급" : ""} />
+            ))}
+          </fieldset>
+          {error && (
+            <p role="alert" className="text-meta text-danger">
+              {error}
+            </p>
+          )}
+          <button type="button" disabled={pending} onClick={refresh} className="mt-1 h-btn-l rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40">
+            {pending ? "원본을 확인하는 중…" : "새로 고치기"}
+          </button>
+          <button type="button" disabled={pending} onClick={onClose} className="h-11 text-body text-muted">
+            취소
+          </button>
+        </>
+      ) : step === "choose" ? (
+        <>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="sr-only">끊는 방법</legend>
+            <Option checked={!wipe} onPick={() => setWipe(false)} title="연결만 끊기" desc="저장한 곳, 등급, 메모는 그대로예요" />
+            <Option
+              checked={wipe}
+              disabled={!canWipe}
+              onPick={() => setWipe(true)}
+              title="장소까지 지우기"
+              desc={
+                count === null
+                  ? "지울 곳을 세고 있어요"
+                  : count === "error"
+                    ? "지울 곳을 세지 못했어요. 잠시 뒤 다시 열어 주세요"
+                    : count === 0
+                      ? "지울 곳이 없어요. 모두 다른 리스트나 원본에도 있어요"
+                      : `${count}곳의 등급, 메모, 사진을 지워요. 다른 리스트나 원본에도 있는 곳은 남아요`
+              }
+            />
+          </fieldset>
+          {error && (
+            <p role="alert" className="text-meta text-danger">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={pending || (wipe && !canWipe)}
+            onClick={() => (wipe ? setStep("confirm") : run(false))}
+            className="mt-1 h-btn-l rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40"
+          >
+            {wipe ? "다음" : pending ? "끊는 중…" : "연결 끊기"}
+          </button>
+          <button type="button" disabled={pending} onClick={() => (setError(null), setStep("menu"))} className="h-11 text-body text-muted">
+            취소
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1">
+            <p className="text-meta leading-relaxed text-muted">
+              등급, 메모, 사진, 받은 좋아요와 댓글까지 지워져요. 되돌릴 수 없어요.
+              {row.listId && " 이 원본으로 만든 리스트도 함께 지워져요."}
+            </p>
+          </div>
+          {error && (
+            <p role="alert" className="text-meta text-danger">
+              {error}
+            </p>
+          )}
+          <button type="button" disabled={pending} onClick={() => run(true)} className="mt-1 h-btn-l rounded-btn-m bg-danger text-body font-bold text-white disabled:opacity-40">
+            {pending ? "지우는 중…" : `${deletable}곳 지우기`}
+          </button>
+          <button type="button" disabled={pending} onClick={() => setStep("choose")} className="h-11 text-body text-muted">
+            돌아가기
+          </button>
+        </>
+      )}
+    </Sheet>
   );
 }
 

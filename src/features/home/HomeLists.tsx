@@ -42,7 +42,7 @@ function Row({ children }: { children: React.ReactNode[] }) {
   return <ul className="relative flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">{children}</ul>;
 }
 
-// 팔로잉의 리스트 — 280px 큰 카드, 사진 2×2 · 이름 두 줄 · 사람 | N곳 | 이번 주 담긴 곳 N
+// 팔로잉의 리스트 — 280px 큰 카드, 사진 2×2 · 이름 두 줄 · N곳 | 이번 주 담긴 곳 N | 사람
 // '새로 담긴 곳'은 저장한 리스트의 본 뒤 수 하나로만 — 여기는 이레 안 직접 담은 곳이라 말을 가름 (180, 177 D5)
 export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; covers: Covers }) {
   return (
@@ -54,7 +54,7 @@ export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; c
             <Link href={`/l/${l.id}`} className="flex w-[280px] flex-col gap-1.5">
               <ListThumb size="card" frame="aspect-[7/5] rounded-[16px]" photos={coverPhotos(l, covers)} cuisines={topCuisines(l.points)} />
               <span className={NAME}>{l.name}</span>
-              <MetaLine items={[l.ownerNickname, `${l.count}곳`, l.fresh > 0 ? `이번 주 담긴 곳 ${l.fresh}` : null]} />
+              <MetaLine items={[`${l.count}곳`, l.fresh > 0 ? `이번 주 담긴 곳 ${l.fresh}` : null, l.ownerNickname]} />
               {/* 좋아한 팔로잉이 있을 때만 — 버튼은 /l 에만 (174 A안) */}
               <LikedLine followingLikes={l.likedFollowing} faces={l.likedFaces} />
             </Link>
@@ -67,9 +67,13 @@ export function FollowingListsRow({ lists, covers }: { lists: FollowingList[]; c
 
 // 내 리스트 — 만든 리스트와 저장한 리스트를 한 줄에. 저장한 리스트에 새로 담긴 곳이 있으면 맨 앞
 // 하나도 없으면 만들기 안내 한 줄 — 위 '새 리스트' 칸과 같은 곳으로
-export function MyListsRow({ lists, thumbs, saved }: { lists: ListSummary[]; thumbs: Map<string, Thumb>; saved: SavedList[] }) {
+export function MyListsRow({ lists, thumbs, saved, savedThumbs }: { lists: ListSummary[]; thumbs: Map<string, Thumb>; saved: SavedList[]; savedThumbs: Map<string, Thumb> }) {
   const fresh = saved.filter((l) => l.newCount > 0);
   const rest = saved.filter((l) => l.newCount === 0);
+  const savedCard = (l: SavedList) => (
+    // 'N곳 | 주인' — 어디서나 같은 순서, 긴 닉네임만 잘리게 주인은 끝 (184 D2)
+    <ListCard key={`s:${l.id}`} href={`/l/${l.id}`} name={l.name} photos={savedThumbs.get(l.id)?.photos ?? []} cuisines={savedThumbs.get(l.id)?.cuisines ?? l.cuisines} meta={[`${l.count}곳`, l.ownerNickname]} fresh={l.newCount} />
+  );
   const cards = [
     ...fresh.map((l) => savedCard(l)),
     ...lists.map((l) => (
@@ -105,11 +109,6 @@ export function MyListsRow({ lists, thumbs, saved }: { lists: ListSummary[]; thu
   );
 }
 
-function savedCard(l: SavedList) {
-  // 긴 닉네임이 잘리게 뒤로 — MetaLine 은 마지막 항목만 말줄임
-  return <ListCard key={`s:${l.id}`} href={`/l/${l.id}`} name={l.name} photos={[]} cuisines={l.cuisines} meta={["저장함", l.ownerNickname]} fresh={l.newCount} />;
-}
-
 // 저장된 리스트가 하나라도 있으면 '요즘 많이 저장된', 아직 없으면 '새로 올라온' — 제목이 사실과 맞게
 export function RecentLists({ lists, covers = {} }: { lists: RecentList[]; covers?: Covers }) {
   if (lists.length === 0) return null;
@@ -125,8 +124,8 @@ export function RecentLists({ lists, covers = {} }: { lists: RecentList[]; cover
               name={l.name}
               photos={coverPhotos(l, covers)}
               cuisines={topCuisines(l.points)}
-              // 저장 수가 이 줄의 핵심이라 앞에 — MetaLine 은 마지막 항목만 말줄임
-              meta={[l.saves ? `${l.saves}명 저장` : null, l.ownerNickname]}
+              // 'N곳 | N명 저장 | 주인' — MetaLine 은 마지막 항목만 말줄임이라 주인을 끝에
+              meta={[`${l.count}곳`, l.saves ? `${l.saves}명 저장` : null, l.ownerNickname]}
             />
           </li>
         ))}

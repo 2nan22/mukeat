@@ -1,7 +1,7 @@
 "use client";
 
-import { useBackClose } from "@/lib/nav/useBackClose";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { Sheet } from "@/components/ui/Sheet";
 import { findSpots, type Spot } from "@/features/eat/actions";
 import { setMeetPoint } from "./actions";
 import type { MeetPoint } from "./meetup";
@@ -104,7 +104,6 @@ function MeetPointSheet({
   onClose: () => void;
   onPickArea: (area: string) => void;
 }) {
-  const sheet = useRef<HTMLDivElement>(null);
   // 지금 만날 곳 — 목록에 없으면(찾아서 정함 · 순위가 바뀜) 맨 위 줄로. 맞추기는 좌표로
   const same = (o: Option) => Boolean(current) && Math.abs(o.lat - current!.lat) < 1e-6 && Math.abs(o.lng - current!.lng) < 1e-6;
   const list = current && !options.some(same) ? [{ key: "current", label: current.label, sub: "지금 만날 곳", lat: current.lat, lng: current.lng, area: current.area }, ...options] : options;
@@ -114,9 +113,7 @@ function MeetPointSheet({
   const [searching, startSearch] = useTransition();
   const [saving, startSave] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  useBackClose(true, onClose);
   useEffect(() => {
-    sheet.current?.focus();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -171,70 +168,53 @@ function MeetPointSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="meet-point-title"
-        tabIndex={-1}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex max-h-[88dvh] w-full max-w-[480px] flex-col gap-3.5 overflow-y-auto rounded-t-[20px] bg-white px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] outline-none"
-      >
-        <span aria-hidden="true" className="h-1 w-9 self-center rounded-full bg-line-strong" />
-        <div className="flex flex-col gap-1">
-          <h2 id="meet-point-title" className="text-section font-bold tracking-[-0.02em]">
-            어디서 만날까요?
-          </h2>
-          <span className="text-meta text-muted">함께하는 분들 모두에게 보여요</span>
-        </div>
-        <div role="radiogroup" aria-label="만날 곳" className="flex flex-col gap-2">
-          {list.map(radio)}
-          {spots?.map((s) => radio({ key: `s${s.id}`, label: s.name, sub: s.meta.join(", ") || "찾은 곳", lat: s.lat, lng: s.lng, area: null }))}
-        </div>
-        <form
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            search();
-          }}
-          className="flex flex-col gap-1.5"
-        >
-          <label htmlFor="meet-point-search" className="text-meta font-semibold text-ink-2">
-            다른 곳 찾기
-          </label>
-          <div className="flex gap-1.5">
-            <input
-              id="meet-point-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              maxLength={40}
-              enterKeyHint="search"
-              placeholder="역, 출구, 건물 이름"
-              className="h-11 min-w-0 flex-1 rounded-[12px] bg-surface px-3.5 text-body outline-none focus:bg-white focus:ring-1 focus:ring-ink [&::-webkit-search-cancel-button]:hidden"
-            />
-            <button type="submit" disabled={!query.trim() || searching} className="h-11 shrink-0 rounded-[12px] bg-surface px-4 text-meta font-semibold text-ink disabled:opacity-40">
-              {searching ? "찾는 중" : "찾기"}
-            </button>
-          </div>
-          {spots && spots.length === 0 && <span className="text-meta text-muted">찾는 곳이 없어요. 다른 이름으로 찾아 주세요.</span>}
-        </form>
-        {error && (
-          <p role="alert" className="text-meta text-danger">
-            {error}
-          </p>
-        )}
-        <button type="button" disabled={!picked || saving} onClick={() => save(picked)} className="h-btn-m w-full rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40">
-          {saving ? "정하는 중" : "여기서 만나기"}
-        </button>
-        {current && (
-          <button type="button" disabled={saving} onClick={() => save(null)} className="h-11 self-center text-meta text-muted underline underline-offset-[3px]">
-            만날 곳 지우기
-          </button>
-        )}
+    <Sheet title="어디서 만날까요?" subtitle="함께하는 분들 모두에게 보여요" onClose={onClose} className="max-h-[88dvh] gap-3.5 overflow-y-auto">
+      <div role="radiogroup" aria-label="만날 곳" className="flex flex-col gap-2">
+        {list.map(radio)}
+        {spots?.map((s) => radio({ key: `s${s.id}`, label: s.name, sub: s.meta.join(", ") || "찾은 곳", lat: s.lat, lng: s.lng, area: null }))}
       </div>
-    </div>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          search();
+        }}
+        className="flex flex-col gap-1.5"
+      >
+        <label htmlFor="meet-point-search" className="text-meta font-semibold text-ink-2">
+          다른 곳 찾기
+        </label>
+        <div className="flex gap-1.5">
+          <input
+            id="meet-point-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            maxLength={40}
+            enterKeyHint="search"
+            placeholder="역, 출구, 건물 이름"
+            className="h-11 min-w-0 flex-1 rounded-[12px] bg-surface px-3.5 text-body outline-none focus:bg-white focus:ring-1 focus:ring-ink [&::-webkit-search-cancel-button]:hidden"
+          />
+          <button type="submit" disabled={!query.trim() || searching} className="h-11 shrink-0 rounded-[12px] bg-surface px-4 text-meta font-semibold text-ink disabled:opacity-40">
+            {searching ? "찾는 중" : "찾기"}
+          </button>
+        </div>
+        {spots && spots.length === 0 && <span className="text-meta text-muted">찾는 곳이 없어요. 다른 이름으로 찾아 주세요.</span>}
+      </form>
+      {error && (
+        <p role="alert" className="text-meta text-danger">
+          {error}
+        </p>
+      )}
+      <button type="button" disabled={!picked || saving} onClick={() => save(picked)} className="h-btn-m w-full rounded-btn-m bg-ink text-body font-bold text-white disabled:opacity-40">
+        {saving ? "정하는 중" : "여기서 만나기"}
+      </button>
+      {current && (
+        <button type="button" disabled={saving} onClick={() => save(null)} className="h-11 self-center text-meta text-muted underline underline-offset-[3px]">
+          만날 곳 지우기
+        </button>
+      )}
+    </Sheet>
   );
 }
 

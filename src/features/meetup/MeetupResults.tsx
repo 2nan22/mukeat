@@ -1,7 +1,7 @@
 "use client";
 
+import { Sheet } from "@/components/ui/Sheet";
 import { CourseAddButtons } from "./CourseAddButtons";
-import { useBackClose } from "@/lib/nav/useBackClose";
 import type { PickItem } from "./CoursePickSheet";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -435,33 +435,27 @@ export function MeetupResults({
 
 // 다른 동네와 비교하기 (113) — 지금 코스 동네와 추천 동네를 가장 오래 걸리는 사람 기준으로 나란히. 누르면 그 동네 가게(코스는 그대로)
 function CompareSheet({ rows, onPick, onClose }: { rows: { key: string; name: string; tag: string | null; people: RankedPerson[] }[]; onPick: (key: string) => void; onClose: () => void }) {
-  useBackClose(true, onClose);
   const summary = (people: RankedPerson[]) => (isEven(people) ? `모두 ${Math.round(people.reduce((a, p) => a + p.minutes, 0) / people.length)}분쯤` : people.map((p) => `${p.isMe ? "나" : p.nickname} ${p.minutes}분`).join(", "));
   return (
-    <div className="fixed inset-0 z-40 mx-auto flex w-full max-w-[480px] flex-col justify-end bg-black/30" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="다른 동네와 비교하기" onClick={(e) => e.stopPropagation()} className="flex max-h-[80dvh] flex-col rounded-t-[20px] bg-white px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
-        <span aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-line-strong" />
-        <h2 className="text-[18px] font-bold tracking-[-0.02em]">어느 동네가 좋을까요</h2>
-        <p className="text-meta text-muted">가장 오래 걸리는 사람 기준이에요</p>
-        <ul className="mt-2 min-h-0 overflow-y-auto">
-          {rows.map((r) => (
-            <li key={r.key} className="border-b border-line last:border-b-0">
-              <button type="button" disabled={r.key === "course"} onClick={() => onPick(r.key)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="flex items-center gap-1.5 text-[15px] font-bold tracking-[-0.015em]">
-                    <span className="truncate">{r.name}</span>
-                    {r.tag && <span className="shrink-0 rounded-full border border-ink px-1.5 text-caption font-bold">{r.tag}</span>}
-                  </span>
-                  <span className="truncate text-meta text-muted">{summary(r.people)}</span>
+    <Sheet title="어느 동네가 좋을까요" subtitle="가장 오래 걸리는 사람 기준이에요" onClose={onClose} className="max-h-[80dvh]">
+      <ul className="mt-2 min-h-0 overflow-y-auto">
+        {rows.map((r) => (
+          <li key={r.key} className="border-b border-line last:border-b-0">
+            <button type="button" disabled={r.key === "course"} onClick={() => onPick(r.key)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-1.5 text-[15px] font-bold tracking-[-0.015em]">
+                  <span className="truncate">{r.name}</span>
+                  {r.tag && <span className="shrink-0 rounded-full border border-ink px-1.5 text-caption font-bold">{r.tag}</span>}
                 </span>
-                <span className="shrink-0 text-meta font-semibold tabular-nums">{Math.max(...r.people.map((p) => p.minutes))}분</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="pt-2 text-caption text-subtle">동네를 누르면 그 동네 가게를 봐요. 코스는 그대로 남아요.</p>
-      </div>
-    </div>
+                <span className="truncate text-meta text-muted">{summary(r.people)}</span>
+              </span>
+              <span className="shrink-0 text-meta font-semibold tabular-nums">{Math.max(...r.people.map((p) => p.minutes))}분</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="pt-2 text-caption text-subtle">동네를 누르면 그 동네 가게를 봐요. 코스는 그대로 남아요.</p>
+    </Sheet>
   );
 }
 

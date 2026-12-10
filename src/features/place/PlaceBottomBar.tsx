@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { PlaceIntent } from "@/features/auth/paths";
 import { takeIntent } from "@/features/auth/resumeIntent";
-import { rateNewPlace, removePlaceFromList, saveWantToGo, savePlaceToList } from "./actions";
+import { rateNewPlace, saveWantToGo } from "./actions";
+import { ListPickSheet } from "./ListPickSheet";
 
-// inLists: 이 장소가 이미 담긴 내 리스트 — 다시 누르면 뺀다
 // intent: 로그인 안 했을 때 누른 버튼 — 로그인하고 돌아오면 이어서 한다 (117)
-type Props = { placeId: string; saved: boolean; rated: boolean; lists: { id: string; name: string }[]; inLists: string[]; intent?: PlaceIntent | null };
+type Props = { placeId: string; placeName: string; saved: boolean; rated: boolean; intent?: PlaceIntent | null };
 
-export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent = null }: Props) {
+export function PlaceBottomBar({ placeId, placeName, saved, rated, intent = null }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -53,46 +53,14 @@ export function PlaceBottomBar({ placeId, saved, rated, lists, inLists, intent =
           {message}
         </p>
       )}
-      {open && (
-        <ul className="max-h-60 overflow-y-auto rounded-btn-l border border-line">
-          {lists.length === 0 && <li className="p-4 text-meta text-muted">아직 만든 리스트가 없어요.</li>}
-          {lists.map((l) => {
-            const inside = inLists.includes(l.id);
-            return (
-              <li key={l.id}>
-                <button
-                  type="button"
-                  disabled={pending}
-                  aria-pressed={inside}
-                  onClick={() => (inside ? run(() => removePlaceFromList(placeId, l.id), `'${l.name}'에서 뺐어요`) : run(() => savePlaceToList(placeId, l.id), `'${l.name}'에 담았어요`))}
-                  className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-line px-4 text-left text-body last:border-b-0"
-                >
-                  <span className="min-w-0 truncate">{l.name}</span>
-                  {inside && (
-                    <span className="flex shrink-0 items-center gap-1 text-meta font-semibold text-ink">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M5 12l5 5 9-10" />
-                      </svg>
-                      담김
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-          <li>
-            <Link href={`/lists/new?add=${placeId}`} className="flex min-h-12 items-center px-4 text-meta text-ink-2">
-              새 리스트 만들기
-            </Link>
-          </li>
-        </ul>
-      )}
+      {/* 지도 가게 카드와 같은 시트 (184 D10) */}
+      {open && <ListPickSheet placeId={placeId} placeName={placeName} onClose={() => setOpen(false)} onDone={setMessage} />}
       {/* 저장한 곳은 담기가 주황 · 평가는 회색 보조, 저장 안 한 곳은 한 번에 저장되는 '가고 싶은 곳 저장'이 주황 */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
           className={saved ? "h-btn-l rounded-btn-l bg-brand text-[16px] font-bold text-white raised-brand" : "h-btn-l rounded-btn-l bg-surface text-[16px] font-bold text-ink"}
         >
           리스트에 담기

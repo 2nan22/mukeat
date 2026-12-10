@@ -1,7 +1,8 @@
 "use client";
 
 import { useBackClose } from "@/lib/nav/useBackClose";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { SheetHead } from "@/components/ui/Sheet";
 import { loadComments } from "./actions";
 import { CommentThread } from "./CommentThread";
 import type { RatingComment } from "./reactions";
@@ -26,6 +27,7 @@ export function CommentsSheet({
   // 키보드가 올라오면 보이는 영역(visualViewport)에 맞춘다 — iOS 는 dvh 가 줄지 않는다
   const [vv, setVv] = useState<{ h: number; top: number } | null>(null);
   const sheet = useRef<HTMLElement>(null);
+  const titleId = useId();
   useBackClose(true, onClose);
 
   useEffect(() => {
@@ -70,19 +72,13 @@ export function CommentsSheet({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="댓글"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
         className="flex h-[min(85dvh,100%)] w-full max-w-[480px] flex-col rounded-t-[20px] bg-white outline-none"
       >
-        <div className="relative flex h-13 shrink-0 items-center justify-center border-b border-line">
-          <span className="text-body font-bold">댓글{count ? ` ${count}` : ""}</span>
-          <button type="button" onClick={onClose} aria-label="닫기" className="absolute top-1 right-2 flex size-11 items-center justify-center text-ink">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
+        {/* 키보드에 맞춰 높이를 바꾸는 틀이라 공용 Sheet 대신 머리만 같이 씀 */}
+        <SheetHead id={titleId} title={`댓글${count ? ` ${count}` : ""}`} onClose={onClose} className="border-b border-line px-5 pt-2 pb-1" />
         {comments ? (
           <CommentThread
             ownerId={ownerId}

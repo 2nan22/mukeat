@@ -1,9 +1,9 @@
 "use client";
 
+import { Sheet } from "@/components/ui/Sheet";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { navStart } from "@/lib/nav/navStart";
 import { useBackClose } from "@/lib/nav/useBackClose";
 import { filterMask, ratingFilterHref, type RatingCounts, type RatingFilter } from "./ratingFilter";
@@ -71,47 +71,31 @@ function FilterSheet({ placeId, filters, from, counts, onClose }: { placeId: str
     onClose();
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={onClose}>
-      <section
-        ref={sheet}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rating-filter-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex w-full max-w-[480px] flex-col rounded-t-[20px] bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
-      >
-        <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-line-strong" />
-        <h2 id="rating-filter-title" className="pt-4 pb-2 text-section font-bold tracking-[-0.02em]">
-          필터
-        </h2>
-        <div className="flex flex-col">
-          {SHEET_ROWS.map((r) => {
-            const on = draft.includes(r.value);
-            return (
-              <button key={r.value} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(r.value)} className="flex min-h-14 items-center gap-3 py-2 text-left">
-                <CheckBox on={on} />
-                <span className="flex flex-col">
-                  <span className="text-body font-semibold">{r.label}</span>
-                  {r.desc && <span className="text-meta text-muted">{r.desc}</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex items-center gap-3 pt-4">
-          <button type="button" onClick={() => setDraft([])} disabled={draft.length === 0} className="h-12 px-3 text-body font-semibold text-muted disabled:opacity-40">
-            초기화
-          </button>
-          <button type="button" onClick={apply} disabled={n === 0} className="h-12 flex-1 rounded-[12px] bg-ink text-body font-bold text-white disabled:bg-line disabled:text-muted">
-            {n === 0 ? "맞는 평가가 없어요" : `평가 ${n}개 보기`}
-          </button>
-        </div>
-      </section>
-    </div>,
-    document.body,
+  return (
+    <Sheet title="필터" onClose={onClose}>
+      <div className="flex flex-col">
+        {SHEET_ROWS.map((r) => {
+          const on = draft.includes(r.value);
+          return (
+            <button key={r.value} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(r.value)} className="flex min-h-14 items-center gap-3 py-2 text-left">
+              <CheckBox on={on} />
+              <span className="flex flex-col">
+                <span className="text-body font-semibold">{r.label}</span>
+                {r.desc && <span className="text-meta text-muted">{r.desc}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-3 pt-4">
+        <button type="button" onClick={() => setDraft([])} disabled={draft.length === 0} className="h-12 px-3 text-body font-semibold text-muted disabled:opacity-40">
+          초기화
+        </button>
+        <button type="button" onClick={apply} disabled={n === 0} className="h-12 flex-1 rounded-[12px] bg-ink text-body font-bold text-white disabled:bg-line disabled:text-muted">
+          {n === 0 ? "맞는 평가가 없어요" : `평가 ${n}개 보기`}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 

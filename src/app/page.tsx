@@ -47,11 +47,11 @@ export default function StartPage({ searchParams }: PageProps<"/">) {
         </Suspense>
         <p className="pt-2 text-center text-caption leading-normal text-muted">
           시작하기 전에{" "}
-          <Link href="/terms" className="underline underline-offset-2">
+          <Link href="/terms" className="-my-3 inline-flex min-h-11 items-center underline underline-offset-2">
             이용약관
           </Link>
           과{" "}
-          <Link href="/privacy" className="underline underline-offset-2">
+          <Link href="/privacy" className="-my-3 inline-flex min-h-11 items-center underline underline-offset-2">
             개인정보 처리방침
           </Link>
           을 확인해 주세요.

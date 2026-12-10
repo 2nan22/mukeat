@@ -6,11 +6,12 @@ import { ListThumb } from "@/components/ui/ListThumb";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { Toast } from "@/components/ui/Toast";
 import { setListSaved, setSavedListsOnMap } from "./actions";
+import type { ListThumb as Thumb } from "@/features/lists/lists";
 import type { SavedList } from "./savedLists";
 
 // 리스트 탭 저장한 리스트 — 줄마다 지도 아이콘(켜면 검정 · 끄면 사선 회색)으로 지도에 보일지 (181 Q2, 지도 칩 시트와 같은 값)
 // hidden: 볼 수 없게 된 리스트(비공개로 바뀜 · 차단) — 이름 없이 회색 줄 · 지우기 (181 8절, 두 경우를 가르지 않는다)
-export function SavedListRows({ saved, hidden, updated }: { saved: SavedList[]; hidden: string[]; updated: Record<string, string> }) {
+export function SavedListRows({ saved, hidden, thumbs }: { saved: SavedList[]; hidden: string[]; thumbs: Record<string, Thumb> }) {
   const [onMap, setOnMap] = useState(() => Object.fromEntries(saved.map((l) => [l.id, l.onMap])));
   const [gone, setGone] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -46,14 +47,15 @@ export function SavedListRows({ saved, hidden, updated }: { saved: SavedList[]; 
       {saved.map((l) => (
         <div key={l.id} className="flex min-h-20 items-center gap-1 border-b border-line last:border-b-0">
           <Link href={`/l/${l.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 py-3">
-            <ListThumb photos={[]} cuisines={l.cuisines} />
+            <ListThumb photos={thumbs[l.id]?.photos ?? []} cuisines={thumbs[l.id]?.cuisines ?? l.cuisines} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-body font-semibold">{l.name}</span>
-              <MetaLine items={[l.ownerNickname, `${l.count}곳`, updated[l.id]]} />
+              {/* 'N곳 | 주인' — 긴 닉네임만 잘리게 주인은 끝 (184 D2) */}
+              <MetaLine items={[`${l.count}곳`, l.ownerNickname]} />
               {l.newCount > 0 && (
                 <span className="flex items-center gap-1 text-meta font-bold text-ink">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
-                  새로 추가된 곳 {l.newCount}
+                  새로 담긴 곳 {l.newCount}
                 </span>
               )}
             </span>

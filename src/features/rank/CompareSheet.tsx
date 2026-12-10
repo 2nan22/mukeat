@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { Sheet } from "@/components/ui/Sheet";
 import { CUISINE_LABEL } from "@/domain/cuisine";
 import { regionOf } from "@/domain/region";
 import { placeInThree } from "./actions";
@@ -43,14 +44,9 @@ export function CompareSheet({
   const [picked, setPicked] = useState<"target" | "other" | null>(null);
   const [result, setResult] = useState<number | null>(null);
   const [pending, start] = useTransition();
-  const sheet = useRef<HTMLElement>(null);
   const total = compareSteps(ranked.length);
   const mid = (lo + hi) >> 1;
   const other = ranked[mid];
-
-  useEffect(() => {
-    sheet.current?.focus();
-  }, []);
 
   function save(pos: number) {
     start(async () => {
@@ -97,77 +93,54 @@ export function CompareSheet({
 
   if (!other) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={close}>
-      <section
-        ref={sheet}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cmp-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && close()}
-        className="flex w-full max-w-[480px] flex-col rounded-t-[20px] bg-white pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
-      >
-        <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-9 rounded-full bg-line-strong" />
-        <div className="flex items-center justify-between pt-2 pr-2 pl-5">
-          <span className="text-meta text-muted" aria-live="polite">
-            <MetaLine className="" items={[result === null && `최대 ${total}번 중 ${step}번`, remaining > 0 && `남은 ${remaining}곳`]} />
-          </span>
-          <button type="button" onClick={close} aria-label="닫기" className="flex size-11 items-center justify-center text-ink">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
-        {result !== null ? (
-          <div className="flex flex-col gap-1.5 px-5 pt-2">
-            <h2 id="cmp-title" className="text-title leading-snug font-bold tracking-tight">
-              {target.name}
-              <br />
-              3숟가락 중 {result}위예요
-            </h2>
-            <p className="text-meta text-muted">순위는 나만 봐요.</p>
-            <div className={`grid gap-2 pt-6 ${remaining > 0 ? "grid-cols-2" : ""}`}>
-              {remaining > 0 && (
-                <button type="button" onClick={() => onDone({ rank: result }, false)} className="h-12 rounded-btn-m border border-line-strong text-body text-ink">
-                  그만하기
-                </button>
-              )}
-              <button type="button" onClick={() => onDone({ rank: result }, remaining > 0)} className="h-12 rounded-btn-m bg-ink text-body font-bold text-white">
-                {remaining > 0 ? "다음 곳 정하기" : "확인"}
+    <Sheet
+      title={result !== null ? `${target.name}\n3숟가락 중 ${result}위예요` : "같은 3숟가락 중\n어디가 더 좋았나요?"}
+      onClose={close}
+      flush
+      focusKey={result === null ? "compare" : "done"}
+      backClose={false}
+    >
+      <span className="px-5 text-meta text-muted" aria-live="polite">
+        <MetaLine className="" items={[result === null && `최대 ${total}번 중 ${step}번`, remaining > 0 && `남은 ${remaining}곳`]} />
+      </span>
+      {result !== null ? (
+        <div className="flex flex-col gap-1.5 px-5">
+          <p className="text-meta text-muted">순위는 나만 봐요.</p>
+          <div className={`grid gap-2 pt-6 ${remaining > 0 ? "grid-cols-2" : ""}`}>
+            {remaining > 0 && (
+              <button type="button" onClick={() => onDone({ rank: result }, false)} className="h-12 rounded-btn-m border border-line-strong text-body text-ink">
+                그만하기
               </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col gap-1.5 px-5">
-              <h2 id="cmp-title" className="text-title leading-snug font-bold tracking-tight">
-                같은 3숟가락 중
-                <br />
-                어디가 더 좋았나요?
-              </h2>
-              <p className="text-meta text-muted">{scope ? `${scope}. 순위는 나만 봐요` : "더 좋았던 곳을 눌러 주세요."}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 px-5 pt-6">
-              {card(target, label, picked === "target", () => pick("target"))}
-              {card(other, `3숟가락 ${(other.rank ?? mid) + 1}위`, picked === "other", () => pick("other"))}
-            </div>
-            {error && (
-              <p role="alert" className="px-5 pt-3 text-meta text-danger">
-                {error}
-              </p>
             )}
-            <div className="grid grid-cols-2 gap-2 px-5 pt-4">
-              <button type="button" disabled={pending || picked !== null} onClick={() => save(mid + 1)} className="h-12 rounded-btn-m border border-line-strong text-body text-ink disabled:opacity-60">
-                비슷해요
-              </button>
-              <button type="button" onClick={close} className="h-12 rounded-btn-m text-body text-muted">
-                {cancelLabel}
-              </button>
-            </div>
-          </>
-        )}
-      </section>
-    </div>
+            <button type="button" onClick={() => onDone({ rank: result }, remaining > 0)} className="h-12 rounded-btn-m bg-ink text-body font-bold text-white">
+              {remaining > 0 ? "다음 곳 정하기" : "확인"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5 px-5">
+            <p className="text-meta text-muted">{scope ? `${scope}. 순위는 나만 봐요` : "더 좋았던 곳을 눌러 주세요."}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 px-5 pt-6">
+            {card(target, label, picked === "target", () => pick("target"))}
+            {card(other, `3숟가락 ${(other.rank ?? mid) + 1}위`, picked === "other", () => pick("other"))}
+          </div>
+          {error && (
+            <p role="alert" className="px-5 pt-3 text-meta text-danger">
+              {error}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2 px-5 pt-4">
+            <button type="button" disabled={pending || picked !== null} onClick={() => save(mid + 1)} className="h-12 rounded-btn-m border border-line-strong text-body text-ink disabled:opacity-60">
+              비슷해요
+            </button>
+            <button type="button" onClick={close} className="h-12 rounded-btn-m text-body text-muted">
+              {cancelLabel}
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }

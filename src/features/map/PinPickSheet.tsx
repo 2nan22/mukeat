@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { Sheet } from "@/components/ui/Sheet";
 import { tierIconSvg } from "@/components/ui/TierIcon";
 import { LIST_COLOR_KEYS, LIST_COLORS, type ListColor } from "@/domain/listColor";
 import { PIN_ICON_KEYS, PIN_ICONS, pinIconSvg, type PinIcon } from "@/domain/pinIcon";
 import { DEFAULT_PIN_STYLE } from "@/domain/pinStyle";
-import { useBackClose } from "@/lib/nav/useBackClose";
 import { pinMarkup } from "./PlaceMap";
 
 // 무엇의 핀인지 — list 내 리스트(꽉 찬 핀) · saved 저장한 리스트(테두리 핀) · want 가고 싶은 곳 · unrated 평가 전(모양만)
@@ -56,98 +54,69 @@ export function PinPickSheet({
   onPick: (next: { color: ListColor | null; icon: PinIcon | null }) => void;
   onClose: () => void;
 }) {
-  const sheet = useRef<HTMLElement>(null);
-  useEffect(() => sheet.current?.focus(), []);
-  useBackClose(true, onClose);
   const colors: (ListColor | null)[] = kind === "want" ? [null, ...LIST_COLOR_KEYS] : LIST_COLOR_KEYS;
   const icons: (PinIcon | null)[] = [null, ...PIN_ICON_KEYS];
   const none = NONE_ICON[kind];
 
-  return createPortal(
-    // 포털 안 이벤트도 React 트리로 올라가니, 지도 카드 끌기에 닿지 않게 막는다
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" onClick={onClose} onPointerDown={(e) => e.stopPropagation()}>
-      <section
-        ref={sheet}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pin-pick-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-        className="flex max-h-[88dvh] w-full max-w-[480px] flex-col overflow-y-auto overscroll-contain rounded-t-[20px] bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] outline-none"
-      >
-        <span aria-hidden="true" className="mx-auto block h-1 w-9 shrink-0 rounded-full bg-line-strong" />
-        <div className="flex items-center justify-between pt-1">
-          <h2 id="pin-pick-title" className="text-section font-bold">
-            {title}
-          </h2>
-          <button type="button" onClick={onClose} aria-label="닫기" className="-mr-2 flex size-11 items-center justify-center text-muted">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-        </div>
-        {subtitle && <p className="truncate text-meta text-muted">{subtitle}</p>}
-
-        <div aria-hidden="true" className="mt-3 flex items-end justify-center gap-8 rounded-[14px] bg-map-land py-3">
-          {(["크게", "지도에서", "넓게 볼 때"] as const).map((cap) => (
-            <span key={cap} className="flex min-w-14 flex-col items-center gap-1.5 text-caption text-ink-2">
-              <span className="flex h-10 items-center">
-                <span className={cap === "크게" ? "scale-[1.6]" : ""} dangerouslySetInnerHTML={{ __html: pinPreview(kind, color, icon, cap === "넓게 볼 때") }} />
-              </span>
-              {cap}
+  return (
+    <Sheet title={title} subtitle={subtitle} onClose={onClose} className="max-h-[88dvh] overflow-y-auto overscroll-contain">
+      <div aria-hidden="true" className="mt-3 flex items-end justify-center gap-8 rounded-[14px] bg-map-land py-3">
+        {(["크게", "지도에서", "넓게 볼 때"] as const).map((cap) => (
+          <span key={cap} className="flex min-w-14 flex-col items-center gap-1.5 text-caption text-ink-2">
+            <span className="flex h-10 items-center">
+              <span className={cap === "크게" ? "scale-[1.6]" : ""} dangerouslySetInnerHTML={{ __html: pinPreview(kind, color, icon, cap === "넓게 볼 때") }} />
             </span>
-          ))}
-        </div>
+            {cap}
+          </span>
+        ))}
+      </div>
 
-        {kind !== "unrated" && (
-          <>
-            <h3 className="mt-4 mb-1 text-meta font-bold">색</h3>
-            <div role="radiogroup" aria-label="핀 색" className="grid grid-cols-4 gap-1">
-              {colors.map((c) => {
-                const on = c === color;
-                return (
-                  <button
-                    key={c ?? "default"}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => onPick({ color: c, icon })}
-                    className={`flex h-11 min-w-0 items-center gap-1.5 rounded-[10px] px-1.5 text-meta text-ink max-[359px]:gap-1 max-[359px]:px-1 max-[359px]:text-caption ${on ? "font-bold shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""}`}
-                  >
-                    <span aria-hidden="true" className="size-[22px] shrink-0 rounded-full max-[359px]:size-[18px]" style={c ? { background: LIST_COLORS[c].hex } : { background: "#fff", boxShadow: "inset 0 0 0 2px #17181c" }} />
-                    <span className="truncate">{c ? LIST_COLORS[c].label : "기본"}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
+      {kind !== "unrated" && (
+        <>
+          <h3 className="mt-4 mb-1 text-meta font-bold">색</h3>
+          <div role="radiogroup" aria-label="핀 색" className="grid grid-cols-4 gap-1">
+            {colors.map((c) => {
+              const on = c === color;
+              return (
+                <button
+                  key={c ?? "default"}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onPick({ color: c, icon })}
+                  className={`flex h-11 min-w-0 items-center gap-1.5 rounded-[10px] px-1.5 text-meta text-ink max-[359px]:gap-1 max-[359px]:px-1 max-[359px]:text-caption ${on ? "font-bold shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""}`}
+                >
+                  <span aria-hidden="true" className="size-[22px] shrink-0 rounded-full max-[359px]:size-[18px]" style={c ? { background: LIST_COLORS[c].hex } : { background: "#fff", boxShadow: "inset 0 0 0 2px #17181c" }} />
+                  <span className="truncate">{c ? LIST_COLORS[c].label : "기본"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
 
-        <div className="mt-4 mb-1 flex items-baseline justify-between gap-2">
-          <h3 className="text-meta font-bold">모양</h3>
-          {iconNote && <span className="truncate text-caption text-muted">{iconNote}</span>}
-        </div>
-        <div role="radiogroup" aria-label="핀 모양" className="grid grid-cols-6 gap-1">
-          {icons.map((i) => {
-            const on = i === icon;
-            return (
-              <button
-                key={i ?? "none"}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={i ? PIN_ICONS[i].label : none.label}
-                onClick={() => onPick({ color, icon: i })}
-                className={`flex h-12 items-center justify-center rounded-[12px] max-[359px]:h-11 ${on ? "bg-ink text-white" : "text-ink"}`}
-                dangerouslySetInnerHTML={{ __html: i ? pinIconSvg(i, 22, "currentColor") : none.svg }}
-              />
-            );
-          })}
-        </div>
-        <p className="mt-3 text-center text-caption leading-normal text-muted">{footNote}</p>
-      </section>
-    </div>,
-    document.body,
+      <div className="mt-4 mb-1 flex items-baseline justify-between gap-2">
+        <h3 className="text-meta font-bold">모양</h3>
+        {iconNote && <span className="truncate text-caption text-muted">{iconNote}</span>}
+      </div>
+      <div role="radiogroup" aria-label="핀 모양" className="grid grid-cols-6 gap-1">
+        {icons.map((i) => {
+          const on = i === icon;
+          return (
+            <button
+              key={i ?? "none"}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={i ? PIN_ICONS[i].label : none.label}
+              onClick={() => onPick({ color, icon: i })}
+              className={`flex h-12 items-center justify-center rounded-[12px] max-[359px]:h-11 ${on ? "bg-ink text-white" : "text-ink"}`}
+              dangerouslySetInnerHTML={{ __html: i ? pinIconSvg(i, 22, "currentColor") : none.svg }}
+            />
+          );
+        })}
+      </div>
+      <p className="mt-3 text-center text-caption leading-normal text-muted">{footNote}</p>
+    </Sheet>
   );
 }

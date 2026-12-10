@@ -23,7 +23,7 @@ import { MyMap } from "@/features/home/MyHomeSections";
 import { getMyHome } from "@/features/home/myHome";
 import { getPlaceCovers } from "@/features/place/covers";
 import { getHomeMeetup, homeNotices, homeTools } from "@/features/home/homeMeetup";
-import { countMyTiers, getMyListThumbs, getMyLists } from "@/features/lists/lists";
+import { countMyTiers, getMyListThumbs, getMyLists, getSavedListThumbs } from "@/features/lists/lists";
 import { getMySavedLists } from "@/features/share/savedLists";
 import { getFeed, getFollowCounts, getPopularPublicLists } from "@/features/social/social";
 import { getFollowSuggestions, type FollowSuggestion } from "@/features/people/followSuggestions";
@@ -90,8 +90,9 @@ async function HomeContent() {
     cookies(),
   ]);
   // 리스트 카드 사진 — 내 리스트 썸네일과 팔로잉 · 많이 저장된 리스트 사진을 함께
-  const [thumbs, coverMap] = await Promise.all([
+  const [thumbs, savedThumbs, coverMap] = await Promise.all([
     getMyListThumbs(supabase, myLists.slice(0, MY_LISTS).map((l) => l.id)),
+    getSavedListThumbs(supabase, saved.map((l) => l.id)),
     getPlaceCovers(supabase, [...following, ...popular].flatMap((l) => l.points.map((p) => p.placeId))),
   ]);
   const covers = Object.fromEntries([...coverMap].map(([id, c]) => [id, c.url]));
@@ -134,7 +135,7 @@ async function HomeContent() {
 
         <MyMap home={home} />
         {top}
-        <MyListsRow lists={myLists.slice(0, MY_LISTS)} thumbs={thumbs} saved={saved} />
+        <MyListsRow lists={myLists.slice(0, MY_LISTS)} thumbs={thumbs} saved={saved} savedThumbs={savedThumbs} />
         {following.length > 0 && <RecentLists lists={popular.filter((l) => !following.some((f) => f.id === l.id))} covers={covers} />}
 
         {follows ? (

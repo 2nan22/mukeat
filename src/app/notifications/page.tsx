@@ -15,6 +15,8 @@ import { FollowButton } from "@/features/social/FollowButton";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MetaLine } from "@/components/ui/MetaLine";
 import { MyCharacter } from "@/features/growth/MyCharacter";
+import { ListThumb } from "@/components/ui/ListThumb";
+import { getMyListThumbs, type ListThumb as Thumb } from "@/features/lists/lists";
 
 export const metadata = { title: "알림" };
 
@@ -37,7 +39,7 @@ function sub(n: GroupedNotification): string {
   if (n.kind === "meetup_cancel") return n.meetupStartsAt ? `${meetWhen(n.meetupStartsAt, null)} 약속` : "";
   if (n.kind === "meetup_course") return "약속 코스";
   if (n.kind === "recap") return "올해 다닌 곳을 카드로 돌아봐요";
-  if (n.kind === "list_like") return n.listName ?? "";
+  if (n.kind === "list_like" || n.kind === "list_save") return n.listName ?? "";
   return n.placeName ?? "";
 }
 
@@ -55,6 +57,8 @@ function message(n: GroupedNotification): string {
       return `${who}이 내 평가를 좋아해요`;
     case "list_like":
       return `${who}이 내 리스트를 좋아해요`;
+    case "list_save":
+      return `${n.saveCount}명이 내 리스트를 저장했어요`;
     case "follow":
       return `${who}이 팔로우했어요`;
     case "meetup_invite":
@@ -111,6 +115,9 @@ async function List() {
     ? await supabase.from("follows").select("followee_id").eq("follower_id", me).in("followee_id", followers)
     : { data: [] };
   const followingBack = new Set((back ?? []).map((r) => r.followee_id as string));
+  // 저장 알림 얼굴 자리는 리스트 썸네일 (184 Q14)
+  const saved = [...new Set(items.flatMap((n) => (n.kind === "list_save" && n.listId ? [n.listId] : [])))];
+  const thumbs = await getMyListThumbs(supabase, saved);
   const today = groupNotifications(items.filter((n) => isToday(n.createdAt)));
   const earlier = groupNotifications(items.filter((n) => !isToday(n.createdAt)));
   return (
@@ -125,7 +132,7 @@ async function List() {
             <h2 className="px-5 py-2 text-meta font-bold text-ink-2">{label as string}</h2>
             <ul className="flex flex-col">
               {(group as GroupedNotification[]).map((n) => (
-                <Row key={n.id} n={n} followBack={n.kind === "follow" && !followingBack.has(n.actorId)} />
+                <Row key={n.id} n={n} thumb={n.listId ? thumbs.get(n.listId) : undefined} followBack={n.kind === "follow" && !followingBack.has(n.actorId)} />
               ))}
             </ul>
           </section>
@@ -135,17 +142,44 @@ async function List() {
   );
 }
 
-function Row({ n, followBack }: { n: GroupedNotification; followBack: boolean }) {
+// 얼굴 오른쪽 아래 종류 표시 — 좋아요 · 저장은 검정, 댓글은 회색, 팔로우 · 약속 · 결산은 없음 (184 D9)
+const BADGE: Partial<Record<GroupedNotification["kind"], { tone: string; path: string }>> = {
+  like: { tone: "bg-ink", path: "M12 21s-7.5-4.6-9.6-9.3C.9 8.1 3.1 4 7 4c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.9 0 6.1 4.1 4.6 7.7C19.5 16.4 12 21 12 21z" },
+  list_like: { tone: "bg-ink", path: "M2 10h4v12H2zM8 22V10l4-8c1.7 0 3 1.3 3 3v4h5.5a2 2 0 012 2.4l-1.6 8A2 2 0 0118.9 22z" },
+  list_save: { tone: "bg-ink", path: "M6 2h12v20l-6-4-6 4z" },
+  comment: { tone: "bg-muted", path: "M4 4h16v12H9l-5 4z" },
+};
+
+function KindBadge({ kind }: { kind: GroupedNotification["kind"] }) {
+  const b = BADGE[kind];
+  if (!b) return null;
+  return (
+    <span aria-hidden="true" className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-white">
+      <span className={`flex size-[18px] items-center justify-center rounded-full text-white ${b.tone}`}>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+          <path d={b.path} />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+function Row({ n, thumb, followBack }: { n: GroupedNotification; thumb?: Thumb; followBack: boolean }) {
   return (
         <li className={`flex items-center pr-5 ${n.read ? "" : "bg-surface"}`}>
           <Link href={notificationHref(n)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-3 pl-5">
-            {n.kind === "recap" ? (
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#17181c]">
-                <BrandSymbol height={22} />
-              </span>
-            ) : (
-              <Avatar name={n.actorNickname} size={40} userId={n.actorId} />
-            )}
+            <span className="relative flex shrink-0">
+              {n.kind === "recap" ? (
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#17181c]">
+                  <BrandSymbol height={22} />
+                </span>
+              ) : n.kind === "list_save" ? (
+                <ListThumb photos={thumb?.photos ?? []} cuisines={thumb?.cuisines ?? []} size="face" />
+              ) : (
+                <Avatar name={n.actorNickname} size={40} userId={n.actorId} />
+              )}
+              <KindBadge kind={n.kind} />
+            </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-body leading-snug text-pretty text-ink">{message(n)}</span>
               <MetaLine
