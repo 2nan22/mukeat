@@ -78,11 +78,11 @@ async function MeetVisit({ params, searchParams }: { params: Promise<{ meetupId:
                 </span>
                 <div className="-mb-2 flex min-h-11 items-center justify-between">
                   {rated ? (
-                    <Link href={`/rate/${v.placeId}?next=${encodeURIComponent(back)}`} className="flex h-11 items-center text-meta font-semibold text-ink underline underline-offset-[3px]">
+                    <Link href={rateHref(v, back)} className="flex h-11 items-center text-meta font-semibold text-ink underline underline-offset-[3px]">
                       평가 수정
                     </Link>
                   ) : (
-                    <Link href={`/rate/${v.placeId}?next=${encodeURIComponent(back)}`} className="flex h-9 items-center rounded-full bg-ink px-3.5 text-meta font-semibold text-white">
+                    <Link href={rateHref(v, back)} className="flex h-9 items-center rounded-full bg-ink px-3.5 text-meta font-semibold text-white">
                       평가하기
                     </Link>
                   )}
@@ -112,4 +112,9 @@ async function MeetVisit({ params, searchParams }: { params: Promise<{ meetupId:
       )}
     </div>
   );
+}
+
+// 평가 화면에서 함께 간 사람을 고칠 방문 — 내가 남긴 이 약속의 방문 (약속마다 방문이 따로)
+function rateHref(v: { placeId: string; visitId: string; isCreator: boolean }, back: string): string {
+  return `/rate/${v.placeId}?next=${encodeURIComponent(back)}${v.isCreator ? `&visit=${v.visitId}` : ""}`;
 }

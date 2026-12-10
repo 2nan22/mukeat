@@ -10,10 +10,11 @@ type Picked = { userId: string | null; nickname: string; status: "invited" | "ac
 
 const STATUS_TEXT: Record<Picked["status"], string> = { new: "저장하면 요청을 보내요", invited: "수락을 기다려요", accepted: "", declined: "같이 안 갔다고 답했어요" };
 
-// 평가 화면의 '함께 간 사람' — 내가 만든 방문은 고르고, 남이 나를 태그한 방문은 보기 · 피드 허용만
-export function CompanionPicker({ visits }: { visits: MyVisit[] }) {
-  const mine = visits.find((v) => v.isCreator);
-  const others = visits.filter((v) => !v.isCreator);
+// 평가 화면의 '함께 간 사람' — 내가 만든 방문 하나는 고르고, 나머지(남이 태그한 · 다른 약속의 내 방문)는 보기 · 피드 허용만
+// 고를 방문은 약속 화면에서 들어온 그 약속 방문(editVisitId), 아니면 약속 없는 방문 — 약속마다 방문이 따로라서 (177 결정 Q10)
+export function CompanionPicker({ visits, editVisitId = null }: { visits: MyVisit[]; editVisitId?: string | null }) {
+  const mine = visits.find((v) => v.isCreator && v.visitId === editVisitId) ?? visits.find((v) => v.isCreator && !v.meetupId);
+  const others = visits.filter((v) => v !== mine);
   const [picked, setPicked] = useState<Picked[]>(() => (mine?.members ?? []).map((m) => ({ userId: m.userId, nickname: m.nickname, status: m.guest ? "accepted" : m.status })));
   const [showInFeed, setShowInFeed] = useState(mine?.myShowInFeed ?? true);
   const [adding, setAdding] = useState(false);
@@ -51,7 +52,9 @@ export function CompanionPicker({ visits }: { visits: MyVisit[] }) {
   return (
     <div className="flex flex-col gap-2 px-5 pt-6">
       <input type="hidden" name="companions" value={value} />
+      {mine?.meetupId && <input type="hidden" name="companionsVisit" value={mine.visitId} />}
       <span className="text-body font-semibold">함께 간 사람</span>
+      {mine?.meetupId && <span className="-mt-1 text-caption text-muted">{visitDay(mine.visitedOn)}약속에서 남긴 방문이에요</span>}
 
       {picked.length > 0 && (
         <ul className="flex flex-col">
@@ -138,7 +141,13 @@ export function CompanionPicker({ visits }: { visits: MyVisit[] }) {
       {others.map((v) => (
         <div key={v.visitId} className="mt-2 flex flex-col gap-1.5 rounded-[16px] bg-surface p-4">
           <span className="text-meta text-ink-2">
-            <b className="font-semibold text-ink">{honor(v.creatorNickname)}</b>이 함께 갔다고 남겼어요
+            {v.isCreator ? (
+              `${visitDay(v.visitedOn)}${v.meetupId ? "약속에서" : "따로"} 남긴 방문`
+            ) : (
+              <>
+                <b className="font-semibold text-ink">{honor(v.creatorNickname)}</b>이 함께 갔다고 남겼어요
+              </>
+            )}
           </span>
           {v.members.length > 0 && <span className="text-caption text-muted">함께: {v.members.map((m) => honor(m.nickname)).join(", ")}</span>}
           <input type="hidden" name="visitFeedIds" value={v.visitId} />
@@ -167,4 +176,10 @@ function FeedCheck(props: { checked?: boolean; onChange?: (v: boolean) => void; 
       </span>
     </label>
   );
+}
+
+// 방문일 앞말 — '12월 8일 ' (날짜가 없으면 빈칸)
+function visitDay(on: string | null): string {
+  const m = on ? /^\d{4}-(\d{2})-(\d{2})$/.exec(on) : null;
+  return m ? `${Number(m[1])}월 ${Number(m[2])}일 ` : "";
 }

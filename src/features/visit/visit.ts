@@ -49,39 +49,50 @@ export async function getReceivedTags(supabase: SupabaseClient): Promise<Receive
   }));
 }
 
+// 어느 방문을 고칠지 — visitId(평가 화면에서 고른 약속 방문) › meetupId(그 약속의 방문) › 둘 다 없으면 약속 없는 방문
+export type VisitTarget = { visitId?: string | null; meetupId?: string | null; meetupSeq?: number | null };
+
+async function findMyVisit(supabase: SupabaseClient, me: string, placeId: string, target: VisitTarget) {
+  const q = supabase.from("visits").select("id, visited_on, meetup_id").eq("created_by", me).eq("place_id", placeId);
+  if (target.visitId) return (await q.eq("id", target.visitId).maybeSingle()).data;
+  if (target.meetupId) return (await q.eq("meetup_id", target.meetupId).maybeSingle()).data;
+  // 약속 없는 방문은 가게마다 하나를 고쳐 쓴다 — 지워진 약속의 방문도 비어 있어 가장 최근 것
+  return (await q.is("meetup_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
+}
+
 // 내가 만든 방문의 함께 간 사람을 고른 대로 맞춘다 — 새로 태그한 사용자 id 를 돌려준다(알림용)
+// 약속 방문은 사람을 다 빼도 남긴다(다녀온 곳 기록) · 약속 없는 방문은 사람이 없으면 지운다
 export async function syncMyVisit(
   supabase: SupabaseClient,
   me: string,
   placeId: string,
   visitedOn: string | null,
   input: CompanionInput,
-  meetupId: string | null = null,
-  meetupSeq: number | null = null,
+  target: VisitTarget = {},
 ): Promise<{ visitId: string | null; invited: string[] }> {
   const userIds = [...new Set(input.userIds.filter((id) => id !== me))];
   const guests = [...new Set(input.guests.map((g) => g.trim()).filter(Boolean))];
-  const { data: found } = await supabase.from("visits").select("id, visited_on, meetup_id").eq("created_by", me).eq("place_id", placeId).maybeSingle();
+  const found = (await findMyVisit(supabase, me, placeId, target)) as { id: string; visited_on: string | null; meetup_id: string | null } | null;
+  if (target.visitId && !found) throw new Error("고칠 방문이 없음");
+  const forMeetup = Boolean(target.meetupId || found?.meetup_id);
 
-  if (userIds.length + guests.length === 0) {
+  if (userIds.length + guests.length === 0 && !forMeetup) {
     if (found) await supabase.from("visits").delete().eq("id", found.id);
     return { visitId: null, invited: [] };
   }
 
-  let visitId = found?.id as string | undefined;
+  let visitId = found?.id;
   if (!visitId) {
-    const { data, error } = await supabase.from("visits").insert({ place_id: placeId, created_by: me, visited_on: visitedOn, meetup_id: meetupId, meetup_seq: meetupId ? meetupSeq : null }).select("id").single();
+    const { data, error } = await supabase
+      .from("visits")
+      .insert({ place_id: placeId, created_by: me, visited_on: visitedOn, meetup_id: target.meetupId ?? null, meetup_seq: target.meetupId ? (target.meetupSeq ?? null) : null })
+      .select("id")
+      .single();
     if (error || !data) throw new Error(`방문 만들기 실패: ${error?.code}`);
     visitId = data.id as string;
-  } else {
-    const patch: Record<string, unknown> = {};
-    if (found!.visited_on !== visitedOn) patch.visited_on = visitedOn;
-    // 따로 남겼던 방문을 이번 약속에 잇기
-    if (meetupId && !found!.meetup_id) {
-      patch.meetup_id = meetupId;
-      patch.meetup_seq = meetupSeq;
-    }
-    if (Object.keys(patch).length) await supabase.from("visits").update(patch).eq("id", visitId);
+  } else if (!found!.meetup_id && found!.visited_on !== visitedOn) {
+    // 약속 방문의 날짜는 약속 날 그대로 — 평가의 방문일은 약속 없는 방문만 따른다
+    await supabase.from("visits").update({ visited_on: visitedOn }).eq("id", visitId);
   }
 
   const { data: rows } = await supabase.from("visit_members").select("id, user_id, guest_name").eq("visit_id", visitId);

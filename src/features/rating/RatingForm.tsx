@@ -42,7 +42,7 @@ type Step = "tier" | "record";
 
 // 평가 (67-2, 시안 2판) — ① 어땠어요? 등급을 누르면 바로 ② 기록. 기록은 고르기 쉬운 것부터, 모두 선택
 // 하나의 form 이라 단계와 상관없이 모든 칸을 함께 보낸다 — 단계는 보이는 것만 바꾼다
-export function RatingForm({ place, next, userId, visits, menuOptions, defaultVisibility = null }: { place: SavedPlace; next: string; userId: string; visits: MyVisit[]; menuOptions: Promise<string[]>; defaultVisibility?: RatingVisibility | null }) {
+export function RatingForm({ place, next, userId, visits, editVisitId = null, menuOptions, defaultVisibility = null }: { place: SavedPlace; next: string; userId: string; visits: MyVisit[]; editVisitId?: string | null; menuOptions: Promise<string[]>; defaultVisibility?: RatingVisibility | null }) {
   const [state, action, pending] = useActionState<RatingFormState, FormData>(saveRating, {});
   const rated = RATED.includes(place.tier);
   const [tier, setTier] = useState<Tier>(place.tier);
@@ -205,7 +205,7 @@ export function RatingForm({ place, next, userId, visits, menuOptions, defaultVi
             />
           </div>
 
-          <CompanionPicker visits={visits} />
+          <CompanionPicker visits={visits} editVisitId={editVisitId} />
 
           <VisitedOn initial={place.visitedOn} />
 
