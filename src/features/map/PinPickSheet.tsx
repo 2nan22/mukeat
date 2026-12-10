@@ -113,9 +113,9 @@ export function PinPickSheet({
                     role="radio"
                     aria-checked={on}
                     onClick={() => onPick({ color: c, icon })}
-                    className={`flex h-11 min-w-0 items-center gap-1.5 rounded-[10px] px-1.5 text-meta text-ink ${on ? "font-bold shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""}`}
+                    className={`flex h-11 min-w-0 items-center gap-1.5 rounded-[10px] px-1.5 text-meta text-ink max-[359px]:gap-1 max-[359px]:px-1 max-[359px]:text-caption ${on ? "font-bold shadow-[inset_0_0_0_2px_var(--color-ink)]" : ""}`}
                   >
-                    <span aria-hidden="true" className="size-[22px] shrink-0 rounded-full" style={c ? { background: LIST_COLORS[c].hex } : { background: "#fff", boxShadow: "inset 0 0 0 2px #17181c" }} />
+                    <span aria-hidden="true" className="size-[22px] shrink-0 rounded-full max-[359px]:size-[18px]" style={c ? { background: LIST_COLORS[c].hex } : { background: "#fff", boxShadow: "inset 0 0 0 2px #17181c" }} />
                     <span className="truncate">{c ? LIST_COLORS[c].label : "기본"}</span>
                   </button>
                 );

@@ -39,7 +39,7 @@ export function PinSettings({ initial }: { initial: PinStyle }) {
             {pin({ tier: "two" })}
             {pin({ tier: "one" })}
           </span>
-          <span className="min-w-0 flex-1 text-body">3, 2, 1숟가락</span>
+          <span className="min-w-0 flex-1 text-body whitespace-nowrap max-[359px]:text-meta">3, 2, 1숟가락</span>
           <span role="radiogroup" aria-label="3, 2, 1숟가락 핀" className="flex h-9 shrink-0 items-center gap-0.5 rounded-full bg-surface p-0.5">
             {(["number", "spoon"] as const).map((t) => (
               <button
