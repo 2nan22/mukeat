@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readPublicEnv } from "@/config/env";
 import { ACCOUNT_LINKS, isProtectedPath, NICKNAME_SETUP, ONBOARDED_COOKIE, safeNextPath, SIGNED_OUT_HOME, isPublicView } from "@/features/auth/paths";
 import { needsAgreement, TERMS_VERSION } from "@/features/legal/legal";
+import { afterSignup } from "@/features/auth/referrer";
 
 // 요청마다 세션을 갱신하고, 로그인 여부로 보호 경로를 가른다
 export async function proxy(request: NextRequest) {
@@ -35,7 +36,8 @@ export async function proxy(request: NextRequest) {
     if (request.cookies.get(ONBOARDED_COOKIE)?.value !== mark) {
       const step = await onboardingStep(supabase);
       const next = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
-      if (step === "nickname") return redirectKeepingCookies(request, response, NICKNAME_SETUP + next);
+      // 닉네임 전이면 새 계정 — 로그인 직후 나갔다 와도 캐릭터 · 가져오기 단계를 거치게 (afterSignup, 180)
+      if (step === "nickname") return redirectKeepingCookies(request, response, `${NICKNAME_SETUP}?next=${encodeURIComponent(afterSignup(pathname + request.nextUrl.search))}`);
       // 계정 관리(맨 아래 탈퇴)는 동의 전에도 열림 — 다시 동의 화면의 '동의하지 않으면 탈퇴' 안내가 막다른 길이던 것 (152, 3차 QA T03)
       if (step === "terms" && pathname !== ACCOUNT_LINKS) return redirectKeepingCookies(request, response, "/onboarding/terms" + next);
       if (step === "done") response.cookies.set(ONBOARDED_COOKIE, mark, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });

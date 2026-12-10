@@ -52,6 +52,20 @@ async function PublicListLoader({ params, searchParams }: { params: Promise<{ li
   const signedIn = Boolean(me);
 
   if (!list) {
+    // 주인을 내가 차단했으면 그 사실대로 — 상대(차단당한 쪽)에게는 여전히 아래 안내만 (180, 177 F7)
+    const blockedByMe = me ? (await supabase.rpc("list_blocked_by_me", { p_list: listId })).data === true : false;
+    if (blockedByMe) {
+      return (
+        <section className="flex flex-1 flex-col items-start gap-3 px-6 pt-24">
+          <Wordmark size="sm" />
+          <h1 className="text-title font-bold tracking-tight">차단한 사람의 리스트예요</h1>
+          <p className="text-body leading-relaxed text-ink-2">차단을 풀면 다시 볼 수 있어요.</p>
+          <Link href="/settings/blocked" className="flex h-11 items-center text-meta font-semibold text-ink underline underline-offset-[3px]">
+            차단한 사람 보기
+          </Link>
+        </section>
+      );
+    }
     return (
       <section className="flex flex-1 flex-col items-start gap-3 px-6 pt-24">
         <Wordmark size="sm" />
