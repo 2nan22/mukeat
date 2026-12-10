@@ -42,6 +42,8 @@ const TIER_FILTERS: Tier[] = ["three", "two", "one", "notRecommended", "wantToGo
 // 팔로잉 지도는 평가한 곳만이라 평가 등급만
 const RATED_FILTERS: Tier[] = ["three", "two", "one", "notRecommended"];
 const BY_LIST_KEY = "mukeat-map-by-list";
+// 기본값은 한 번만 만든다 — 그릴 때마다 새 [] 면 아래 savedFrom 비교가 매번 달라 무한 다시 그림(팔로잉 지도 오류 화면)
+const NO_SAVED: SavedMapList[] = [];
 const BY_LIST_EVENT = "mukeat-map-by-list";
 // MUKEAT 으로 바꾸기 전 키 — 기억해 둔 보기 기준을 한 번 이어 받는다 (127)
 const OLD_BY_LIST_KEY = "mukkit-map-by-list";
@@ -130,7 +132,7 @@ export function MapView({
   view = "mine",
   following = 0,
   lists = [],
-  saved = [],
+  saved = NO_SAVED,
   savedPlaces = [],
   onlySaved = false,
   pinStyle = DEFAULT_PIN_STYLE,
